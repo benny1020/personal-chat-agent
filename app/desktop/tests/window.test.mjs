@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { streamModel, textReply } from "../../../test/stream-model.mjs";
 import { createService } from "../../mac/service.mjs";
+import { bookingFixture } from "../../../test/booking-fixture.mjs";
 import { openStore } from "../../mac/store.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -183,7 +184,13 @@ test(
     }));
     const store = openStore();
     for (let i = 1; i <= 40; i++) store.entry("assistant", "이전 대화 " + i);
-    const server = createService({ token, model, store });
+    const fixture = await bookingFixture();
+    const server = createService({
+      token,
+      model,
+      store,
+      browserOptions: { sites: [{ url: fixture.url }], headless: true },
+    });
     server.once("close", () => store.close());
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -229,6 +236,40 @@ test(
         await page.getByRole("button", { name: "확인", exact: true }).click();
         await page.getByText(/격리 분석 결과 · 1줄 · 2어절/).waitFor();
       }
+      await page.getByLabel("작업 사이트 주소").fill(fixture.url);
+      await page
+        .getByRole("button", { name: "브라우저 열기", exact: true })
+        .click();
+      const work = page.locator(".work-browser");
+      await work.locator("img").waitFor();
+      const choose = (label) =>
+        work.getByLabel("페이지 항목").selectOption({ label });
+      const run = async () => {
+        const image = await work.locator("img").getAttribute("src");
+        await work.getByRole("button", { name: "동작 실행" }).click();
+        await page.waitForFunction(
+          (old) =>
+            document.querySelector(".work-browser img")?.getAttribute("src") !==
+            old,
+          image,
+        );
+      };
+      await choose("예약자");
+      await work.getByLabel("입력하거나 선택할 값").fill("테스트");
+      await run();
+      await choose("빈 시간");
+      await work.getByLabel("선택할 값", { exact: true }).selectOption("18:30");
+      await run();
+      await choose("예약 검토");
+      await run();
+      await choose("예약 확정");
+      assert.equal(fixture.reservations.length, 0);
+      await run();
+      await work.getByText("페이지 내용").click();
+      await work.getByText(/예약번호 DEMO-1830/).waitFor();
+      assert.equal(fixture.reservations.length, 1);
+      await work.getByRole("button", { name: "창 닫기" }).click();
+      await work.getByLabel("작업 사이트 주소").waitFor();
       if (process.env.JJOKJI_MANAGEMENT_SCREENSHOT) {
         await page
           .getByRole("heading", { name: "샌드박스", exact: true })
@@ -240,6 +281,7 @@ test(
     } finally {
       release.resolve();
       await new Promise((resolve) => server.close(resolve));
+      await fixture.close();
     }
     assert.deepEqual(errors, []);
   },

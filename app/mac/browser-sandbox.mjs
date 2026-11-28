@@ -91,8 +91,29 @@ export function createBrowserSandbox({
       throw Error("작업 사이트를 벗어났어요. 새 사이트를 직접 열어 주세요.");
     return url;
   }
+  async function needsOwner(s) {
+    const visible = await Promise.all(
+      s.page
+        .frames()
+        .map((frame) =>
+          frame
+            .locator(secrets)
+            .evaluateAll((nodes) =>
+              nodes.some((node) => node.getClientRects().length > 0),
+            ),
+        ),
+    );
+    return visible.some(Boolean);
+  }
   async function inspect(s) {
     const url = pageAllowed(s);
+    if (await needsOwner(s))
+      return {
+        url,
+        privateForm: true,
+        controls: [],
+        text: "인증·결제 입력 화면이에요. 맥의 작업 창에서 직접 입력한 뒤 계속해 주세요.",
+      };
     const tree = await s.page.ariaSnapshot({ mode: "ai", timeout: 5000 });
     // Bind the actual document and the entire accessibility tree to the action,
     // even when the model sees only the bounded excerpt.
@@ -104,14 +125,25 @@ export function createBrowserSandbox({
       const role = interactive.exec(line)?.[1];
       const ref = /\[ref=((?:f\d+)?e\d+)\]/.exec(line)?.[1];
       if (role && ref && !line.includes("[disabled]")) {
+        const name = /^\s*- [\w]+ "((?:[^"\\]|\\.)*)"/.exec(line)?.[1];
+        const choices =
+          role === "combobox"
+            ? await s.page
+                .getByRef(ref)
+                .evaluate((node) =>
+                  node.tagName === "SELECT"
+                    ? Array.from(node.options)
+                        .slice(0, 80)
+                        .map((option) => option.label.slice(0, 160))
+                    : [],
+                )
+                .catch(() => [])
+            : [];
         controls.push({
           ref,
           role,
-          label: line
-            .replace(/\s*\[ref=(?:f\d+)?e\d+\].*$/, "")
-            .replace(/^\s*- /, "")
-            .trim()
-            .slice(0, 220),
+          label: name ? name.slice(0, 220) : role + " (" + ref + ")",
+          ...(choices.length ? { choices } : {}),
         });
       }
       if (controls.length >= 100) break;
@@ -127,6 +159,22 @@ export function createBrowserSandbox({
         .first()
         .waitFor({ state: "visible", timeout: 6000 });
     const data = await inspect(s);
+    if (data.privateForm) {
+      latest = undefined;
+      publish({
+        active: true,
+        origin: s.origin,
+        title: "맥에서 직접 입력해 주세요",
+        excerpt: data.text,
+        controls: [],
+      });
+      return {
+        site: s.origin,
+        needsOwner: true,
+        page: data.text,
+        controls: [],
+      };
+    }
     const title = (await s.page.title()).slice(0, 200);
     const excerpt = (await s.page.locator("body").innerText()).slice(0, 1800);
     const image = await s.page
@@ -148,6 +196,7 @@ export function createBrowserSandbox({
       excerpt,
       stamp,
       controls: data.controls,
+      uncertain: Boolean(s.uncertain),
       image: image && image.length <= 180000 ? image.toString("base64") : null,
     });
     return {
@@ -260,7 +309,10 @@ export function createBrowserSandbox({
       operations[args.operation] +
       " · " +
       control.label +
-      value
+      value +
+      (args.operation === "click" && view.excerpt
+        ? "\n\n" + view.excerpt.slice(0, 550)
+        : "")
     );
   }
   async function act(args) {
@@ -320,6 +372,7 @@ export function createBrowserSandbox({
       // After a dispatched action the remote site may already have committed.
       // Keep the browser available for inspection, never repeat automatically.
       s.uncertain = true;
+      if (s === session) publish({ ...view, uncertain: true });
       throw Error(
         "조작 결과를 확인할 수 없어요. 같은 동작을 반복하지 말고 사이트의 결과를 확인해 주세요.",
         { cause: error },
@@ -349,6 +402,10 @@ export function createBrowserSandbox({
       if (!s.clicks.size)
         throw Error("먼저 이 작업 창에서 사이트의 접수 결과를 확인해 주세요.");
       pageAllowed(s);
+      if (await needsOwner(s))
+        throw Error(
+          "인증 정보를 입력하는 화면에서는 확인 문구를 보관할 수 없어요.",
+        );
       const normalize = (value) => value.replace(/\s+/g, " ").trim();
       const text = normalize(await s.page.locator("body").innerText());
       const quote = normalize(evidence);
@@ -356,6 +413,8 @@ export function createBrowserSandbox({
         throw Error(
           "현재 사이트 화면에서 해당 번호와 결과 문구를 찾을 수 없어요.",
         );
+      s.uncertain = false;
+      publish({ ...view, uncertain: false });
       return { origin: s.origin, reference, evidence: quote };
     }),
     sites: entries.map((entry) => entry.url.href),

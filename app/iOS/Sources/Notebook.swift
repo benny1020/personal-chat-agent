@@ -10,7 +10,7 @@ struct Permission: Codable, Identifiable {
     let arguments: String
     var display: String? = nil
     var title: String {
-        ["browser_act":"작업 브라우저에서 이 동작을 실행할까요?", "browser_open":"작업 사이트를 열까요?", "browser_read":"작업 화면을 확인할까요?", "browser_receipt":"사이트의 확인 문구를 남길까요?", "save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
+        ["browser_handoff":"맥에서 직접 조작할 차례예요", "browser_act":"작업 브라우저에서 이 동작을 실행할까요?", "browser_open":"작업 사이트를 열까요?", "browser_read":"작업 화면을 확인할까요?", "browser_receipt":"사이트의 확인 문구를 남길까요?", "save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
     }
     var detail: String {
         if let display { return display }
@@ -31,9 +31,11 @@ struct ActivityItem: Codable, Identifiable {
 }
 struct PageControl: Codable, Identifiable {
     let ref, role, label: String
+    let choices: [String]?
     var id: String { ref }
 }
 struct WorkBrowser: Codable {
+    let uncertain: Bool?
     let active: Bool
     let title, origin, stamp, image, excerpt: String?
     let controls: [PageControl]?
@@ -176,7 +178,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private func decodeState(_ data:Data, _ response:URLResponse) throws -> NotebookState {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             let reason = try? JSONDecoder().decode([String: String].self, from: data)
-            throw LinkError(reason?["error"] ?? "맥 서버 응답을 확인해 주세요.")
+            throw LinkError(reason?["error"] ?? "맥 샌드박스 응답을 확인해 주세요.")
         }
         return try JSONDecoder().decode(NotebookState.self, from: data)
     }

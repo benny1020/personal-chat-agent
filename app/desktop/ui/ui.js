@@ -81,6 +81,7 @@ function approval(item) {
     /* Preserve the original tool arguments. */
   }
   const titles = {
+    browser_handoff: "맥에서 직접 조작할 차례예요",
     browser_act: "작업 브라우저에서 이 동작을 실행할까요?",
     browser_open: "작업 사이트를 열까요?",
     browser_read: "작업 화면을 확인할까요?",
@@ -105,7 +106,11 @@ function approval(item) {
   card.append(heading, summary);
   const actions = element("div", "", "actions");
   actions.append(
-    button("승인하기", "primary", () => perform("decide", item.id, "approve")),
+    button(
+      item.tool === "browser_handoff" ? "입력 완료 · 계속" : "승인하기",
+      "primary",
+      () => perform("decide", item.id, "approve"),
+    ),
     button("거절", "secondary", () => perform("decide", item.id, "reject")),
   );
   card.append(actions);
@@ -281,7 +286,11 @@ function workBrowser(view) {
     panel.append(button("승인 요청 보기", "primary", () => navigate("chat")));
     return panel;
   }
-  if (!view.controls?.length) return panel;
+  if (view.uncertain)
+    panel.append(
+      element("p", "처리 여부를 확인 중이에요. 창에서 결과를 확인해 주세요."),
+    );
+  if (view.uncertain || !view.controls?.length) return panel;
   const form = element("form");
   const target = element("select"),
     operation = element("select"),
@@ -300,8 +309,15 @@ function workBrowser(view) {
     uncheck: "체크 해제",
   }))
     operation.add(new Option(label, key));
+  const choices = element("select");
+  choices.setAttribute("aria-label", "선택할 값");
   const update = () => {
-    value.hidden = !["fill", "select"].includes(operation.value);
+    const options =
+      view.controls.find((item) => item.ref === target.value)?.choices || [];
+    choices.replaceChildren(...options.map((text) => new Option(text, text)));
+    choices.hidden = !options.length || operation.value !== "select";
+    value.hidden =
+      !choices.hidden || !["fill", "select"].includes(operation.value);
   };
   target.onchange = () => {
     const role = view.controls.find((item) => item.ref === target.value)?.role;
@@ -319,7 +335,7 @@ function workBrowser(view) {
   operation.onchange = update;
   target.onchange();
   const apply = element("button", "동작 실행", "primary");
-  form.append(target, operation, value, apply);
+  form.append(target, operation, choices, value, apply);
   form.onsubmit = (event) => {
     event.preventDefault();
     perform("manage", {
@@ -327,7 +343,7 @@ function workBrowser(view) {
       stamp: view.stamp,
       ref: target.value,
       operation: operation.value,
-      value: value.hidden ? "" : value.value,
+      value: !choices.hidden ? choices.value : value.hidden ? "" : value.value,
     });
   };
   panel.append(form);
@@ -395,7 +411,8 @@ function managePanel() {
     const select = element("select");
     select.setAttribute("aria-label", tool.title + " 권한");
     for (const [id, label] of Object.entries(policyNames))
-      select.add(new Option(label, id, false, id === tool.mode));
+      if (tool.id !== "browser_handoff" || id !== "auto")
+        select.add(new Option(label, id, false, id === tool.mode));
     select.onchange = () => {
       const mode = select.value;
       select.value = tool.mode;

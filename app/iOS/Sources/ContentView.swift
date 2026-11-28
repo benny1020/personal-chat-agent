@@ -267,7 +267,7 @@ struct ContentView: View {
             Text("거절").frame(maxWidth: .infinity)
         }.buttonStyle(PillAction())
         Button { Task { await book.decide(item, approve: true) } } label: {
-            Text("승인하기").frame(maxWidth: .infinity)
+            Text(item.tool == "browser_handoff" ? "입력 완료 · 계속" : "승인하기").frame(maxWidth: .infinity)
         }.buttonStyle(PillAction(prominent: true))
     }
 
@@ -363,13 +363,13 @@ struct ContentView: View {
                             Picker(tool.title + " 권한", selection:Binding(get:{tool.mode},set:{ mode in
                                 Task { _ = await book.manage(["action":"policy","tool":tool.id,"mode":mode]) }
                             })) {
-                                Text("차단").tag("off"); Text("건별 승인").tag("ask"); Text("자동 실행").tag("auto")
+                                Text("차단").tag("off"); Text("건별 승인").tag("ask"); if tool.id != "browser_handoff" { Text("자동 실행").tag("auto") }
                             }.pickerStyle(.segmented)
                                 .accessibilityLabel(tool.title + " 권한").accessibilityIdentifier("policy." + tool.id)
                                 .disabled(book.working)
                         }
                     }
-                } else { Text("맥 서버에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.").font(.footnote) }
+                } else { Text("작업 샌드박스에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.").font(.footnote) }
                 if book.state.chatAvailable == false { Text("로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요.").font(.footnote) }
             }
         }
@@ -470,7 +470,7 @@ struct ConnectionSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { Text("맥 연결").font(.title.bold()); Spacer(); Button("닫기") { dismiss() }.buttonStyle(PillAction()) }
-                Text("맥 서버의 HTTPS 주소와 연결 키를 입력해 주세요. GPT API 키는 맥에서만 설정해요.").foregroundStyle(Ink.muted)
+                Text("맥 샌드박스의 HTTPS 주소와 연결 키를 입력해 주세요. GPT API 키는 맥에서만 설정해요.").foregroundStyle(Ink.muted)
                 VStack(alignment: .leading, spacing: 7) {
                     Text("맥 주소").font(.subheadline.bold())
                     TextField("https://", text: $address).textContentType(.URL).autocorrectionDisabled()
@@ -533,7 +533,8 @@ private struct WorkBrowserPanel: View {
                         Button("화면 갱신") { run(["action":"browserRead"]) }
                         Button("창 닫기") { run(["action":"browserClose"]) }
                     }.buttonStyle(PillAction())
-                    if book.state.approvals.isEmpty, let selected, let stamp = view.stamp {
+                    if view.uncertain == true { Text("처리 여부를 확인 중이에요. 창에서 결과를 확인해 주세요.").font(.footnote) }
+                    else if book.state.approvals.isEmpty, let selected, let stamp = view.stamp {
                         Picker("페이지 항목",selection:Binding(get:{selected.ref},set:{id in choose(items.first { $0.ref == id })})) {
                             ForEach(items) { Text($0.label).tag($0.ref) }
                         }
@@ -541,7 +542,9 @@ private struct WorkBrowserPanel: View {
                             Text("누르기").tag("click"); Text("입력").tag("fill"); Text("선택").tag("select")
                             Text("체크").tag("check"); Text("체크 해제").tag("uncheck")
                         }
-                        if ["fill","select"].contains(operation) { TextField("입력하거나 선택할 값",text:$value).textFieldStyle(.roundedBorder) }
+                        if operation == "select", let choices = selected.choices, !choices.isEmpty {
+                            Picker("선택할 값",selection:$value) { Text("값 선택").tag(""); ForEach(Array(choices.enumerated()), id:\.offset) { _, choice in Text(choice).tag(choice) } }
+                        } else if ["fill","select"].contains(operation) { TextField("입력하거나 선택할 값",text:$value).textFieldStyle(.roundedBorder) }
                         Button("동작 실행") { run(["action":"browserAct","stamp":stamp,"ref":selected.ref,"operation":operation,"value":value]) }.buttonStyle(PillAction(prominent:true))
                     } else if !book.state.approvals.isEmpty { Text("대화에서 승인 요청을 확인해 주세요.").font(.footnote) }
                 } else {

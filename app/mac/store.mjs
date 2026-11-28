@@ -21,6 +21,12 @@ export const catalog = [
     initial: "ask",
   },
   {
+    id: "browser_handoff",
+    title: "사용자에게 작업 넘기기",
+    scope: "맥에서 직접 입력 후 작업 재개",
+    initial: "ask",
+  },
+  {
     id: "browser_receipt",
     title: "예약 결과 보관",
     scope: "작업 사이트의 확인 문구·예약번호",
@@ -127,6 +133,8 @@ export function openStore(path = ":memory:", extensions = []) {
         mode: mode(id),
       })),
     policy(name, value) {
+      if (name === "browser_handoff" && value === "auto")
+        throw Error("사용자가 입력을 마친 뒤에 재개할 수 있어요.");
       if (
         !registered.some((tool) => tool.id === name) ||
         !["off", "ask", "auto"].includes(value)

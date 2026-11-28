@@ -40,7 +40,8 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "chat:api": "node examples/chat.mjs",
     "app:mac": "node app/mac/start.mjs",
-    "bench:transport": "npm run build && node examples/benchmark.mjs"
+    "bench:transport": "npm run build && node examples/benchmark.mjs",
+    "sandbox": "node app/mac/start.mjs"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",

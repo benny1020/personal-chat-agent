@@ -164,7 +164,7 @@ export function openNotebook(directory, onEvent) {
                 updatedAt: new Date().toISOString(),
               };
             }
-          } else throw new Error("맥 서버를 먼저 연결해 주세요.");
+          } else throw new Error("작업 샌드박스를 먼저 연결해 주세요.");
           persist(next);
         }
       } else if (action === "send" || action === "decide") {
