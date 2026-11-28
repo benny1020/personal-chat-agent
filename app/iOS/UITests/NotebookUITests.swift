@@ -87,7 +87,13 @@ final class NotebookUITests: XCTestCase {
                 XCTAssertNotNil(UIImage(data: jpeg))
                 XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "browserScreenshot").firstMatch.waitForExistence(timeout: 8))
             }
-            app.buttons["승인하기"].tap()
+            let approve = app.buttons["승인하기"]
+            let composer = app.descendants(matching: .any).matching(identifier: "draft").firstMatch
+            if !approve.isHittable || approve.frame.midY >= composer.frame.minY {
+                app.scrollViews.firstMatch.swipeUp()
+            }
+            XCTAssertTrue(approve.isHittable)
+            approve.tap()
         }
         XCTAssertTrue(app.staticTexts["18:30 예약을 접수했어요. 예약번호 DEMO-1830"].waitForExistence(timeout:12))
         app.buttons["tab.내 비서"].tap()

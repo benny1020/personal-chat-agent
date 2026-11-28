@@ -256,7 +256,7 @@ struct ContentView: View {
                 Text(item.title)
                     .font(.subheadline).foregroundStyle(Ink.muted)
                 Text(item.detail).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded).equatable() }
+                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded, compact:true).equatable() }
                 HStack { decisions(item) }.disabled(book.working)
             }
         }
@@ -495,13 +495,42 @@ struct ConnectionSheet: View {
 
 private struct BrowserPhoto: View, Equatable {
     let encoded: String
+    var compact = false
+    @State private var expanded = false
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.encoded == rhs.encoded && lhs.compact == rhs.compact }
+
     var body: some View {
         if let data = Data(base64Encoded: encoded), let photo = UIImage(data: data) {
-            Image(uiImage: photo)
-                .resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("작업 사이트의 최근 화면").accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("browserScreenshot")
+            Button {
+                expanded = true
+            } label: {
+                if compact {
+                    GeometryReader { bounds in
+                        Image(uiImage: photo).resizable().scaledToFit().frame(width: bounds.size.width)
+                    }
+                    .frame(height: 86).clipped()
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .font(.caption).padding(6).background(.regularMaterial, in: Circle()).padding(5)
+                    }
+                } else {
+                    Image(uiImage: photo).resizable().scaledToFit()
+                }
+            }
+            .buttonStyle(.plain).clipShape(RoundedRectangle(cornerRadius: 10))
+            .accessibilityLabel("작업 사이트 화면 확대").accessibilityIdentifier("browserScreenshot")
+            .sheet(isPresented: $expanded) {
+                NavigationStack {
+                    ScrollView([.horizontal, .vertical]) {
+                        Image(uiImage: photo)
+                            .accessibilityLabel("작업 사이트의 최근 화면")
+                    }
+                    .navigationTitle("작업 사이트").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { Button("닫기") { expanded = false } }
+                }
+                .presentationDragIndicator(.visible)
+            }
         }
     }
 }
