@@ -4,7 +4,9 @@
 
 <img src="docs/chat-preview.png" width="255" alt="쪽지의 아이폰 대화 첫 화면"> <img src="docs/approval-preview.png" width="255" alt="저장할 내용을 확인하고 승인하는 대화 화면">
 
-iPhone 16e 시뮬레이터(iOS 18.5)에서 촬영했다. 제안 선택·전송·승인·보관함 확인·맥 연결 화면 열기까지 [UI 테스트에서 확인했다](https://github.com/benny1020/personal-chat-agent/actions/runs/46148462423). 대화가 먼저 열리는 네 탭 구성은 [피클의 공개 화면 안내](https://www.pickle.com/help/start/app-layout)를 참고했다.
+아이폰은 피클 한국 앱의 흰 대화면, 중앙 캐릭터 프로필, 녹색 사용자 말풍선, 아이콘 네 개가 들어간 하단 캡슐을 기준으로 구현했다. 왼쪽 메뉴에서 화면과 활동 기록을 열 수 있다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [공식 화면 안내](https://www.pickle.com/help/start/app-layout)
+
+위 화면은 iPhone 16e 시뮬레이터에서 촬영했다. 쪽지의 캐릭터와 앱 아이콘은 새로 그렸다. 입력창 오른쪽 버튼은 작성한 메시지를 보낸다. [아이폰 화면 테스트](https://github.com/benny1020/personal-chat-agent/actions/runs/46156900946) · [기기별 디자인과 기능 비교](docs/design.md)
 
 ## 내 아이폰에서 시작하기
 
@@ -14,9 +16,11 @@ iPhone 16e 시뮬레이터(iOS 18.5)에서 촬영했다. 제안 선택·전송·
 
 ## 맥에서 쪽지 앱 열기
 
-맥용 Electron판도 같은 종이새와 대화·둘러보기·보관함·내 비서 흐름을 쓴다. 데스크톱에서는 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
+맥용 Electron판은 메타 뮤즈 맥 공개 화면의 좁은 왼쪽 아이콘 바, 상단 중앙 프로필, 하단 채팅 영역과 입력창을 기준으로 구현했다. 사용자 말풍선은 하늘색이고, 승인 카드의 작업 요약은 접었다 펼 수 있다. 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
 
-<img src="docs/desktop-preview.png" width="640" alt="쪽지 맥 앱의 대화 화면">
+<img src="docs/desktop-approval.png" width="640" alt="맥의 하늘색 사용자 말풍선과 흰 승인 카드">
+
+[맥 대화 첫 화면](docs/desktop-preview.png) · [메타 뮤즈 맥 공개 화면](https://ai.meta.com/muse/download/)
 
 저장소에서 아래 명령을 실행하면 맥 앱이 열린다. 체험 모드에서 승인한 메모와 대기 중인 요청은 앱을 닫아도 보존한다.
 
