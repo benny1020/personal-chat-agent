@@ -12,76 +12,98 @@
   </head>
   <body>
     <aside>
-      <div class="brand">
-        <span class="brandmark"><img src="bird.png" alt="" /></span>쪽지
-      </div>
       <nav aria-label="메뉴">
-        <button data-tab="chat" aria-current="page">
-          <i class="icon chat"></i>대화
+        <button
+          data-tab="chat"
+          aria-label="대화"
+          title="대화  ⌘1"
+          aria-current="page"
+        >
+          <i class="glyph chat"></i>
         </button>
-        <button data-tab="discover">
-          <i class="icon compass"></i>둘러보기
+        <button data-tab="discover" aria-label="둘러보기" title="둘러보기  ⌘2">
+          <i class="glyph discover"></i>
         </button>
-        <button data-tab="archive"><i class="icon archive"></i>보관함</button>
-        <button data-tab="settings"><i class="icon person"></i>내 비서</button>
+        <button data-tab="archive" aria-label="보관함" title="보관함  ⌘3">
+          <i class="glyph archive"></i>
+        </button>
+        <button data-tab="settings" aria-label="내 비서" title="내 비서  ⌘4">
+          <i class="glyph settings"></i>
+        </button>
       </nav>
-      <button id="mode" class="mode">
-        <span class="mode-dot"></span
-        ><span id="mode-name">기기에서 체험 중</span>
+      <button id="mode" title="맥 연결 설정" aria-label="맥 연결 설정">
+        <i class="glyph controls"></i>
       </button>
     </aside>
     <main>
       <header>
-        <h1 id="title">대화</h1>
-        <button id="refresh" title="새로고침" aria-label="새로고침">↻</button>
+        <button
+          id="chats"
+          class="chrome"
+          popovertarget="chat-menu"
+          aria-label="채팅 메뉴"
+        >
+          <i class="glyph menu"></i><span id="title">대화</span>
+        </button>
+        <button id="profile" aria-label="쪽지 프로필">
+          <img src="avatar.png" alt="" /><span>쪽지</span>
+        </button>
       </header>
+      <div id="chat-menu" popover class="menu-popup">
+        <strong id="mode-name">기기에서 체험 중</strong>
+        <button data-jump="chat">대화 보기</button>
+        <button data-jump="settings">맥 연결 설정</button>
+        <button id="refresh">새로고침</button>
+      </div>
       <p id="notice" role="alert" hidden></p>
       <section id="scroll" aria-labelledby="title" tabindex="-1">
         <div id="content"></div>
       </section>
       <footer id="composer">
         <form id="message-form">
+          <button
+            id="add"
+            type="button"
+            popovertarget="tools-menu"
+            aria-label="대화 도구"
+            title="대화 도구"
+          >
+            <i class="glyph plus"></i>
+          </button>
           <textarea
             id="draft"
             aria-label="쪽지에게 말하기"
-            placeholder="쪽지에게 말하기"
+            placeholder="메시지"
             rows="1"
             maxlength="8000"
           ></textarea>
           <button
-            class="send"
             id="send"
             type="submit"
             title="메시지 보내기"
             aria-label="메시지 보내기"
             disabled
           >
-            ↑
+            <i class="glyph send-icon"></i>
           </button>
         </form>
-        <small>Enter로 보내기 · Shift + Enter로 줄바꿈</small>
+        <div id="tools-menu" popover class="menu-popup">
+          <button data-prompt="remember">메모 남기기</button
+          ><button data-prompt="recall">메모 조회</button>
+        </div>
       </footer>
     </main>
-    <template id="welcome">
-      <div class="welcome">
-        <div class="hero-art">
-          <div class="sun"></div>
-          <img src="bird.png" alt="" />
-        </div>
+    <template id="welcome"
+      ><div class="welcome">
         <h2>무엇을 맡겨 볼까요?</h2>
-        <p>기억해 둘 일부터 가볍게 건네주세요.</p>
         <div class="suggestions">
-          <button data-prompt="remember">
-            <i class="icon bookmark"></i><span>내 취향 기억하기</span><b>↖</b>
-          </button>
-          <button data-prompt="recall">
-            <i class="icon archive"></i><span>저장한 메모 꺼내기</span><b>↖</b>
-          </button>
+          <button data-prompt="remember">내 취향 기억하기</button
+          ><button data-prompt="recall">저장한 메모 꺼내기</button>
         </div>
-      </div>
-    </template>
-    <template id="connection">
-      <form id="connect-form" class="panel form">
+      </div></template
+    >
+    <template id="connection"
+      ><form id="connect-form" class="panel form">
         <h3>맥 서버 연결</h3>
         <p>이 맥에서 실행 중인 서버의 포트와 연결 키를 입력해 주세요.</p>
         <label
@@ -103,8 +125,8 @@
             spellcheck="false"
         /></label>
         <button class="primary">연결하기</button>
-      </form>
-    </template>
+      </form></template
+    >
     <script src="ui.js" defer></script>
   </body>
 </html>

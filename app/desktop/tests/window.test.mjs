@@ -36,7 +36,13 @@ test(
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     if (process.env.JJOKJI_SCREENSHOT)
-      await page.screenshot({ path: process.env.JJOKJI_SCREENSHOT });
+      await page.screenshot({ path: process.env.JJOKJI_SCREENSHOT, animations: "disabled" });
+    await page.getByRole("button", { name: "채팅 메뉴" }).click();
+    await page.getByRole("button", { name: "새로고침" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "대화 도구" }).click();
+    await page.getByRole("button", { name: "메모 남기기" }).waitFor();
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "내 취향 기억하기" }).click();
     const input = page.getByRole("textbox", { name: "쪽지에게 말하기" });
     await input.dispatchEvent("compositionstart");
@@ -50,6 +56,12 @@ test(
     await input.dispatchEvent("compositionend");
     await input.press("Enter");
     await page.getByRole("button", { name: "승인하기" }).waitFor();
+    if (process.env.JJOKJI_APPROVAL_SCREENSHOT) {
+      await page.screenshot({ path: process.env.JJOKJI_APPROVAL_SCREENSHOT, animations: "disabled" });
+    }
+    await page.locator(".approval summary").click();
+    assert.equal(await page.locator(".approval details").getAttribute("open"), null);
+    await page.locator(".approval summary").click();
     await page.getByRole("button", { name: "보관함", exact: true }).click();
     await page.getByText("승인해서 저장한 메모 0개").waitFor();
     await page.getByRole("button", { name: "대화", exact: true }).click();

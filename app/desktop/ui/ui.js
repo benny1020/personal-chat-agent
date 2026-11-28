@@ -61,8 +61,6 @@ function fill(which) {
 }
 function turn(message) {
   const node = element("div", "", "turn " + message.role);
-  if (message.role === "assistant")
-    node.append(element("span", "쪽지", "speaker"));
   node.append(document.createTextNode(message.text));
   return node;
 }
@@ -76,14 +74,19 @@ function approval(item) {
       /* Keep exact arguments visible. */
     }
   }
-  card.append(
-    element("span", "승인 요청", "speaker"),
-    element(
-      "h3",
-      item.tool === "save_note" ? "이대로 기억해 둘까요?" : item.tool,
+  const heading = element("h3");
+  heading.append(
+    element("i", "", "glyph computer"),
+    document.createTextNode(
+      item.tool === "save_note"
+        ? "보관함에 메모를 저장하도록 허용할까요?"
+        : item.tool,
     ),
-    element("p", detail),
   );
+  const summary = element("details");
+  summary.open = true;
+  summary.append(element("summary", "작업 요약"), element("p", detail));
+  card.append(heading, summary);
   const actions = element("div", "", "actions");
   actions.append(
     button("승인하기", "primary", () => perform("decide", item.id, "approve")),
@@ -193,6 +196,7 @@ function navigate(next) {
   if (!(next in labels)) return;
   const changed = next !== tab;
   tab = next;
+  document.body.dataset.view = tab;
   for (const item of document.querySelectorAll("[data-tab]")) {
     if (item.dataset.tab === next) item.setAttribute("aria-current", "page");
     else item.removeAttribute("aria-current");
@@ -267,10 +271,15 @@ document.querySelector("nav").addEventListener("click", (e) => {
   const target = e.target.closest("[data-tab]");
   if (target) navigate(target.dataset.tab);
 });
-content.addEventListener("click", (e) => {
-  const target = e.target.closest("[data-prompt]");
-  if (target) fill(target.dataset.prompt);
+document.addEventListener("click", (e) => {
+  const prompt = e.target.closest("[data-prompt]");
+  const jump = e.target.closest("[data-jump]");
+  const menu = e.target.closest("[popover]");
+  if (menu && e.target.closest("button")) menu.hidePopover();
+  if (prompt) fill(prompt.dataset.prompt);
+  if (jump) navigate(jump.dataset.jump);
 });
+$("#profile").addEventListener("click", () => navigate("settings"));
 $("#mode").addEventListener("click", () => navigate("settings"));
 $("#refresh").addEventListener("click", () => perform("state"));
 draft.addEventListener("input", controls);

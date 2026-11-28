@@ -13,13 +13,13 @@ function showWindow() {
   }
   window = new BrowserWindow({
     width: 1040,
-    height: 760,
+    height: 696,
     minWidth: 630,
     minHeight: 530,
     show: false,
     title: "쪽지",
     titleBarStyle: "hiddenInset",
-    backgroundColor: "#fbfaf6",
+    backgroundColor: "#fcfcfc",
     webPreferences: {
       preload,
       contextIsolation: true,
