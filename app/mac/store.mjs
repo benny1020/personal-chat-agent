@@ -22,7 +22,8 @@ export const catalog = [
   },
 ];
 
-export function openStore(path = ":memory:") {
+export function openStore(path = ":memory:", extensions = []) {
+  const registered = [...catalog, ...extensions];
   const db = new DatabaseSync(path);
   const sql = (query) => db.prepare(query);
   function transaction(fn) {
@@ -60,7 +61,7 @@ export function openStore(path = ":memory:") {
   });
   const mode = (name) =>
     sql("SELECT mode FROM policies WHERE id=?").get(name)?.mode ??
-    catalog.find((x) => x.id === name)?.initial ??
+    registered.find((x) => x.id === name)?.initial ??
     "off";
   function event(tool, outcome) {
     sql("INSERT INTO audit VALUES(?,?,?,?)").run(
@@ -95,7 +96,7 @@ export function openStore(path = ":memory:") {
     event,
     entry,
     tools: () =>
-      catalog.map(({ id, title, scope }) => ({
+      registered.map(({ id, title, scope }) => ({
         id,
         title,
         scope,
@@ -103,7 +104,7 @@ export function openStore(path = ":memory:") {
       })),
     policy(name, value) {
       if (
-        !catalog.some((tool) => tool.id === name) ||
+        !registered.some((tool) => tool.id === name) ||
         !["off", "ask", "auto"].includes(value)
       )
         throw Error("지원하지 않는 도구 설정이에요.");

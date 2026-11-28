@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { catalog, openStore } from "./store.mjs";
+import { createService } from "./service.mjs";
+
+const descriptor = z.object({
+  name: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+  title: z.string().trim().min(1),
+  scope: z.string().trim().min(1),
+  description: z.string().trim().min(1),
+  initial: z.enum(["off", "ask", "auto"]).default("ask"),
+  parameters: z.instanceof(z.ZodObject),
+  run: z.custom((value) => typeof value === "function"),
+});
+
+// Capture the relationship between a tool's schema and its callback at registration.
+export function defineHostTool(definition) {
+  return Object.freeze(descriptor.parse(definition));
+}
+
+export function createChatHost({
+  token,
+  model,
+  database = ":memory:",
+  tools = [],
+}) {
+  const extensions = tools.map(defineHostTool);
+  const names = new Set(catalog.map((item) => item.id));
+  for (const item of extensions) {
+    if (names.has(item.name)) throw Error("중복된 도구 이름: " + item.name);
+    names.add(item.name);
+  }
+  const store = openStore(
+    database,
+    extensions.map(({ name: id, title, scope, initial }) => ({
+      id,
+      title,
+      scope,
+      initial,
+    })),
+  );
+  try {
+    const server = createService({ model, token, store, extensions });
+    server.once("close", () => store.close());
+    return server;
+  } catch (error) {
+    store.close();
+    throw error;
+  }
+}

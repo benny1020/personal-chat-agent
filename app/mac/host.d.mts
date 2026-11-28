@@ -1,0 +1,22 @@
+import type { Server } from 'node:http';
+import type { Model } from '@openai/agents-core';
+import type { z } from 'zod';
+
+interface ToolDefinition<Schema extends z.ZodObject> {
+  name: string;
+  title: string;
+  scope: string;
+  description: string;
+  initial?: 'off' | 'ask' | 'auto';
+  parameters: Schema;
+  run(input: z.output<Schema>): unknown;
+}
+export function defineHostTool<Schema extends z.ZodObject>(
+  definition: ToolDefinition<Schema>,
+): ToolDefinition<Schema>;
+export function createChatHost(options: {
+  token: string;
+  model?: Model;
+  database?: string;
+  tools?: readonly ToolDefinition<z.ZodObject>[];
+}): Server;

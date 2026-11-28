@@ -14,7 +14,8 @@ struct Permission: Codable, Identifiable {
     var detail: String {
         guard let values = try? JSONSerialization.jsonObject(with:Data(arguments.utf8)) as? [String:Any] else { return arguments }
         if tool == "list_notes" { return values["query"] as? String ?? "최근 기억 최대 20개" }
-        return values["text"] as? String ?? arguments
+        if ["save_note", "analyze_text"].contains(tool) { return values["text"] as? String ?? arguments }
+        return arguments
     }
 }
 struct ManagedTool: Codable, Identifiable { let id, title, scope, mode: String }

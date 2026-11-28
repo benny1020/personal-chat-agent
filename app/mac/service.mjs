@@ -46,6 +46,7 @@ export function createService({
   store: suppliedStore,
   notes,
   analyze = analyzeText,
+  extensions = [],
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("연결 키는 32자 이상이어야 합니다.");
@@ -79,6 +80,7 @@ export function createService({
       parameters: z.object({ text: analyzeInput }),
       run: ({ text }) => analyze(text),
     },
+    ...extensions,
   ];
   async function runTool(def, args) {
     if (store.mode(def.name) === "off") {

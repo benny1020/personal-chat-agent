@@ -14,20 +14,31 @@
     "./client": {
       "types": "./packages/chat-client/index.d.ts",
       "import": "./packages/chat-client/index.js"
+    },
+    "./host": {
+      "types": "./app/mac/host.d.mts",
+      "import": "./app/mac/host.mjs"
     }
   },
   "files": [
     "dist",
     "README.md",
     "examples/chat.mjs",
-    "packages/chat-client"
+    "packages/chat-client",
+    "app/mac/host.mjs",
+    "app/mac/host.d.mts",
+    "app/mac/service.mjs",
+    "app/mac/store.mjs",
+    "app/mac/stream.mjs",
+    "app/mac/sandbox.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
     "chat:api": "node examples/chat.mjs",
-    "app:mac": "node app/mac/start.mjs"
+    "app:mac": "node app/mac/start.mjs",
+    "bench:transport": "npm run build && node examples/benchmark.mjs"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",
