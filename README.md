@@ -12,6 +12,23 @@ iPhone 16e 시뮬레이터(iOS 18.5)에서 촬영했다. 제안 선택·전송·
 2. 앱 타깃의 Signing & Capabilities에서 본인 Team과 사용 가능한 고유 Bundle Identifier를 선택한다. 연결한 아이폰을 실행 대상으로 골라 실행한다.
 3. 열자마자 기기에서 체험할 수 있다. **내 취향 기억하기 → 전송 → 승인하기 → 보관함** 순으로 메모를 확인한다. 체험 모드의 응답은 정해진 예시이며, 메모와 대기 중인 승인은 이 기기에 보존한다.
 
+## 맥에서 쪽지 앱 열기
+
+맥용 Electron판도 같은 종이새와 대화·둘러보기·보관함·내 비서 흐름을 쓴다. 데스크톱에서는 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
+
+<img src="docs/desktop-preview.png" width="640" alt="쪽지 맥 앱의 대화 화면">
+
+저장소에서 아래 명령을 실행하면 맥 앱이 열린다. 체험 모드에서 승인한 메모와 대기 중인 요청은 앱을 닫아도 보존한다.
+
+~~~sh
+npm --prefix app/desktop ci
+npm --prefix app/desktop start
+~~~
+
+Apple Silicon용 단독 앱은 `npm --prefix app/desktop run package:mac`으로 만든다. 결과는 `app/desktop/out/쪽지-darwin-arm64/쪽지.app`이다. 이 빌드는 개인 맥용 로컬 서명을 사용한다.
+
+아이폰과 같은 대화·승인을 보려면 아래 맥 서버를 실행하고 데스크톱의 **내 비서**에서 같은 서버의 포트와 연결 키를 입력한다. 연결 키는 앱을 닫을 때 지워진다. 각 기기의 독립 체험 기록은 맥 서버로 복사하지 않는다.
+
 ## 맥의 GPT와 연결하기
 
 맥에서 Node.js 24 이상으로 `npm ci`를 실행한다. `OPENAI_API_KEY`와 사용 가능한 `OPENAI_MODEL`을 설정한 뒤 `npm run app:mac`을 실행하면 서버가 `127.0.0.1:4317`에서 대기한다. 이 모드는 OpenAI API 사용료가 적용된다.

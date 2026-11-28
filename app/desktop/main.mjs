@@ -1,0 +1,78 @@
+import { app, BrowserWindow, ipcMain, Menu, session } from "electron";
+import { fileURLToPath } from "node:url";
+import { openNotebook } from "./notebook.mjs";
+
+const page = new URL("ui/index.html", import.meta.url);
+const preload = fileURLToPath(new URL("preload.cjs", import.meta.url));
+let window;
+function showWindow() {
+  if (window && !window.isDestroyed()) {
+    if (window.isMinimized()) window.restore();
+    window.focus();
+    return;
+  }
+  window = new BrowserWindow({
+    width: 1040,
+    height: 760,
+    minWidth: 630,
+    minHeight: 530,
+    show: false,
+    title: "쪽지",
+    titleBarStyle: "hiddenInset",
+    backgroundColor: "#fbfaf6",
+    webPreferences: {
+      preload,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+    },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  window.webContents.on("will-navigate", (event) => event.preventDefault());
+  window.webContents.on("will-attach-webview", (event) =>
+    event.preventDefault(),
+  );
+  window.once("ready-to-show", () => window?.show());
+  window.on("closed", () => {
+    window = undefined;
+  });
+  window.loadFile(fileURLToPath(page));
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", () => {
+    if (app.isReady()) showWindow();
+  });
+  app.whenReady().then(() => {
+    const perform = openNotebook(app.getPath("userData"));
+    ipcMain.handle("notebook", async (event, action, input) => {
+      if (
+        event.sender !== window?.webContents ||
+        event.senderFrame !== window.webContents.mainFrame ||
+        event.senderFrame.url !== page.href
+      )
+        throw new Error("등록되지 않은 화면입니다.");
+      try {
+        return { state: await perform(action, input) };
+      } catch (error) {
+        return { error: error.message };
+      }
+    });
+    session.defaultSession.setPermissionRequestHandler(
+      (_contents, _permission, callback) => callback(false),
+    );
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: "appMenu" },
+        { role: "editMenu" },
+        { role: "windowMenu" },
+      ]),
+    );
+    showWindow();
+    app.on("activate", showWindow);
+  });
+  app.on("window-all-closed", () => app.quit());
+}
