@@ -13,7 +13,21 @@ struct Permission: Codable, Identifiable {
         return tool == "save_note" ? (values?["text"] ?? arguments) : arguments
     }
 }
+struct ManagedTool: Codable, Identifiable { let id, title, scope, mode: String }
+struct ActivityItem: Codable, Identifiable {
+    let id, at, tool, outcome: String
+    var label: String {
+        ["requested":"승인 요청","approved":"승인","rejected":"거절","started":"실행 시작","done":"완료","failed":"실패",
+         "blocked":"차단","edited":"기억 수정","forgotten":"기억 삭제","cleared":"대화 지움","interrupted":"실행 중단",
+         "policy_off":"차단 설정","policy_auto":"자동 실행 설정","policy_ask":"건별 승인 설정"][outcome] ?? outcome
+    }
+}
+struct SandboxInfo: Codable { let engine, network, filesystem, memory, timeout: String }
 struct NotebookState: Codable {
+    var tools: [ManagedTool]?
+    var activity: [ActivityItem]?
+    var sandbox: SandboxInfo?
+    var chatAvailable: Bool?
     var messages: [Entry] = []
     var approvals: [Permission] = []
     var notes: [Note] = []
@@ -145,6 +159,20 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             persistDemo()
         } else { _ = await change("decisions", ["approvalId": item.id, "decision": approve ? "approve" : "reject"]) }
     }
+    func manage(_ fields: [String:String]) async -> Bool {
+        guard !working else { return false }
+        if !demo { return await change("manage", fields) }
+        guard state.approvals.isEmpty else { error = "대기 중인 승인을 먼저 처리해 주세요."; return false }
+        if fields["action"] == "clearChat" { state.messages = [] }
+        else if let index = state.notes.firstIndex(where: { $0.id == fields["noteId"] && $0.text == fields["expected"] }) {
+            if fields["action"] == "forget" { state.notes.remove(at:index) }
+            else if fields["action"] == "edit", let text = fields["text"]?.trimmingCharacters(in:.whitespacesAndNewlines), !text.isEmpty, text.count <= 4000 {
+                state.notes[index] = Note(id:state.notes[index].id,text:text)
+            } else { error = "기억은 1~4000자로 입력해 주세요."; return false }
+        } else { error = "보관함을 다시 확인해 주세요."; return false }
+        persistDemo()
+        return true
+    }
     private func change(_ path: String, _ fields: [String: String]) async -> Bool {
         guard let endpoint else { return false }
         if needsRefresh { await refresh(); return false }
@@ -155,7 +183,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         do { state = try await read(endpoint, token, path, body); return true }
         catch {
             needsRefresh = true
-            self.error = "처리 결과를 확인하지 못했어요. 대화를 새로고침해 주세요."
+            self.error = (error as? LinkError)?.errorDescription ?? "처리 결과를 확인하지 못했어요. 대화를 새로고침해 주세요."
             return false
         }
     }

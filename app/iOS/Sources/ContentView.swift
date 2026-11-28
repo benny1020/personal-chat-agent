@@ -16,6 +16,9 @@ struct ContentView: View {
     @State private var panel: Panel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tabSelection
+    @State private var editNote: Note?
+    @State private var clearChat = false
+    @State private var sampleText = ""
     @State private var quickActions = false
     @State private var draft = ""
     @State private var outgoing: String?
@@ -64,7 +67,11 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { panel == .connection }, set: { if !$0 { panel = nil } })) {
             ConnectionSheet(book: book)
         }
-        .alert("연결 확인", isPresented: Binding(get: { book.error != nil && panel != .connection }, set: { if !$0 { book.error = nil } })) {
+        .sheet(item: $editNote) { note in MemoryEditor(book:book, note:note) }
+        .confirmationDialog("대화 기록을 지울까요?", isPresented:$clearChat, titleVisibility:.visible) {
+            Button("대화 지우기", role:.destructive) { Task { _ = await book.manage(["action":"clearChat"]) } }
+        } message: { Text("대화와 다음 답변에 쓰는 문맥을 지웁니다. 보관함의 기억은 따로 관리합니다.") }
+        .alert("작업 확인", isPresented: Binding(get: { book.error != nil && panel != .connection }, set: { if !$0 { book.error = nil } })) {
             Button("확인") { book.error = nil }
         } message: { Text(book.error ?? "") }
         .task { await book.refresh() }
@@ -286,7 +293,12 @@ struct ContentView: View {
                     }
                 }
                 ForEach(book.state.notes) { note in
-                    SoftCard { Label { Text(note.text).textSelection(.enabled) } icon: { Image(systemName: "bookmark").foregroundStyle(Ink.text) } }
+                    SoftCard {
+                        VStack(alignment:.leading,spacing:8) {
+                            Label { Text(note.text).textSelection(.enabled) } icon: { Image(systemName:"bookmark") }
+                            Button("기억 편집") { editNote = note }.buttonStyle(PillAction())
+                        }
+                    }
                 }
             }.padding(23)
         }.refreshable { await book.refresh() }
@@ -312,7 +324,56 @@ struct ContentView: View {
                         Button(book.demo ? "맥 연결하기" : "연결 설정") { panel = .connection }.buttonStyle(PillAction(prominent: true))
                     }
                 }
+                management
             }.padding(23)
+        }
+    }
+    @ViewBuilder private var management: some View {
+        SoftCard {
+            VStack(alignment:.leading,spacing:12) {
+                Text("기억과 도구").font(.headline)
+                Button("대화 기록 지우기") { clearChat = true }.buttonStyle(PillAction())
+                if let tools = book.state.tools {
+                    ForEach(tools) { tool in
+                        Divider()
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(tool.title).font(.subheadline.bold())
+                            Text(tool.scope).font(.caption).foregroundStyle(Ink.muted)
+                            Picker(tool.title + " 권한", selection:Binding(get:{tool.mode},set:{ mode in
+                                Task { _ = await book.manage(["action":"policy","tool":tool.id,"mode":mode]) }
+                            })) {
+                                Text("차단").tag("off"); Text("건별 승인").tag("ask"); Text("자동 실행").tag("auto")
+                            }.pickerStyle(.segmented).disabled(book.working)
+                        }
+                    }
+                } else { Text("맥 서버에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.").font(.footnote) }
+                if book.state.chatAvailable == false { Text("로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요.").font(.footnote) }
+            }
+        }
+        if let sandbox = book.state.sandbox {
+            SoftCard {
+                VStack(alignment:.leading,spacing:8) {
+                    Label("샌드박스",systemImage:"shippingbox").font(.headline)
+                    Text([sandbox.engine,"네트워크 " + sandbox.network,sandbox.memory,sandbox.timeout].joined(separator:" · ")).font(.subheadline)
+                    Text(sandbox.filesystem).font(.footnote)
+                    TextField("분석할 글",text:$sampleText,axis:.vertical).textFieldStyle(.roundedBorder)
+                    Button("격리 분석 실행") {
+                        let input = sampleText
+                        Task { if await book.manage(["action":"analyze","text":input]), sampleText == input { sampleText = "" } }
+                    }.buttonStyle(PillAction()).disabled(book.working || sampleText.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    if let result = book.state.messages.last(where:{$0.role == "status" && $0.text.hasPrefix("격리 분석 결과")}) { Text(result.text).font(.footnote) }
+                }
+            }
+            SoftCard {
+                VStack(alignment:.leading,spacing:9) {
+                    Text("최근 실행 기록").font(.headline)
+                    if book.state.activity?.isEmpty != false { Text("아직 실행한 작업이 없어요.").font(.footnote) }
+                    ForEach(Array((book.state.activity ?? []).prefix(12))) { item in
+                        let title = book.state.tools?.first(where:{$0.id == item.tool})?.title ?? (item.tool == "memory" ? "기억 관리" : "맥 서비스")
+                        HStack { Text(title); Spacer(); Text(item.label).foregroundStyle(Ink.muted) }.font(.footnote)
+                    }
+                }
+            }
         }
     }
     private var history: some View {
@@ -346,6 +407,34 @@ struct ContentView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }.padding(18).frame(maxHeight: .infinity, alignment: .top).background(Ink.paper).foregroundStyle(Ink.text)
+    }
+}
+
+private struct MemoryEditor: View {
+    @ObservedObject var book: Notebook
+    let note: Note
+    @Environment(\.dismiss) private var dismiss
+    @State private var text: String
+    @State private var forget = false
+    init(book: Notebook, note: Note) {
+        self.book = book; self.note = note; _text = State(initialValue:note.text)
+    }
+    var body: some View {
+        Form {
+            Section("기억 내용") { TextField("기억 내용",text:$text,axis:.vertical).lineLimit(2...8) }
+            Button("수정 저장") { change("edit") }.disabled(book.working || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button("이 기억 삭제",role:.destructive) { forget = true }
+            Button("닫기") { dismiss() }
+            if let error = book.error { Text(error).foregroundStyle(.red) }
+        }.presentationDetents([.medium,.large])
+        .confirmationDialog("이 기억을 삭제할까요?",isPresented:$forget,titleVisibility:.visible) {
+            Button("기억 삭제",role:.destructive) { change("forget") }
+        } message: { Text("기존 대화는 내 비서에서 따로 지울 수 있어요.") }
+    }
+    private func change(_ action: String) {
+        var fields = ["action":action,"noteId":note.id,"expected":note.text]
+        if action == "edit" { fields["text"] = text }
+        Task { if await book.manage(fields) { dismiss() } }
     }
 }
 
