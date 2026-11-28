@@ -21,7 +21,8 @@
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
-    "chat:api": "node examples/chat.mjs"
+    "chat:api": "node examples/chat.mjs",
+    "app:mac": "node app/mac/start.mjs"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",

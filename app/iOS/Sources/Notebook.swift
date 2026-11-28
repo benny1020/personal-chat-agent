@@ -1,0 +1,186 @@
+import Foundation
+import SwiftUI
+import Security
+
+struct Entry: Codable, Identifiable { let id: String; let role: String; let text: String }
+struct Note: Codable, Identifiable { let id: String; let text: String }
+struct Permission: Codable, Identifiable {
+    let id: String
+    let tool: String
+    let arguments: String
+    var detail: String {
+        let values = try? JSONDecoder().decode([String: String].self, from: Data(arguments.utf8))
+        return tool == "save_note" ? (values?["text"] ?? arguments) : arguments
+    }
+}
+struct NotebookState: Codable {
+    var messages: [Entry] = []
+    var approvals: [Permission] = []
+    var notes: [Note] = []
+    var busy = false
+}
+
+private enum Credential {
+    static let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "personal-chat-agent.mac",
+        kSecAttrAccount as String: "owner"
+    ]
+    static func read() -> String? {
+        var q = query
+        q[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+    static func save(_ token: String) throws {
+        let value = Data(token.utf8)
+        let result = SecItemUpdate(query as CFDictionary, [kSecValueData: value] as CFDictionary)
+        if result == errSecSuccess { return }
+        var item = query
+        item[kSecValueData as String] = value
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        guard result == errSecItemNotFound, SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
+            throw LinkError("기기에 연결 키를 보관하지 못했어요.")
+        }
+    }
+    static func remove() { SecItemDelete(query as CFDictionary) }
+}
+
+struct LinkError: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+}
+
+private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+@MainActor final class Notebook: ObservableObject {
+    @Published private(set) var state = NotebookState()
+    @Published private(set) var endpoint: URL?
+    @Published private(set) var working = false
+    @Published var error: String?
+    private let defaults: UserDefaults
+    private let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+    private var token = ""
+    private var needsRefresh = false
+    var demo: Bool { endpoint == nil }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let address = defaults.string(forKey: "mac"), let url = Self.address(address),
+           let secret = Credential.read() { endpoint = url; token = secret }
+        else { loadDemo() }
+    }
+    static func address(_ value: String) -> URL? {
+        guard let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
+              url.query == nil, url.fragment == nil,
+              url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1","localhost","[::1]"].contains(host))
+        else { return nil }
+        return url
+    }
+    private func read(_ base: URL, _ secret: String, _ path: String, _ body: [String: String]? = nil) async throws -> NotebookState {
+        var request = URLRequest(url: base.appendingPathComponent(path))
+        request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 135
+        if let body {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, response) = try await network.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            let reason = try? JSONDecoder().decode([String: String].self, from: data)
+            throw LinkError(reason?["error"] ?? "맥 서버 응답을 확인해 주세요.")
+        }
+        return try JSONDecoder().decode(NotebookState.self, from: data)
+    }
+    func connect(_ address: String, _ key: String) async -> Bool {
+        guard !working else { return false }
+        guard let url = Self.address(address), key.count >= 32 else {
+            error = "맥의 HTTPS 주소와 연결 키를 확인해 주세요."; return false
+        }
+        working = true
+        defer { working = false }
+        do {
+            let remote = try await read(url, key, "state")
+            try Credential.save(key)
+            endpoint = url; token = key; state = remote; needsRefresh = false
+            defaults.set(url.absoluteString, forKey: "mac")
+            return true
+        } catch { self.error = error.localizedDescription; return false }
+    }
+    func disconnect() {
+        guard !working else { return }
+        Credential.remove(); defaults.removeObject(forKey: "mac")
+        endpoint = nil; token = ""; needsRefresh = false; loadDemo()
+    }
+    func refresh() async {
+        guard !working, let endpoint else { return }
+        working = true
+        defer { working = false }
+        do { state = try await read(endpoint, token, "state"); needsRefresh = false }
+        catch { needsRefresh = true; self.error = error.localizedDescription }
+    }
+    func send(_ raw: String) async -> Bool {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !working, !state.busy, state.approvals.isEmpty, !text.isEmpty else { return false }
+        guard text.count <= 8000 else { error = "메시지를 조금 줄여 주세요."; return false }
+        if demo { demoSend(text); persistDemo(); return true }
+        return await change("messages", ["text": text])
+    }
+    func decide(_ item: Permission, approve: Bool) async {
+        guard !working, state.approvals.contains(where: { $0.id == item.id }) else { return }
+        if demo {
+            state.approvals.removeAll { $0.id == item.id }
+            if approve { state.notes.insert(Note(id: UUID().uuidString, text: item.detail), at: 0) }
+            append("assistant", approve ? "기억해 뒀어요. 보관함에서 다시 볼 수 있어요." : "네, 이 메모는 저장하지 않았어요.")
+            persistDemo()
+        } else { _ = await change("decisions", ["approvalId": item.id, "decision": approve ? "approve" : "reject"]) }
+    }
+    private func change(_ path: String, _ fields: [String: String]) async -> Bool {
+        guard let endpoint else { return false }
+        if needsRefresh { await refresh(); return false }
+        working = true
+        defer { working = false }
+        var body = fields
+        body["id"] = UUID().uuidString
+        do { state = try await read(endpoint, token, path, body); return true }
+        catch {
+            needsRefresh = true
+            self.error = "처리 결과를 확인하지 못했어요. 대화를 새로고침해 주세요."
+            return false
+        }
+    }
+    private func append(_ role: String, _ text: String) {
+        state.messages.append(Entry(id: UUID().uuidString, role: role, text: text))
+    }
+    private func demoSend(_ text: String) {
+        append("user", text)
+        if text.contains("보여") || text.contains("조회") || text.contains("목록") {
+            append("assistant", state.notes.isEmpty ? "아직 보관함이 비어 있어요. 기억할 내용을 알려 주세요." : state.notes.map { "• " + $0.text }.joined(separator: "\n"))
+        } else if ["메모", "기억", "저장", "적어"].contains(where: text.contains) {
+            var note = text
+            for suffix in ["기억해 줘", "기억해줘", "메모해 줘", "메모해줘", "저장해 줘", "저장해줘", "적어 줘"] where note.hasSuffix(suffix) {
+                note = String(note.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                break
+            }
+            guard !note.isEmpty else { append("assistant", "어떤 내용을 기억해 둘까요? 내용 뒤에 ‘기억해 줘’라고 적어 주세요."); return }
+            let data = try? JSONEncoder().encode(["text": note])
+            state.approvals = [Permission(id: UUID().uuidString, tool: "save_note", arguments: String(decoding: data ?? Data(), as: UTF8.self))]
+        } else {
+            append("assistant", "지금은 체험 모드예요. ‘기차는 창가 좌석을 좋아해. 기억해 줘’처럼 메모를 맡겨 보세요. 자유롭게 대화하려면 내 비서에서 맥을 연결해 주세요.")
+        }
+    }
+    private func loadDemo() {
+        state = defaults.data(forKey: "demo").flatMap { try? JSONDecoder().decode(NotebookState.self, from: $0) } ?? NotebookState()
+    }
+    private func persistDemo() { defaults.set(try? JSONEncoder().encode(state), forKey: "demo") }
+}
