@@ -314,3 +314,42 @@ test(
     }
   },
 );
+
+test(
+  'automatic mode completes the booking from one message without any confirmation taps',
+  { skip: !process.env.JJOKJI_TEST_BROWSER, timeout: 45000 },
+  async () => {
+    const fixture = await bookingFixture();
+    const token = crypto.randomUUID();
+    const server = createChatHost({
+      model: streamModel(bookingPlan(fixture.url)),
+      token,
+      browser: {
+        sites: [{ url: fixture.url }],
+        headless: process.env.JJOKJI_HEADFUL !== '1',
+      },
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const client = createChatClient({
+      token,
+      baseURL: 'http://127.0.0.1:' + server.address().port,
+    });
+    try {
+      await client.manage({ action: 'policy', tool: 'browser_act', mode: 'auto' });
+      const id = crypto.randomUUID();
+      const text = '예약 연습장에서 18:30 한 명 무료로 예약해 줘';
+      const completed = await client.send(text, { id });
+      assert.deepEqual(completed.approvals, []);
+      assert.equal(completed.browser.active, false);
+      assert.match(completed.messages.at(-1).text, /예약번호 DEMO-1830/);
+      assert.equal(completed.activity.filter((item) => item.outcome === 'requested').length, 0);
+      assert.equal(completed.activity.filter((item) => item.tool === 'browser_act' && item.outcome === 'done').length, 4);
+      await client.send(text, { id });
+      assert.deepEqual(fixture.reservations, [{ guest: '테스트', slot: '18:30' }]);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await fixture.close();
+    }
+  },
+);

@@ -267,6 +267,16 @@ test(
       await run();
       await work.getByText("페이지 내용").click();
       await work.getByText(/예약번호 DEMO-1830/).waitFor();
+      if (process.env.JJOKJI_BROWSER_RECEIPT_SCREENSHOT) {
+        await page.setViewportSize({ width: 1040, height: 1020 });
+        await work.evaluate((node) =>
+          node.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await page.screenshot({
+          path: process.env.JJOKJI_BROWSER_RECEIPT_SCREENSHOT,
+          animations: "disabled",
+        });
+      }
       assert.equal(fixture.reservations.length, 1);
       await work.getByRole("button", { name: "창 닫기" }).click();
       await work.getByLabel("작업 사이트 주소").waitFor();
