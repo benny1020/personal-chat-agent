@@ -2,14 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Usage } from "@openai/agents-core";
 import { createService } from "../app/mac/service.mjs";
 import { openStore } from "../app/mac/store.mjs";
-import { analyzeText } from "../app/mac/sandbox.mjs";
+import { execFileSync } from "node:child_process";
+import { analyzeText, containerArgs } from "../app/mac/sandbox.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "jjokji-store-"));
@@ -191,5 +192,41 @@ test(
       bytes: Buffer.byteLength(text),
     });
     await assert.rejects(analyzeText("한".repeat(12000)), /바이트/);
+  },
+);
+
+test(
+  "Docker 데몬이 적용한 차단 범위와 리소스 한도를 확인한다",
+  { skip: process.env.JJOKJI_TEST_DOCKER !== "1" },
+  () => {
+    const desktopSocket = join(homedir(), ".docker/run/docker.sock");
+    const socket = existsSync(desktopSocket)
+      ? desktopSocket
+      : "/var/run/docker.sock";
+    const command = (...args) =>
+      execFileSync("docker", ["--host", "unix://" + socket, ...args], {
+        encoding: "utf8",
+        timeout: 10000,
+      }).trim();
+    const id = command(
+      "create",
+      ...containerArgs("jjokji-check-" + randomUUID()),
+    );
+    try {
+      const [container] = JSON.parse(command("inspect", id));
+      const { HostConfig: config } = container;
+      assert.equal(config.NetworkMode, "none");
+      assert.equal(config.ReadonlyRootfs, true);
+      assert.equal(config.Privileged, false);
+      assert.deepEqual(container.Mounts, []);
+      assert.deepEqual(config.CapDrop, ["ALL"]);
+      assert.ok(config.SecurityOpt.includes("no-new-privileges"));
+      assert.equal(container.Config.User, "65534:65534");
+      assert.equal(config.Memory, 32 * 1024 ** 2);
+      assert.equal(config.PidsLimit, 8);
+      assert.equal(config.NanoCpus, 250000000);
+    } finally {
+      command("rm", id);
+    }
   },
 );

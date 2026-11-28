@@ -26,23 +26,8 @@ const limits = {
 
 // Only stdin contains user data. The command, program, image, daemon and flags are fixed.
 const program = "{lines++; words+=NF} END {print lines+0, words+0}";
-export function sandboxInfo() {
-  return { engine: "Docker", ...limits };
-}
-export async function analyzeText(text) {
-  const bytes = Buffer.byteLength(text);
-  if (!bytes || bytes > 32768)
-    throw Error("분석할 글은 UTF-8 기준 1~32768바이트여야 해요.");
-  if (!docker || !socket)
-    throw Error("맥의 Docker를 시작하고 샌드박스 이미지를 준비해 주세요.");
-  const host = ["--host", "unix://" + socket];
-  const name = "jjokji-text-" + randomUUID();
-  const options = {
-    env: { PATH: "/usr/bin:/bin", HOME: homedir(), LC_ALL: "C" },
-  };
-  const args = [
-    ...host,
-    "run",
+export function containerArgs(name) {
+  return [
     "--name",
     name,
     "--rm",
@@ -69,6 +54,22 @@ export async function analyzeText(text) {
     "/bin/awk",
     program,
   ];
+}
+export function sandboxInfo() {
+  return { engine: "Docker", ...limits };
+}
+export async function analyzeText(text) {
+  const bytes = Buffer.byteLength(text);
+  if (!bytes || bytes > 32768)
+    throw Error("분석할 글은 UTF-8 기준 1~32768바이트여야 해요.");
+  if (!docker || !socket)
+    throw Error("맥의 Docker를 시작하고 샌드박스 이미지를 준비해 주세요.");
+  const host = ["--host", "unix://" + socket];
+  const name = "jjokji-text-" + randomUUID();
+  const options = {
+    env: { PATH: "/usr/bin:/bin", HOME: homedir(), LC_ALL: "C" },
+  };
+  const args = [...host, "run", ...containerArgs(name)];
   const proc = spawn(docker, args, {
     ...options,
     stdio: ["pipe", "pipe", "ignore"],
