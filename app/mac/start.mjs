@@ -7,7 +7,9 @@ import OpenAI from "openai";
 import { OpenAIResponsesModel } from "@personal-assistant/chat-agent";
 
 const { OPENAI_API_KEY: apiKey, OPENAI_MODEL: modelName } = process.env;
-const directory = join(homedir(), "Library", "Application Support", "Jjokji");
+const directory =
+  process.env.JJOKJI_DATA_DIR ||
+  join(homedir(), "Library", "Application Support", "Jjokji");
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const path = join(directory, "notes.sqlite");
 const token = process.env.CHAT_APP_TOKEN || randomBytes(32).toString("hex");

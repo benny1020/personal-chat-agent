@@ -254,6 +254,21 @@ export function createBrowserSandbox({
     try {
       const browser = await chromium.launch({
         channel: "chrome",
+        env: Object.fromEntries(
+          [
+            "HOME",
+            "PATH",
+            "TMPDIR",
+            "LANG",
+            "LC_ALL",
+            "LC_CTYPE",
+            "DISPLAY",
+            "XAUTHORITY",
+            "SystemRoot",
+          ]
+            .filter((key) => process.env[key] !== undefined)
+            .map((key) => [key, process.env[key]]),
+        ),
         headless,
         chromiumSandbox: true,
         proxy: { server: proxy.url, bypass: "<-loopback>" },
@@ -369,10 +384,17 @@ export function createBrowserSandbox({
       );
     }
     const element = s.page.getByRef(args.ref);
-    const targetOrigin = await element.evaluate(
-      (node) => node.ownerDocument.location.origin,
-    );
-    if (targetOrigin !== now.url.origin)
+    const targetInfo = await element.evaluate((node) => ({
+      origin: node.ownerDocument.location.origin,
+      href: node.closest("a[href]")?.href,
+    }));
+    if (
+      targetInfo.href &&
+      args.operation === "click" &&
+      !s.navigation.has(new URL(targetInfo.href).origin)
+    )
+      throw Error("이 링크의 출처는 현재 작업에 등록되어 있지 않아요.");
+    if (targetInfo.origin !== now.url.origin)
       throw Error("이 작업 사이트의 항목만 조작할 수 있어요.");
     if (
       await element.evaluate(

@@ -1,7 +1,32 @@
 export type ChatEvent = { type: "text"; delta: string } | { type: "reset" };
+export interface BrowserControl {
+  ref: string;
+  role: string;
+  label: string;
+  choices?: string[];
+}
+export type BrowserView =
+  | { active: false }
+  | {
+      active: true;
+      origin: string;
+      title: string;
+      excerpt: string;
+      stamp?: string;
+      controls: BrowserControl[];
+      /** In-memory JPEG encoded as base64. Sensitive forms omit the preview. */
+      image?: string | null;
+      uncertain?: boolean;
+    };
 export interface ChatState {
+  browser?: BrowserView;
   messages: { id: string; role: string; text: string }[];
-  approvals: { id: string; tool: string; arguments: string; display?: string }[];
+  approvals: {
+    id: string;
+    tool: string;
+    arguments: string;
+    display?: string;
+  }[];
   busy: boolean;
 }
 export interface TurnOptions {

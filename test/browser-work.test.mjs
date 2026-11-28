@@ -209,3 +209,108 @@ test(
     }
   },
 );
+
+test(
+  'owner handoff pauses the agent in the same window until the owner continues',
+  {
+    skip: !process.env.JJOKJI_TEST_BROWSER,
+    timeout: 30000,
+  },
+  async () => {
+    const fixture = await bookingFixture(),
+      token = crypto.randomUUID();
+    let round = 0;
+    const model = streamModel((request) => {
+      if (round < 2) {
+        const open = round++ === 0;
+        return {
+          output: [
+            {
+              type: 'function_call',
+              callId: 'handoff' + round,
+              name: open ? 'browser_open' : 'browser_handoff',
+              arguments: JSON.stringify(open ? { url: fixture.url } : {}),
+            },
+          ],
+        };
+      }
+      const last = request.input
+        .filter((item) => item.type === 'function_call_result')
+        .at(-1);
+      const snapshot = JSON.parse(
+        typeof last.output === 'string' ? last.output : last.output.text,
+      );
+      assert.equal(snapshot.site, new URL(fixture.url).origin);
+      assert.equal(snapshot.title, '쪽지 예약 연습장');
+      return { output: textReply('같은 창에서 작업을 이어받았어요.') };
+    });
+    const server = createChatHost({
+      model,
+      token,
+      browser: { sites: [{ url: fixture.url }], headless: true },
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const client = createChatClient({
+      token,
+      baseURL: 'http://127.0.0.1:' + server.address().port,
+    });
+    try {
+      const pending = await client.send('직접 확인하게 창을 열어 줘');
+      assert.equal(pending.approvals[0].tool, 'browser_handoff');
+      assert.ok(pending.browser.active);
+      const refreshed = await client.manage({ action: 'browserRead' });
+      assert.equal(refreshed.browser.stamp, pending.browser.stamp);
+      const final = await client.decide(pending.approvals[0].id, 'approve');
+      assert.equal(
+        final.messages.at(-1).text,
+        '같은 창에서 작업을 이어받았어요.',
+      );
+      assert.equal(final.browser.active, false);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+      await fixture.close();
+    }
+  },
+);
+
+test(
+  'a redirect cannot contact an unregistered origin outside the job',
+  {
+    skip: !process.env.JJOKJI_TEST_BROWSER,
+    timeout: 20000,
+  },
+  async () => {
+    const { createServer } = await import('node:http');
+    let requests = 0;
+    const other = createServer((_req, res) => {
+      requests++;
+      res.end('other site');
+    });
+    other.listen(0, '127.0.0.1');
+    await once(other, 'listening');
+    const main = createServer((_req, res) =>
+      res
+        .writeHead(302, {
+          Location: 'http://127.0.0.1:' + other.address().port + '/',
+        })
+        .end(),
+    );
+    main.listen(0, '127.0.0.1');
+    await once(main, 'listening');
+    const url = 'http://127.0.0.1:' + main.address().port + '/';
+    const browser = createBrowserSandbox({ sites: [{ url }], headless: true });
+    try {
+      await assert.rejects(browser.open(url), /열지 못했어요/);
+      assert.equal(requests, 0);
+      assert.equal(browser.state().active, false);
+    } finally {
+      await browser.close();
+      await Promise.all(
+        [main, other].map(
+          (server) => new Promise((resolve) => server.close(resolve)),
+        ),
+      );
+    }
+  },
+);
