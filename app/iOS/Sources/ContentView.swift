@@ -14,7 +14,14 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scene
     @State private var shelf: Shelf = .chat
     @State private var panel: Panel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var tabSelection
     @State private var draft = ""
+    @State private var outgoing: String?
+    private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
+    private var lastItem: String {
+        book.state.approvals.last?.id ?? outgoing ?? book.state.messages.last?.id ?? ""
+    }
     @FocusState private var typing: Bool
     private let remember = "기차는 창가 좌석을 좋아해. 기억해 줘"
     private let recall = "저장한 메모를 보여 줘"
@@ -22,14 +29,17 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            switch shelf {
+            Group {
+                switch shelf {
             case .chat: chat
             case .discover: explore
             case .archive: archive
             case .me: settings
             }
-            if !typing { tabs }
+            }.id(shelf).transition(.opacity)
+            if !typing { tabs.transition(.opacity) }
         }
+        .animation(motion, value: shelf)
         .background(Ink.paper.ignoresSafeArea()).foregroundStyle(Ink.text)
         .preferredColorScheme(.light)
         .sheet(item: $panel) { item in
@@ -78,7 +88,12 @@ struct ContentView: View {
                         Text(item.rawValue).font(.caption2.weight(shelf == item ? .bold : .medium))
                     }.foregroundStyle(shelf == item ? Ink.pine : Ink.muted)
                         .frame(maxWidth: .infinity, minHeight: 51)
-                        .background(shelf == item ? Ink.sage : .clear, in: RoundedRectangle(cornerRadius: 17))
+                        .background {
+                            if shelf == item {
+                                RoundedRectangle(cornerRadius: 17).fill(Ink.sage)
+                                    .matchedGeometryEffect(id: "selectedTab", in: tabSelection)
+                            }
+                        }
                 }.buttonStyle(.plain).accessibilityIdentifier("tab." + item.id.rawValue).accessibilityAddTraits(shelf == item ? .isSelected : [])
             }
         }.padding(.horizontal, 15).padding(.vertical, 5)
@@ -89,19 +104,26 @@ struct ContentView: View {
         VStack(spacing: 0) {
             ScrollViewReader { reader in
                 ScrollView {
-                    if book.state.messages.isEmpty && book.state.approvals.isEmpty { welcome }
+                    if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil { welcome }
                     else {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(book.state.messages) { message in bubble(message) }
-                            ForEach(book.state.approvals) { item in approval(item) }
+                            if let outgoing {
+                                bubble(Entry(id: "sending", role: "user", text: outgoing))
+                            }
+                            ForEach(book.state.approvals) { item in
+                                approval(item).transition(.opacity)
+                            }
                             if book.working || book.state.busy { ProgressView("쪽지가 확인 중이에요").font(.footnote) }
                             Color.clear.frame(height: 1).id("end")
                         }.padding(.horizontal, 20).padding(.vertical, 15)
                     }
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .animation(motion, value: lastItem)
                 .refreshable { await book.refresh() }
-                .onChange(of: book.state.messages.count + book.state.approvals.count) { _, _ in
-                    withAnimation(.easeOut(duration: 0.16)) { reader.scrollTo("end", anchor: .bottom) }
+                .onChange(of: lastItem) { _, _ in
+                    withAnimation(motion) { reader.scrollTo("end", anchor: .bottom) }
                 }
                 .onAppear { if !book.state.messages.isEmpty { reader.scrollTo("end", anchor: .bottom) } }
             }
@@ -137,7 +159,12 @@ struct ContentView: View {
             }.frame(minHeight: 48).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(text == remember ? "suggestion.remember" : "suggestion.recall")
     }
-    private func fill(_ text: String) { shelf = .chat; draft = text; typing = true }
+    private func fill(_ text: String) {
+        shelf = .chat
+        guard book.state.approvals.isEmpty else { typing = false; return }
+        draft = text
+        typing = true
+    }
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
             TextField("쪽지에게 말하기", text: $draft, axis: .vertical)
@@ -145,9 +172,13 @@ struct ContentView: View {
                 .frame(minHeight: 44)
             Button {
                 let submitted = draft
+                outgoing = submitted
+                draft = ""
                 typing = false
                 Task {
-                    if await book.send(submitted), draft == submitted { draft = "" }
+                    let accepted = await book.send(submitted)
+                    outgoing = nil
+                    if !accepted && draft.isEmpty { draft = submitted }
                 }
             } label: {
                 Image(systemName: "arrow.up").font(.headline.weight(.bold)).foregroundStyle(.white)
@@ -159,7 +190,7 @@ struct ContentView: View {
             .padding(.horizontal, 15).padding(.top, 5).padding(.bottom, 9)
     }
     private var sendable: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !book.working && !book.state.busy && book.state.approvals.isEmpty
+        outgoing == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !book.working && !book.state.busy && book.state.approvals.isEmpty
     }
     @ViewBuilder private func bubble(_ entry: Entry) -> some View {
         if entry.role == "status" {
