@@ -2,7 +2,9 @@
 
 아이폰에서 대화하고 내 맥에서 일하는 개인 비서. 앱을 열면 대화가 먼저 보이고, 맡길 일을 둘러보거나 저장한 메모를 보관함에서 다시 읽을 수 있다. 메모 저장을 제안하면 같은 대화에서 내용을 확인하고 승인하거나 거절한다.
 
-<img src="docs/chat-preview.png" width="290" alt="종이새 캐릭터, 대화 입력창과 네 가지 탭을 갖춘 쪽지 첫 화면">
+<img src="docs/chat-preview.png" width="255" alt="쪽지의 아이폰 대화 첫 화면"> <img src="docs/approval-preview.png" width="255" alt="저장할 내용을 확인하고 승인하는 대화 화면">
+
+iPhone 16e 시뮬레이터(iOS 18.5)에서 촬영했다. 제안 선택·전송·승인·보관함 확인·맥 연결 화면 열기까지 [UI 테스트에서 확인했다](https://github.com/benny1020/personal-chat-agent/actions/runs/46148462423). 대화가 먼저 열리는 네 탭 구성은 [피클의 공개 화면 안내](https://www.pickle.com/help/start/app-layout)를 참고했다.
 
 ## 내 아이폰에서 시작하기
 
