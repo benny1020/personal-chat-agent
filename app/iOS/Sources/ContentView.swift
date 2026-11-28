@@ -234,7 +234,7 @@ struct ContentView: View {
         SoftCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label("승인 요청", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold))
-                Text(item.tool == "save_note" ? "이 내용을 보관함에 저장할까요?" : item.tool)
+                Text(item.title)
                     .font(.subheadline).foregroundStyle(Ink.muted)
                 Text(item.detail).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 HStack { decisions(item) }.disabled(book.working)

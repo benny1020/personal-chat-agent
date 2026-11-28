@@ -14,7 +14,7 @@ export interface ChatOptions {
   model: Model;
   instructions?: string;
   session?: Session;
-  tools?: ReadonlyArray<{ access: 'read' | 'confirm'; tool: ChatTool }>;
+  tools?: ReadonlyArray<{ access: 'read' | 'confirm' | 'auto'; tool: ChatTool }>;
 }
 
 export interface ApprovalRequest {
@@ -39,7 +39,7 @@ export function createChat(options: ChatOptions): ChatSession {
   }
   const names = new Set<string>();
   const tools = (options.tools ?? []).map(({ access, tool }) => {
-    if (tool.type !== 'function' || !['read', 'confirm'].includes(access)) {
+    if (tool.type !== 'function' || !['read', 'confirm', 'auto'].includes(access)) {
       throw new Error('도구 종류와 실행 권한을 확인해 주세요.');
     }
     if (names.has(tool.name)) throw new Error('중복된 도구 이름: ' + tool.name);

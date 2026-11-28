@@ -8,9 +8,13 @@ struct Permission: Codable, Identifiable {
     let id: String
     let tool: String
     let arguments: String
+    var title: String {
+        ["save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
+    }
     var detail: String {
-        let values = try? JSONDecoder().decode([String: String].self, from: Data(arguments.utf8))
-        return tool == "save_note" ? (values?["text"] ?? arguments) : arguments
+        guard let values = try? JSONSerialization.jsonObject(with:Data(arguments.utf8)) as? [String:Any] else { return arguments }
+        if tool == "list_notes" { return values["query"] as? String ?? "최근 기억 최대 20개" }
+        return values["text"] as? String ?? arguments
     }
 }
 struct ManagedTool: Codable, Identifiable { let id, title, scope, mode: String }

@@ -35,6 +35,34 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 5))
     }
 
+    @MainActor func testConnectedMemoryAndTools() async throws {
+        let url = URL(string:"http://127.0.0.1:49317/state")!
+        var probe = URLRequest(url:url); probe.timeoutInterval = 2
+        guard (try? await URLSession.shared.data(for:probe)) != nil else {
+            throw XCTSkip("로컬 관리 서버 테스트는 test/ios-fixture.mjs와 함께 실행해요.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments += ["-ui-test", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        app.launch()
+        app.buttons["tab.내 비서"].tap()
+        app.buttons["맥 연결하기"].tap()
+        let address = app.textFields.firstMatch
+        address.tap(); address.typeText("http://127.0.0.1:49317")
+        let key = app.secureTextFields.firstMatch
+        key.tap(); key.typeText("ios-simulator-fixture-key-0000000000")
+        app.buttons["연결 확인"].tap()
+        XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
+        let search = app.segmentedControls["기억 검색 권한"]
+        if !search.isHittable { app.swipeUp() }
+        search.buttons["차단"].tap()
+        XCTAssertTrue(search.buttons["차단"].isSelected || search.buttons["차단"].wait(for: \.isSelected, toEqual:true, timeout:5))
+        app.buttons["tab.보관함"].tap()
+        XCTAssertTrue(app.staticTexts["연결 확인용 기억"].waitForExistence(timeout:5))
+        app.buttons["tab.내 비서"].tap()
+        app.buttons["연결 설정"].tap()
+        app.buttons["연결 해제"].tap()
+    }
+
     @MainActor private func attach(_ app: XCUIApplication, _ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = name
