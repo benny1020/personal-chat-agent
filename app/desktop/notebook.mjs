@@ -140,6 +140,39 @@ export function openNotebook(directory) {
           state = await request(link, "state");
           uncertain = false;
         }
+      } else if (action === "manage") {
+        if (uncertain)
+          throw new Error("먼저 새로고침으로 처리 결과를 확인해 주세요.");
+        if (link) {
+          uncertain = true;
+          state = await request(link, "manage", { ...input, id: randomUUID() });
+          uncertain = false;
+        } else {
+          if (state.approvals.length)
+            throw new Error("대기 중인 승인을 먼저 처리해 주세요.");
+          const next = structuredClone(demo);
+          if (input.action === "clearChat") next.messages = [];
+          else if (["edit", "forget"].includes(input.action)) {
+            const index = next.notes.findIndex(
+              (n) => n.id === input.noteId && n.text === input.expected,
+            );
+            if (index < 0)
+              throw new Error("기억이 변경됐어요. 보관함을 다시 열어 주세요.");
+            if (input.action === "forget") next.notes.splice(index, 1);
+            else {
+              const text = input.text?.trim();
+              if (!text || text.length > 4000)
+                throw new Error("기억은 1~4000자로 입력해 주세요.");
+              next.notes[index] = {
+                id: input.noteId,
+                text,
+                source: "owner",
+                updatedAt: new Date().toISOString(),
+              };
+            }
+          } else throw new Error("맥 서버를 먼저 연결해 주세요.");
+          persist(next);
+        }
       } else if (action === "send" || action === "decide") {
         if (uncertain)
           throw new Error(

@@ -67,21 +67,24 @@ function turn(message) {
 function approval(item) {
   const card = element("article", "", "panel approval");
   let detail = item.arguments;
-  if (item.tool === "save_note") {
-    try {
-      detail = JSON.parse(detail).text;
-    } catch {
-      /* Keep exact arguments visible. */
-    }
+  try {
+    const args = JSON.parse(detail);
+    detail =
+      item.tool === "list_notes"
+        ? args.query || "최근 기억 최대 20개"
+        : (args.text ?? detail);
+  } catch {
+    /* Preserve the original tool arguments. */
   }
+  const titles = {
+    save_note: "보관함에 메모를 저장하도록 허용할까요?",
+    list_notes: "보관함에서 기억을 검색할까요?",
+    analyze_text: "이 글을 격리 환경에서 분석할까요?",
+  };
   const heading = element("h3");
   heading.append(
     element("i", "", "glyph computer"),
-    document.createTextNode(
-      item.tool === "save_note"
-        ? "보관함에 메모를 저장하도록 허용할까요?"
-        : item.tool,
-    ),
+    document.createTextNode(titles[item.tool] || item.tool),
   );
   const summary = element("details");
   summary.open = true;
@@ -140,6 +143,177 @@ function showChat() {
 function section(title, subtitle) {
   content.replaceChildren(element("h2", title), element("p", subtitle));
 }
+const policyNames = { off: "차단", ask: "건별 승인", auto: "자동 실행" };
+const outcomes = {
+  done: "완료",
+  started: "실행 시작",
+  failed: "실패",
+  approved: "승인",
+  rejected: "거절",
+  requested: "승인 요청",
+  blocked: "차단",
+  cleared: "대화 지움",
+  edited: "기억 수정",
+  forgotten: "기억 삭제",
+  interrupted: "실행 중단",
+  policy_off: "차단 설정",
+  policy_ask: "건별 승인 설정",
+  policy_auto: "자동 실행 설정",
+};
+
+function manageDialog(title, body, onConfirm, value, fieldLabel = "기억 내용") {
+  const dlg = element("dialog", "", "manage-dialog");
+  const form = element("form");
+  form.append(element("h3", title), element("p", body));
+  let input;
+  if (value !== undefined) {
+    input = element("textarea");
+    input.value = value;
+    input.maxLength = fieldLabel === "분석할 글" ? 32768 : 4000;
+    input.required = true;
+    input.setAttribute("aria-label", fieldLabel);
+    form.append(input);
+  }
+  const save = element("button", "확인", "primary");
+  form.append(
+    button("취소", "secondary", () => dlg.close()),
+    save,
+  );
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const text =
+      fieldLabel === "분석할 글" ? input?.value : input?.value.trim();
+    if (input && !text) return;
+    dlg.close();
+    onConfirm(text);
+  };
+  dlg.append(form);
+  document.body.append(dlg);
+  dlg.addEventListener("close", () => dlg.remove(), { once: true });
+  dlg.showModal();
+}
+
+function managePanel() {
+  const panel = element("section", "", "panel management");
+  panel.append(element("h3", "기억과 도구"));
+  panel.append(
+    button("대화 기록 지우기", "secondary", () =>
+      manageDialog(
+        "대화 기록 지우기",
+        "화면의 대화와 다음 답변에 쓰는 대화 문맥을 지웁니다. 보관함의 기억은 따로 관리합니다.",
+        () => perform("manage", { action: "clearChat" }),
+      ),
+    ),
+  );
+  const reader = element("form", "", "panel management");
+  reader.append(
+    element("h3", "격리 브라우저"),
+    element(
+      "p",
+      "입력한 사이트의 문서만 읽습니다. 로그인 정보는 공유하지 않고 창을 닫으면 세션을 지웁니다.",
+    ),
+  );
+  const address = element("input");
+  address.type = "url";
+  address.required = true;
+  address.placeholder = "https://";
+  address.setAttribute("aria-label", "열람 주소");
+  const open = element("button", "새 격리 창 열기", "secondary");
+  reader.append(address, open);
+  reader.onsubmit = async (event) => {
+    event.preventDefault();
+    open.disabled = true;
+    try {
+      const result = await window.notebook.openReading(address.value);
+      notice(result.error || "");
+    } catch {
+      notice("격리 창을 열지 못했어요.");
+    } finally {
+      open.disabled = false;
+    }
+  };
+  content.append(panel, reader);
+  if (!state.tools || !state.sandbox) {
+    panel.append(
+      element(
+        "p",
+        "맥 서버에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.",
+      ),
+    );
+    return;
+  }
+  if (state.chatAvailable === false)
+    panel.append(
+      element("p", "로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요."),
+    );
+  for (const tool of state.tools) {
+    const row = element("label", "", "tool-row");
+    const caption = element("span");
+    caption.append(element("strong", tool.title), element("small", tool.scope));
+    const select = element("select");
+    select.setAttribute("aria-label", tool.title + " 권한");
+    for (const [id, label] of Object.entries(policyNames))
+      select.add(new Option(label, id, false, id === tool.mode));
+    select.onchange = () => {
+      const mode = select.value;
+      select.value = tool.mode;
+      perform("manage", { action: "policy", tool: tool.id, mode });
+    };
+    row.append(caption, select);
+    panel.append(row);
+  }
+  const sandbox = element("section", "", "panel management");
+  sandbox.append(
+    element("h3", "샌드박스"),
+    element(
+      "p",
+      state.sandbox.engine +
+        " · 네트워크 " +
+        state.sandbox.network +
+        " · " +
+        state.sandbox.memory +
+        " · " +
+        state.sandbox.timeout,
+    ),
+    element("small", state.sandbox.filesystem),
+  );
+  sandbox.append(
+    button("글 분석하기", "secondary", () =>
+      manageDialog(
+        "격리 텍스트 분석",
+        "맥에 폴더를 공유하지 않는 일회용 컨테이너에서 줄·어절·바이트 수를 셉니다.",
+        (text) => perform("manage", { action: "analyze", text }),
+        "",
+        "분석할 글",
+      ),
+    ),
+  );
+  const last = state.messages.findLast(
+    (row) => row.role === "status" && row.text.startsWith("격리 분석 결과"),
+  );
+  if (last) sandbox.append(element("p", last.text));
+  content.append(sandbox);
+  const events = element("section", "", "panel management");
+  events.append(element("h3", "최근 실행 기록"));
+  if (!state.activity?.length)
+    events.append(element("p", "아직 실행한 작업이 없어요."));
+  for (const item of (state.activity || []).slice(0, 12)) {
+    const title =
+      state.tools.find((t) => t.id === item.tool)?.title ??
+      ({ memory: "기억 관리", runtime: "맥 서비스" }[item.tool] || item.tool);
+    events.append(
+      element(
+        "small",
+        new Date(item.at).toLocaleTimeString("ko-KR") +
+          " · " +
+          title +
+          " · " +
+          (outcomes[item.outcome] || item.outcome),
+      ),
+    );
+  }
+  content.append(events);
+}
 function showOther() {
   if (tab === "discover") {
     section("둘러보기", "골라서 내 말로 바꿔 보세요.");
@@ -160,6 +334,26 @@ function showOther() {
     for (const note of state.notes) {
       const card = element("article", "", "panel note");
       card.append(element("p", note.text));
+      const actions = element("div", "", "actions");
+      const base = { noteId: note.id, expected: note.text };
+      actions.append(
+        button("수정", "secondary", () =>
+          manageDialog(
+            "기억 수정",
+            "다음 기억 검색부터 새 내용이 적용돼요.",
+            (text) => perform("manage", { ...base, action: "edit", text }),
+            note.text,
+          ),
+        ),
+        button("삭제", "secondary", () =>
+          manageDialog(
+            "이 기억 삭제",
+            "보관함에서 삭제합니다. 기존 대화는 내 비서에서 따로 지울 수 있어요.",
+            () => perform("manage", { ...base, action: "forget" }),
+          ),
+        ),
+      );
+      card.append(actions);
       content.append(card);
     }
   } else if (tab === "settings") {
@@ -190,6 +384,7 @@ function showOther() {
         perform("connect", Number($("#port").value), token);
       });
     }
+    managePanel();
   }
 }
 function navigate(next) {
@@ -260,6 +455,10 @@ async function perform(action, ...args) {
       showChat();
     } else if (
       modeChanged ||
+      (tab === "settings" &&
+        (action === "manage" ||
+          JSON.stringify([old.tools, old.activity]) !==
+            JSON.stringify([state.tools, state.activity]))) ||
       (tab === "archive" &&
         JSON.stringify(old.notes) !== JSON.stringify(state.notes))
     )

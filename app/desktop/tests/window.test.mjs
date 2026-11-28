@@ -1,4 +1,7 @@
 import test from "node:test";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import { createService } from "../../mac/service.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -36,7 +39,10 @@ test(
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     if (process.env.JJOKJI_SCREENSHOT)
-      await page.screenshot({ path: process.env.JJOKJI_SCREENSHOT, animations: "disabled" });
+      await page.screenshot({
+        path: process.env.JJOKJI_SCREENSHOT,
+        animations: "disabled",
+      });
     await page.getByRole("button", { name: "채팅 메뉴" }).click();
     await page.getByRole("button", { name: "새로고침" }).waitFor();
     await page.keyboard.press("Escape");
@@ -57,10 +63,16 @@ test(
     await input.press("Enter");
     await page.getByRole("button", { name: "승인하기" }).waitFor();
     if (process.env.JJOKJI_APPROVAL_SCREENSHOT) {
-      await page.screenshot({ path: process.env.JJOKJI_APPROVAL_SCREENSHOT, animations: "disabled" });
+      await page.screenshot({
+        path: process.env.JJOKJI_APPROVAL_SCREENSHOT,
+        animations: "disabled",
+      });
     }
     await page.locator(".approval summary").click();
-    assert.equal(await page.locator(".approval details").getAttribute("open"), null);
+    assert.equal(
+      await page.locator(".approval details").getAttribute("open"),
+      null,
+    );
     await page.locator(".approval summary").click();
     await page.getByRole("button", { name: "보관함", exact: true }).click();
     await page.getByText("승인해서 저장한 메모 0개").waitFor();
@@ -97,6 +109,104 @@ test(
     assert.equal(await transitionCount("archive"), 1);
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.equal(await transitionCount("settings"), 0);
+    await page.getByRole("button", { name: "보관함", exact: true }).click();
+    await page.getByRole("button", { name: "수정", exact: true }).click();
+    await page.getByLabel("기억 내용").fill("오후 기차");
+    await page.getByRole("button", { name: "확인", exact: true }).click();
+    await page.locator(".note").getByText("오후 기차").waitFor();
+    await page.getByRole("button", { name: "삭제", exact: true }).click();
+    await page.getByRole("button", { name: "확인", exact: true }).click();
+    await page.getByText("승인해서 저장한 메모 0개").waitFor();
+    await page.getByRole("button", { name: "내 비서", exact: true }).click();
+
+    // Supply a deterministic document inside the same isolated Chromium session.
+    await app.evaluate(({ app }) => {
+      app.on("session-created", (ses) => {
+        if (ses.isPersistent()) return;
+        ses.protocol.handle(
+          "https",
+          () =>
+            new Response(
+              '<h1>개인 문서</h1><a href="/second">다음 문서</a><a href="https://other.example/">다른 출처</a><script>document.title="unexpected"</script>',
+              { headers: { "Content-Type": "text/html;charset=utf-8" } },
+            ),
+        );
+      });
+    });
+    await page.getByLabel("열람 주소").fill("https://reading.example/");
+    const otherWindow = app.waitForEvent("window", {
+      predicate: (w) => w !== page,
+    });
+    await page.getByRole("button", { name: "새 격리 창 열기" }).click();
+    const privatePage = await otherWindow;
+    await privatePage.getByText("개인 문서").waitFor();
+    const privacy = await app.evaluate(({ BrowserWindow, session }) => {
+      const wc = BrowserWindow.getAllWindows().find((w) =>
+        w.webContents.getURL().startsWith("https:"),
+      ).webContents;
+      const p = wc.getLastWebPreferences();
+      return [
+        wc.session !== session.defaultSession,
+        wc.session.isPersistent(),
+        p.javascript,
+        p.nodeIntegration,
+        p.sandbox,
+      ];
+    });
+    assert.deepEqual(privacy, [true, false, false, false, true]);
+    await privatePage.getByText("다음 문서").click();
+    await privatePage.waitForURL("https://reading.example/second");
+    const denied = app.evaluate(
+      ({ BrowserWindow }) =>
+        new Promise((resolve) => {
+          const wc = BrowserWindow.getAllWindows().find((w) =>
+            w.webContents.getURL().startsWith("https:"),
+          ).webContents;
+          wc.once("will-navigate", (event) => resolve(event.defaultPrevented));
+        }),
+    );
+    await privatePage.getByText("다른 출처").click({ noWaitAfter: true });
+    assert.equal(await denied, true);
+    assert.equal(privatePage.url(), "https://reading.example/second");
+    assert.notEqual(await privatePage.title(), "unexpected");
+    await privatePage.close();
+
+    const token = randomUUID();
+    const server = createService({ token });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      await page.locator("#port").fill(String(server.address().port));
+      await page.locator("#token").fill(token);
+      await page.getByRole("button", { name: "연결하기", exact: true }).click();
+      await page
+        .getByRole("heading", { name: "샌드박스", exact: true })
+        .waitFor();
+      await page
+        .getByRole("combobox", { name: "격리 텍스트 분석 권한" })
+        .selectOption("off");
+      await page.getByText(/격리 텍스트 분석 · 차단 설정/).waitFor();
+      await page
+        .getByRole("combobox", { name: "격리 텍스트 분석 권한" })
+        .selectOption("ask");
+      await page.getByText(/격리 텍스트 분석 · 건별 승인 설정/).waitFor();
+      if (process.env.JJOKJI_TEST_DOCKER === "1") {
+        await page.getByRole("button", { name: "글 분석하기" }).click();
+        await page.locator("dialog textarea").fill("기차 좌석");
+        await page.getByRole("button", { name: "확인", exact: true }).click();
+        await page.getByText(/격리 분석 결과 · 1줄 · 2어절/).waitFor();
+      }
+      if (process.env.JJOKJI_MANAGEMENT_SCREENSHOT) {
+        await page
+          .getByRole("heading", { name: "샌드박스", exact: true })
+          .scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: process.env.JJOKJI_MANAGEMENT_SCREENSHOT,
+        });
+      }
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
     assert.deepEqual(errors, []);
   },
 );

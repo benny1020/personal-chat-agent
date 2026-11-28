@@ -139,7 +139,7 @@ export function openStore(path = ":memory:") {
       else db.exec("DELETE FROM runtime");
     },
     receipt: (id) => sql("SELECT hash,error FROM receipts WHERE id=?").get(id),
-    failedReceipt: (id, error) =>
+    setReceiptError: (id, error) =>
       sql("UPDATE receipts SET error=? WHERE id=?").run(error, id),
     claim(id, hash) {
       sql("DELETE FROM receipts WHERE at < ?").run(Date.now() - 30 * 86400000);

@@ -220,15 +220,26 @@ export function createService({
     try {
       if (req.url === "/manage") {
         if (body.action === "analyze") {
-          store.claim(body.id, hash);
+          store.transaction(() => {
+            store.claim(body.id, hash);
+            store.setReceiptError(
+              body.id,
+              "이전 분석의 완료 여부를 확인할 수 없어요. 실행 기록을 확인해 주세요.",
+            );
+            store.phase("running");
+          });
           const result = await runTool(
             definitions.find((def) => def.name === "analyze_text"),
             { text: body.text },
           );
-          store.entry(
-            "status",
-            `격리 분석 결과 · ${result.lines}줄 · ${result.words}어절 · ${result.bytes}바이트`,
-          );
+          store.transaction(() => {
+            store.entry(
+              "status",
+              `격리 분석 결과 · ${result.lines}줄 · ${result.words}어절 · ${result.bytes}바이트`,
+            );
+            store.setReceiptError(body.id, null);
+            store.phase(null);
+          });
         } else
           store.transaction(() => {
             if (body.action === "policy") store.policy(body.tool, body.mode);
@@ -278,18 +289,24 @@ export function createService({
           if (result.status === "answered") {
             store.entry("assistant", result.text);
             store.finish(question, result.text);
-            chat = undefined; question = undefined;
+            chat = undefined;
+            question = undefined;
           }
           store.phase(approvals.length ? "pending" : null);
         });
       }
     } catch (error) {
       if (req.url === "/manage") {
-        store.failedReceipt(body.id, error.message);
+        if (body.action === "analyze")
+          store.transaction(() => {
+            store.setReceiptError(body.id, error.message);
+            store.phase(null);
+          });
         return respond(res, 409, { error: error.message });
       }
       approvals = [];
-      chat = undefined; question = undefined;
+      chat = undefined;
+      question = undefined;
       store.phase(null);
       store.entry(
         "status",

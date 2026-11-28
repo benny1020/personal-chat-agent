@@ -500,3 +500,53 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+.management {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.management button {
+  justify-self: start;
+}
+.tool-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.tool-row span {
+  display: grid;
+}
+.tool-row small,
+.management small {
+  color: var(--quiet);
+}
+.tool-row select {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px;
+  background: white;
+}
+.manage-dialog {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  max-width: min(400px, 80vw);
+  padding: 20px;
+}
+.manage-dialog::backdrop {
+  background: #0003;
+}
+.manage-dialog textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.management input[type="url"] {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 11px;
+  width: 100%;
+}

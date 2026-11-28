@@ -2,6 +2,8 @@ import { app, BrowserWindow, ipcMain, Menu, session } from "electron";
 import { fileURLToPath } from "node:url";
 import { openNotebook } from "./notebook.mjs";
 
+import { openReadingWindow } from "./browser.mjs";
+
 const page = new URL("ui/index.html", import.meta.url);
 const preload = fileURLToPath(new URL("preload.cjs", import.meta.url));
 let window;
@@ -55,6 +57,10 @@ else {
       )
         throw new Error("등록되지 않은 화면입니다.");
       try {
+        if (action === "openReading") {
+          await openReadingWindow(window, input.address);
+          return { opened: true };
+        }
         return { state: await perform(action, input) };
       } catch (error) {
         return { error: error.message };
