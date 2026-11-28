@@ -430,10 +430,13 @@ export function createService({
             pending.tool,
             choice === "approve" ? "approved" : "rejected",
           );
-          store.entry(
-            "status",
-            choice === "approve" ? "승인했어요." : "거절했어요.",
-          );
+          if (!pending.tool.startsWith("browser_"))
+            store.entry(
+              "status",
+              choice === "approve" ? "승인했어요." : "거절했어요.",
+            );
+          else if (choice === "reject")
+            store.entry("status", "웹 작업을 취소했어요.");
           if (choice === "reject" && pending.tool.startsWith("browser_")) {
             browserStopped = true;
             await browser.close();
@@ -449,13 +452,15 @@ export function createService({
         approvals =
           result.status === "approval_required"
             ? result.requests.map((item) => {
-                if (item.tool === "browser_handoff")
+                if (item.tool === "browser_handoff" && browser.state().active) {
+                  browser.handoff();
                   return {
                     ...item,
                     display:
                       (browser.state().origin ?? "") +
                       "\n맥에 열린 Chrome에서 필요한 단계를 마친 뒤 계속해 주세요.",
                   };
+                }
                 if (item.tool !== "browser_act") return item;
                 let display;
                 try {

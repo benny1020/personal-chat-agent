@@ -9,7 +9,7 @@ store.save('연결 확인용 기억');
 const fixture = await bookingFixture();
 const decideBooking = bookingPlan(fixture.url);
 const model = streamModel((request) =>
-  JSON.stringify(request.input).includes('BOOK18')
+  JSON.stringify(request.input).includes('Book a table for 18:30')
     ? decideBooking(request)
     : {
         chunks: ['먼저 도착했어요.', ' 답변이 완성됐어요.'],

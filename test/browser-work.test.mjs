@@ -76,3 +76,136 @@ test(
     }
   },
 );
+
+test(
+  'a changed offer never consumes a stale approval and a trusted popup stays in the task',
+  {
+    skip: !process.env.JJOKJI_TEST_BROWSER,
+    timeout: 30000,
+  },
+  async () => {
+    const { createServer } = await import('node:http');
+    const showPage = (res, markup) => {
+      res.setHeader('Content-Type', 'text/html;charset=utf-8');
+      res.end(markup);
+    };
+    let clicks = 0;
+    const updated = Promise.withResolvers(),
+      release = Promise.withResolvers();
+    const destination = createServer((req, res) =>
+      showPage(
+        res,
+        '<h1>예약자 인증</h1><label>접속 비밀번호<input type="password"></label>',
+      ),
+    );
+    destination.listen(0, '127.0.0.1');
+    await once(destination, 'listening');
+    const next = 'http://127.0.0.1:' + destination.address().port;
+    const origin = createServer(async (req, res) => {
+      if (req.url === '/price') {
+        await release.promise;
+        res.end('15000');
+        return;
+      }
+      if (req.url === '/updated') {
+        updated.resolve();
+        res.end();
+        return;
+      }
+      if (req.url === '/submit') {
+        clicks++;
+        res.end();
+        return;
+      }
+      showPage(
+        res,
+        '<p id="amount">10000</p><button onclick="fetch(\'/submit\')">예약 신청</button><a target="_blank" href="' +
+          next +
+          '/">예약자 인증</a><script>fetch("/price").then(r=>r.text()).then(t=>{document.querySelector("#amount").textContent=t;fetch("/updated")})</script>',
+      );
+    });
+    origin.listen(0, '127.0.0.1');
+    await once(origin, 'listening');
+    const url = 'http://127.0.0.1:' + origin.address().port + '/';
+    const browser = createBrowserSandbox({
+      sites: [{ url, navigation: [next] }],
+      headless: true,
+    });
+    try {
+      let view = await browser.open(url);
+      const button = view.controls.find((c) => c.label === '예약 신청');
+      release.resolve();
+      await updated.promise;
+      await assert.rejects(
+        browser.act({
+          stamp: view.stamp,
+          ref: button.ref,
+          operation: 'click',
+          value: null,
+        }),
+        /바뀌어/,
+      );
+      assert.equal(clicks, 0);
+      view = await browser.read();
+      const link = view.controls.find((c) => c.label === '예약자 인증');
+      view = await browser.act({
+        stamp: view.stamp,
+        ref: link.ref,
+        operation: 'click',
+        value: null,
+      });
+      if (!view.needsOwner) view = await browser.read('예약자 인증');
+      assert.equal(view.needsOwner, true);
+      assert.equal(view.site, next);
+      assert.deepEqual(view.controls, []);
+      assert.equal(browser.state().image, undefined);
+    } finally {
+      release.resolve();
+      await browser.close();
+      await Promise.all(
+        [origin, destination].map(
+          (server) => new Promise((resolve) => server.close(resolve)),
+        ),
+      );
+    }
+  },
+);
+
+test(
+  'refusing a proposed browser action closes the work session before submission',
+  {
+    skip: !process.env.JJOKJI_TEST_BROWSER,
+    timeout: 30000,
+  },
+  async () => {
+    const fixture = await bookingFixture(),
+      token = crypto.randomUUID();
+    const plan = bookingPlan(fixture.url);
+    let rejected = false;
+    const model = streamModel((request) =>
+      rejected ? { output: textReply('작업을 취소했어요.') } : plan(request),
+    );
+    const host = createChatHost({
+      token,
+      model,
+      browser: { sites: [{ url: fixture.url }], headless: true },
+    });
+    host.listen(0, '127.0.0.1');
+    await once(host, 'listening');
+    const client = createChatClient({
+      token,
+      baseURL: 'http://127.0.0.1:' + host.address().port,
+    });
+    try {
+      const queued = await client.send('예약을 진행해 줘');
+      assert.equal(queued.browser.active, true);
+      rejected = true;
+      const state = await client.decide(queued.approvals[0].id, 'reject');
+      assert.equal(state.browser.active, false);
+      assert.equal(fixture.reservations.length, 0);
+    } finally {
+      await new Promise((resolve) => host.close(resolve));
+      await fixture.close();
+    }
+  },
+);

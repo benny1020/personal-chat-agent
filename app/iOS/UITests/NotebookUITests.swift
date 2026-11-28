@@ -71,12 +71,15 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@", "먼저 도착했어요.")).firstMatch.waitForExistence(timeout:5))
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
         let draft = app.descendants(matching:.any).matching(identifier:"draft").firstMatch
-        draft.tap(); draft.typeText("BOOK18")
+        draft.tap(); draft.typeText("Book a table for 18:30")
         app.buttons["send"].tap()
         for label in ["예약자", "빈 시간", "예약 검토", "예약 확정"] {
             let detail = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@", "127.0.0.1", label)).firstMatch
             XCTAssertTrue(detail.waitForExistence(timeout:20), label)
-            if label == "예약 확정" { attach(app,"browser-approval") }
+            if label == "예약 확정" {
+                XCTAssertTrue(app.images["browserScreenshot"].waitForExistence(timeout:8))
+                attach(app,"browser-approval")
+            }
             app.buttons["승인하기"].tap()
         }
         XCTAssertTrue(app.staticTexts["18:30 예약을 접수했어요. 예약번호 DEMO-1830"].waitForExistence(timeout:12))

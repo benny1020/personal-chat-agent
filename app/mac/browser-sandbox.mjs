@@ -40,17 +40,19 @@ export function createBrowserSandbox({
   headless = false,
   onChange = () => {},
 } = {}) {
-  const entries = sites.map(({ url, resources = [] }) => ({
+  const entries = sites.map(({ url, resources = [], navigation = [] }) => ({
     url: new URL(url),
+    navigation: navigation.map((value) => new URL(value).origin),
     resources: resources.map((value) => new URL(value).origin),
   }));
   // Loopback is available only for an exact, operator-configured local booking service.
   const localOrigins = entries
-    .filter(
-      (site) =>
-        site.url.protocol === "http:" && site.url.hostname === "127.0.0.1",
-    )
-    .map((site) => site.url.origin);
+    .flatMap((site) => [
+      site.url,
+      ...site.navigation.map((origin) => new URL(origin)),
+    ])
+    .filter((url) => url.protocol === "http:" && url.hostname === "127.0.0.1")
+    .map((url) => url.origin);
   let session,
     timer,
     latest,
@@ -87,7 +89,7 @@ export function createBrowserSandbox({
   }
   function pageAllowed(s) {
     const url = new URL(s.page.url());
-    if (url.origin !== s.origin)
+    if (!s.navigation.has(url.origin))
       throw Error("작업 사이트를 벗어났어요. 새 사이트를 직접 열어 주세요.");
     return url;
   }
@@ -152,7 +154,28 @@ export function createBrowserSandbox({
   }
   async function read(waitFor = null) {
     const s = enabled();
+    // A click can switch the active tab while its preview is being captured.
+    // Retry observation only, without dispatching the action a second time.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const page = s.page;
+      try {
+        const result = await readScreen(s, waitFor);
+        if (s.page === page) return result;
+      } catch (error) {
+        if (s !== session || s.page === page) throw error;
+      }
+    }
+    throw Error("작업 탭이 변경되고 있어요. 화면을 갱신해 주세요.");
+  }
+
+  async function readScreen(s, waitFor) {
     touch();
+    if (s.page.url() === "about:blank")
+      await s.page.waitForURL((url) => s.navigation.has(url.origin), {
+        timeout: 5500,
+        waitUntil: "domcontentloaded",
+      });
+    const observedPage = s.page;
     if (waitFor)
       await s.page
         .getByText(waitFor, { exact: false })
@@ -163,13 +186,13 @@ export function createBrowserSandbox({
       latest = undefined;
       publish({
         active: true,
-        origin: s.origin,
+        origin: data.url.origin,
         title: "맥에서 직접 입력해 주세요",
         excerpt: data.text,
         controls: [],
       });
       return {
-        site: s.origin,
+        site: data.url.origin,
         needsOwner: true,
         page: data.text,
         controls: [],
@@ -185,13 +208,14 @@ export function createBrowserSandbox({
         mask: [s.page.locator(secrets)],
       })
       .catch(() => null);
-    if (s !== session) throw Error("작업 창이 닫혔어요.");
+    if (s !== session || s.page !== observedPage)
+      throw Error("작업 창이 바뀌었어요. 화면을 다시 확인해 주세요.");
     const stamp =
       latest?.signature === data.signature ? latest.stamp : randomUUID();
     latest = { ...data, stamp };
     publish({
       active: true,
-      origin: s.origin,
+      origin: data.url.origin,
       title,
       excerpt,
       stamp,
@@ -200,7 +224,7 @@ export function createBrowserSandbox({
       image: image && image.length <= 180000 ? image.toString("base64") : null,
     });
     return {
-      site: s.origin,
+      site: data.url.origin,
       title,
       stamp,
       controls: data.controls,
@@ -218,13 +242,14 @@ export function createBrowserSandbox({
       );
     await close();
     const ticket = epoch;
-    const origins = new Set([url.origin, ...(entry?.resources ?? [])]);
+    const navigation = new Set([url.origin, ...(entry?.navigation ?? [])]);
+    const origins = new Set([...navigation, ...(entry?.resources ?? [])]);
     const proxy = await createSiteProxy(origins, localOrigins);
     if (ticket !== epoch) {
       await proxy.close();
       throw Error("열기 요청이 취소됐어요.");
     }
-    const s = { proxy, origin: url.origin, clicks: new Set() };
+    const s = { proxy, navigation, clicks: new Set() };
     session = s;
     try {
       const browser = await chromium.launch({
@@ -264,20 +289,35 @@ export function createBrowserSandbox({
         const navigation = request.isNavigationRequest();
         if (
           !origins.has(destination.origin) ||
-          (navigation && destination.origin !== s.origin)
+          (navigation && !s.navigation.has(destination.origin))
         )
           return route.abort();
         return route.continue();
       });
       await context.routeWebSocket("**/*", (ws) => ws.close());
-      s.page = await context.newPage();
+      function activate(page) {
+        s.page = page;
+        latest = undefined;
+        page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
+        page.once("close", () => {
+          if (s !== session || s.page !== page) return;
+          latest = undefined;
+          const previous = context
+            .pages()
+            .findLast((p) => p !== page && !p.isClosed());
+          if (previous) s.page = previous;
+          else void close();
+        });
+      }
+      activate(await context.newPage());
       context.on("page", (popup) => {
-        if (popup !== s.page) void popup.close().catch(() => {});
+        if (context.pages().length > 3 || (!s.interacted && !s.handoff)) {
+          void popup.close().catch(() => {});
+          return;
+        }
+        // A fresh tab survives only inside this task's own context and network scope.
+        activate(popup);
       });
-      s.page.once("close", () => {
-        if (s === session) void close();
-      });
-      s.page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
       await s.page.goto(url.href, {
         waitUntil: "domcontentloaded",
         timeout: 20000,
@@ -332,7 +372,7 @@ export function createBrowserSandbox({
     const targetOrigin = await element.evaluate(
       (node) => node.ownerDocument.location.origin,
     );
-    if (targetOrigin !== s.origin)
+    if (targetOrigin !== now.url.origin)
       throw Error("이 작업 사이트의 항목만 조작할 수 있어요.");
     if (
       await element.evaluate(
@@ -342,6 +382,7 @@ export function createBrowserSandbox({
     )
       throw Error("인증·결제 비밀값은 맥의 작업 창에서 직접 입력해 주세요.");
     if (args.operation === "click") {
+      s.interacted = true;
       const click = before.signature + ":" + args.ref;
       if (s.clicks.has(click))
         throw Error(
@@ -394,6 +435,10 @@ export function createBrowserSandbox({
   return {
     open: exclusive(open),
     read: exclusive(read),
+    handoff() {
+      enabled().handoff = true;
+      touch();
+    },
     describe,
     close,
     state: () => view,
@@ -401,7 +446,7 @@ export function createBrowserSandbox({
       const s = enabled();
       if (!s.clicks.size)
         throw Error("먼저 이 작업 창에서 사이트의 접수 결과를 확인해 주세요.");
-      pageAllowed(s);
+      const url = pageAllowed(s);
       if (await needsOwner(s))
         throw Error(
           "인증 정보를 입력하는 화면에서는 확인 문구를 보관할 수 없어요.",
@@ -415,7 +460,7 @@ export function createBrowserSandbox({
         );
       s.uncertain = false;
       publish({ ...view, uncertain: false });
-      return { origin: s.origin, reference, evidence: quote };
+      return { origin: url.origin, reference, evidence: quote };
     }),
     sites: entries.map((entry) => entry.url.href),
     act: exclusive(async (args) => {

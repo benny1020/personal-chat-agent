@@ -497,8 +497,11 @@ private struct BrowserPhoto: View {
     let encoded: String
     @State private var photo: UIImage?
     var body: some View {
-        Group {
-            if let photo { Image(uiImage:photo).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:10)).accessibilityLabel("작업 사이트의 최근 화면") }
+        Color.clear.aspectRatio(10.0/7.0,contentMode:.fit).overlay {
+            if let photo {
+                Image(uiImage:photo).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:10))
+                    .accessibilityLabel("작업 사이트의 최근 화면").accessibilityIdentifier("browserScreenshot")
+            } else { ProgressView() }
         }.task(id:encoded) { photo = Data(base64Encoded:encoded).flatMap { UIImage(data:$0) } }
     }
 }
