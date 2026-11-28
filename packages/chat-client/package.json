@@ -1,0 +1,9 @@
+{
+  "name": "@personal-assistant/chat-client",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": { "types": "./index.d.ts", "import": "./index.js" } },
+  "files": ["index.js","index.d.ts","README.md"]
+}

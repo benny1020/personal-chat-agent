@@ -27,6 +27,11 @@ struct ActivityItem: Codable, Identifiable {
     }
 }
 struct SandboxInfo: Codable { let engine, network, filesystem, memory, timeout: String }
+private struct TurnFrame: Decodable {
+    let type: String
+    let delta: String?
+    let state: NotebookState?
+}
 struct NotebookState: Codable {
     var tools: [ManagedTool]?
     var activity: [ActivityItem]?
@@ -82,6 +87,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor final class Notebook: ObservableObject {
     @Published private(set) var state = NotebookState()
     @Published private(set) var endpoint: URL?
+    @Published private(set) var partial = ""
+    @Published private(set) var decidingId: String?
     @Published private(set) var working = false
     @Published var error: String?
     private let defaults: UserDefaults
@@ -113,7 +120,33 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
         }
+        if path == "messages" || path == "decisions" {
+            request.setValue("application/x-ndjson", forHTTPHeaderField:"Accept")
+            let (bytes,response) = try await network.bytes(for:request)
+            if (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType == "application/x-ndjson" {
+                let decoder = JSONDecoder()
+                for try await line in bytes.lines where !line.isEmpty {
+                    let frame = try decoder.decode(TurnFrame.self,from:Data(line.utf8))
+                    switch frame.type {
+                    case "text":
+                        if let delta = frame.delta { partial.append(delta) }
+                    case "reset": partial = ""
+                    case "state":
+                        guard let final = frame.state else { throw LinkError("서버 응답을 확인해 주세요.") }
+                        return final
+                    default: continue
+                    }
+                }
+                throw LinkError("응답이 끊겼어요. 새로고침으로 결과를 확인해 주세요.")
+            }
+            var data = Data()
+            for try await byte in bytes { data.append(byte) }
+            return try decodeState(data, response)
+        }
         let (data, response) = try await network.data(for: request)
+        return try decodeState(data, response)
+    }
+    private func decodeState(_ data:Data, _ response:URLResponse) throws -> NotebookState {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             let reason = try? JSONDecoder().decode([String: String].self, from: data)
             throw LinkError(reason?["error"] ?? "맥 서버 응답을 확인해 주세요.")
@@ -182,6 +215,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         if needsRefresh { await refresh(); return false }
         working = true
         defer { working = false }
+        decidingId = fields["approvalId"]
+        defer { partial = ""; decidingId = nil }
         var body = fields
         body["id"] = UUID().uuidString
         do { state = try await read(endpoint, token, path, body); return true }

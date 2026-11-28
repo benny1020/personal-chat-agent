@@ -1,6 +1,6 @@
 {
   "name": "@personal-assistant/chat-agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,12 +10,17 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./packages/chat-client/index.d.ts",
+      "import": "./packages/chat-client/index.js"
     }
   },
   "files": [
     "dist",
     "README.md",
-    "examples/chat.mjs"
+    "examples/chat.mjs",
+    "packages/chat-client"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -27,7 +32,7 @@
   "dependencies": {
     "@openai/agents-core": "0.22.0",
     "@openai/agents-openai": "0.22.0",
-    "openai": "7.45.1",
+    "openai": "7.65.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

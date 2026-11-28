@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { createService } from '../app/mac/service.mjs';
+import { createChatClient } from '@personal-assistant/chat-agent/client';
+import { streamModel,textReply } from './stream-model.mjs';
+
+test('partial text reaches another consumer before completion and conditional reads omit the body', {timeout:10000}, async t => {
+  const gate = Promise.withResolvers(), first = Promise.withResolvers();
+  t.after(() => gate.resolve());
+  const chunks=['안녕','하세요 🌿'];
+  const model=streamModel(()=>({chunks,output:textReply(chunks.join('')),afterFirst:()=>gate.promise}));
+  const token=randomUUID();
+  const server=createService({token,model});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>new Promise(r=>server.close(r)));
+  const baseURL='http://127.0.0.1:'+server.address().port;
+  const responses=[];
+  const client=createChatClient({baseURL,token,fetch:async (...args)=>{
+    const r=await fetch(...args);responses.push(r.status);return r;
+  }});
+  assert.equal((await client.state()).messages.length,0);
+  assert.equal((await client.state()).messages.length,0);
+  assert.deepEqual(responses,[200,304]);
+  let text='';
+  const id=randomUUID();
+  const pending=client.send('인사',{id,onEvent:e=>{if(e.type==='text'){text+=e.delta;first.resolve(text);}}});
+  try {
+    assert.equal(await first.promise,'안녕');
+    assert.equal((await client.state()).busy,true);
+  } finally {gate.resolve();}
+  const state=await pending;
+  assert.equal(text,chunks.join(''));
+  assert.equal(state.messages.at(-1).text,text);
+  assert.equal((await client.send('인사',{id,onEvent:()=>assert.fail('중복 재실행')})).messages.length,2);
+  assert.equal((await client.state()).messages.length,2);
+  await client.state();assert.equal(responses.at(-1),304);
+});
+
+test('streamed tool approval executes once and resumes on the same handle', async t=>{
+  let round=0;
+  const model=streamModel(()=>++round===1
+    ? {output:[{type:'function_call',name:'save_note',callId:'note',arguments:'{"text":"창가"}'}]}
+    : {chunks:['저장했어요.'],output:textReply('저장했어요.')});
+  const token=randomUUID(),server=createService({model,token});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const client=createChatClient({baseURL:'http://127.0.0.1:'+server.address().port,token});
+  const queued=await client.send('기억해줘',{onEvent:()=>{}});
+  assert.equal(queued.notes.length,0);
+  const frames=[];
+  const final=await client.decide(queued.approvals[0].id,'approve',{onEvent:e=>frames.push(e)});
+  assert.deepEqual(frames,[{type:'text',delta:'저장했어요.'}]);
+  assert.equal(final.notes[0].text,'창가');
+});
+
+test('portable client preserves split UTF-8, accepts JSON servers, and rejects incomplete streams',async()=>{
+  const state={messages:[],approvals:[],busy:false};
+  const data=new TextEncoder().encode('{"type":"text","delta":"한글🌿"}\n'+JSON.stringify({type:'state',state})+'\n');
+  const response=bytes=>new Response(new ReadableStream({start(c){for(const b of bytes)c.enqueue(Uint8Array.of(b));c.close();}}),{headers:{'Content-Type':'application/x-ndjson'}});
+  const make=fetch=>createChatClient({baseURL:'https://example.test/assistant',fetch});
+  const events=[];
+  assert.deepEqual(await make(async u=>{assert.equal(u.pathname,'/assistant/messages');return response(data);}).send('안녕',{onEvent:e=>events.push(e)}),state);
+  assert.deepEqual(events,[{type:'text',delta:'한글🌿'}]);
+  assert.deepEqual(await make(async()=>Response.json(state)).send('안녕',{onEvent:()=>assert.fail()}),state);
+  await assert.rejects(make(async()=>response(data.slice(0,-2))).send('안녕',{onEvent:()=>{}}),/끊겼/);
+  assert.throws(()=>createChatClient({baseURL:'http://remote.example',token:'secret'}),/HTTPS/);
+});

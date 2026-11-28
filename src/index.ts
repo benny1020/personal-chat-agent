@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import type { ChatEvent } from '../packages/chat-client/index.js';
+export type { ChatEvent } from '../packages/chat-client/index.js';
 import {
   Agent, MemorySession, Runner,
   type Model, type RunState, type RunToolApprovalItem, type Session, type Tool,
@@ -12,6 +13,7 @@ type ChatTool = Extract<Tool, { type: 'function' }>;
 
 export interface ChatOptions {
   model: Model;
+  name?: string;
   instructions?: string;
   session?: Session;
   tools?: ReadonlyArray<{ access: 'read' | 'confirm' | 'auto'; tool: ChatTool }>;
@@ -29,8 +31,8 @@ export type ChatResult =
   | { status: 'approval_required'; requests: ApprovalRequest[] };
 
 export interface ChatSession {
-  send(text: string, signal?: AbortSignal): Promise<ChatResult>;
-  decide(id: string, decision: 'approve' | 'reject', signal?: AbortSignal): Promise<ChatResult>;
+  send(text: string, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult>;
+  decide(id: string, decision: 'approve' | 'reject', signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult>;
 }
 
 export function createChat(options: ChatOptions): ChatSession {
@@ -48,7 +50,7 @@ export function createChat(options: ChatOptions): ChatSession {
   });
 
   const agent = new Agent({
-    name: '개인 비서',
+    name: options.name ?? '개인 비서',
     instructions: options.instructions ?? '한국어로 간결하게 답하고, 도구 결과로 확인한 일만 완료했다고 말하세요.',
     model: options.model,
     modelSettings: { store: false },
@@ -67,17 +69,40 @@ export function createChat(options: ChatOptions): ChatSession {
     return { status: 'approval_required', requests };
   }
 
-  async function run(input: string | State, signal?: AbortSignal): Promise<ChatResult> {
+  async function streamed(input: string | State, settings: { session: Session; signal?: AbortSignal; maxTurns:number }, emit: (event: ChatEvent) => void) {
+    const stream = await runner.run<typeof agent, unknown>(agent, input, { ...settings, stream: true });
+    let hasText = false;
+    async function readEvents() {
+      for await (const event of stream) {
+        if (event.type !== 'raw_model_stream_event') continue;
+        if (event.data.type === 'response_started' && hasText) {
+          emit({type:'reset'});
+          hasText = false;
+        } else if (event.data.type === 'output_text_delta' && event.data.delta) {
+          hasText = true;
+          emit({type:'text',delta:event.data.delta});
+        }
+      }
+    }
+    await Promise.all([readEvents(), stream.completed]);
+    if (stream.error) throw stream.error;
+    return stream;
+  }
+
+  async function run(input: string | State, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult> {
     busy = true;
     try {
-      const result = await runner.run<typeof agent, unknown>(agent, input, { session, signal, maxTurns: 8 });
+      const settings = { session, signal, maxTurns: 8 };
+      const result = onEvent && typeof options.model.getStreamedResponse === 'function'
+        ? await streamed(input, settings, onEvent)
+        : await runner.run<typeof agent, unknown>(agent, input, settings);
       if (result.interruptions.length) {
         const items = new Map<string, RunToolApprovalItem>();
         for (const item of result.interruptions) {
           if (!item.name || typeof item.arguments !== 'string') {
             throw new Error('승인할 도구의 이름과 인자를 확인할 수 없습니다.');
           }
-          items.set(randomUUID(), item);
+          items.set(crypto.randomUUID(), item);
         }
         paused = { state: result.state, items };
         return approvalList(items);
@@ -90,14 +115,14 @@ export function createChat(options: ChatOptions): ChatSession {
   }
 
   return {
-    async send(text, signal) {
+    async send(text, signal, onEvent) {
       if (busy) throw new Error('이 대화에서 이전 요청을 처리 중입니다.');
       if (paused) throw new Error('먼저 대기 중인 승인 요청을 처리해 주세요.');
       if (typeof text !== 'string' || !text.trim()) throw new Error('메시지를 입력해 주세요.');
       signal?.throwIfAborted();
-      return run(text, signal);
+      return run(text, signal, onEvent);
     },
-    async decide(id, decision, signal) {
+    async decide(id, decision, signal, onEvent) {
       if (busy) throw new Error('이 대화에서 이전 요청을 처리 중입니다.');
       const item = paused?.items.get(id);
       if (!paused || !item) throw new Error('현재 대화에 해당 승인 요청이 없습니다.');
@@ -109,7 +134,7 @@ export function createChat(options: ChatOptions): ChatSession {
       if (paused.items.size) return approvalList(paused.items);
       const state = paused.state;
       paused = undefined;
-      return run(state, signal);
+      return run(state, signal, onEvent);
     },
   };
 }

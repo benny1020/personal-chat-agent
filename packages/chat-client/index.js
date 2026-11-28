@@ -1,0 +1,71 @@
+// Fetch and Web Streams only. Keep this entry usable without the server SDK.
+export function createChatClient({ baseURL, token, fetch: transport = globalThis.fetch }) {
+  const base = new URL(baseURL);
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
+  if ((base.protocol !== "https:" && !(base.protocol === "http:" && loopback)) ||
+      base.username || base.password || base.search || base.hash) throw new Error("HTTPS 또는 로컬 서버 주소가 필요해요.");
+  if (!base.pathname.endsWith("/")) base.pathname += "/";
+  let cached, tag;
+  let generation = 0;
+  async function request(route, body, {signal, onEvent} = {}) {
+    const reading = body === undefined;
+    if (!reading) { generation++; tag = undefined; }
+    const version = generation;
+    const previous = cached;
+    const headers = new Headers();
+    if (token) headers.set("Authorization","Bearer "+token);
+    if (reading && tag) headers.set("If-None-Match",tag);
+    if (!reading) headers.set("Content-Type","application/json");
+    if (onEvent) headers.set("Accept","application/x-ndjson");
+    const response = await transport(new URL(route,base), {
+      method:reading ? "GET" : "POST", headers, redirect:"error", signal,
+      body:reading ? undefined : JSON.stringify(body),
+    });
+    if (reading && response.status === 304 && previous) return previous;
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new ChatHttpError(response.status, detail.error || "서버가 요청을 처리하지 못했어요.");
+    }
+    const value = response.headers.get("content-type")?.split(";")[0] === "application/x-ndjson"
+      ? await consume(response, onEvent) : await response.json();
+    if (reading && version === generation) {cached = value; tag = response.headers.get("etag");}
+    return value;
+  }
+  return {
+    state: options => request("state",undefined,options),
+    send: (text,options = {}) => request("messages",{id:options.id ?? crypto.randomUUID(),text},options),
+    decide: (approvalId,decision,options = {}) => request("decisions",{id:options.id ?? crypto.randomUUID(),approvalId,decision},options),
+    manage: (fields,options = {}) => request("manage",{...fields,id:options.id ?? crypto.randomUUID()},options),
+  };
+}
+
+export class ChatHttpError extends Error {
+  constructor(status,message) { super(message); this.name = "ChatHttpError"; this.status = status; }
+}
+
+async function consume(response, onEvent) {
+  if (!response.body) throw new Error("응답 스트림이 비어 있어요.");
+  const reader = response.body.pipeThrough(new TextDecoderStream("utf-8",{fatal:true})).getReader();
+  const fragments = [];
+  try {
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) throw new Error("응답이 끊겼어요. 다시 보내기 전에 상태를 확인해 주세요.");
+      let start = 0, end;
+      while ((end = value.indexOf("\n",start)) !== -1) {
+        fragments.push(value.slice(start,end));
+        const line = fragments.join("");
+        fragments.length = 0;
+        start = end + 1;
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        if (event.type === "state") return event.state;
+        if (event.type === "reset" || (event.type === "text" && typeof event.delta === "string")) onEvent?.(event);
+      }
+      if (start < value.length) fragments.push(value.slice(start));
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}

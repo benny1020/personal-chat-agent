@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { z } from "zod";
 import {
@@ -7,6 +7,7 @@ import {
   tool,
 } from "@personal-assistant/chat-agent";
 
+import { openTurnStream } from "./stream.mjs";
 import { openStore } from "./store.mjs";
 import { analyzeText, sandboxInfo } from "./sandbox.mjs";
 
@@ -117,6 +118,8 @@ export function createService({
   let chat, question;
   let approvals = [];
   let busy = false;
+  const instance = randomUUID();
+  let revision = 0;
   const state = () => ({
     messages: store.messages(),
     approvals,
@@ -151,8 +154,16 @@ export function createService({
       !timingSafeEqual(presented, authorization)
     )
       return respond(res, 401, { error: "맥의 연결 키를 확인해 주세요." });
-    if (req.method === "GET" && req.url === "/state")
+    if (req.method === "GET" && req.url === "/state") {
+      if (!busy) {
+        const tag = '"' + instance + '-' + revision + '"';
+        res.setHeader("ETag",tag);
+        if (req.headers["if-none-match"] === tag) {
+          res.writeHead(304,{"Cache-Control":"no-store"}); res.end(); return;
+        }
+      }
       return respond(res, 200, state());
+    }
     if (
       req.method !== "POST" ||
       !["/messages", "/decisions", "/manage"].includes(req.url)
@@ -217,6 +228,9 @@ export function createService({
         error: "권한을 넓히려면 승인 대기 작업을 먼저 마쳐 주세요.",
       });
     busy = true;
+    revision++;
+    const streaming = req.url !== "/manage" && req.headers.accept?.split(",").some(t => t.trim().split(";")[0] === "application/x-ndjson");
+    const stream = streaming ? openTurnStream(res) : undefined;
     try {
       if (req.url === "/manage") {
         if (body.action === "analyze") {
@@ -262,7 +276,7 @@ export function createService({
           question = body.text;
           store.entry("user", question);
           chat = newChat();
-          result = await chat.send(question, AbortSignal.timeout(120000));
+          result = await chat.send(question, AbortSignal.timeout(120000), stream?.progress);
         } else {
           const choice =
             store.mode(pending.tool) === "off" ? "reject" : body.decision;
@@ -278,6 +292,7 @@ export function createService({
             pending.id,
             choice,
             AbortSignal.timeout(120000),
+            stream?.progress,
           );
         }
         const old = new Set(approvals.map((a) => a.id));
@@ -315,7 +330,8 @@ export function createService({
     } finally {
       busy = false;
     }
-    respond(res, 200, state());
+    if (stream) stream.finish(state());
+    else respond(res, 200, state());
   });
   if (!suppliedStore) server.once("close", () => store.close());
   return server;

@@ -9,6 +9,10 @@ enum Shelf: String, CaseIterable, Identifiable {
 }
 private enum Panel: String, Identifiable { case history, connection; var id: Self { self } }
 
+private struct EndVisible: PreferenceKey {
+    static var defaultValue: Bool { false }
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
 struct ContentView: View {
     @ObservedObject var book: Notebook
     @Environment(\.scenePhase) private var scene
@@ -21,6 +25,7 @@ struct ContentView: View {
     @State private var sampleText = ""
     @State private var quickActions = false
     @State private var draft = ""
+    @State private var followingReply = true
     @State private var outgoing: String?
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
     private var lastItem: String {
@@ -127,6 +132,7 @@ struct ContentView: View {
 
     private var chat: some View {
         VStack(spacing: 0) {
+            GeometryReader { viewport in
             ScrollViewReader { reader in
                 ScrollView {
                     if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil { welcome }
@@ -136,21 +142,32 @@ struct ContentView: View {
                             if let outgoing {
                                 bubble(Entry(id: "sending", role: "user", text: outgoing))
                             }
-                            ForEach(book.state.approvals) { item in
+                            ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
                                 approval(item).transition(.opacity)
                             }
-                            if book.working || book.state.busy { ProgressView("쪽지가 확인 중이에요").font(.footnote) }
-                            Color.clear.frame(height: 1).id("end")
+                            if !book.partial.isEmpty {
+                                bubble(Entry(id:"partial",role:"assistant",text:book.partial)).accessibilityIdentifier("streamingReply")
+                            } else if book.working || book.state.busy { ProgressView("쪽지가 확인 중이에요").font(.footnote) }
+                            Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
+                                Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
+                            })
                         }.padding(.horizontal, 12).padding(.vertical, 9)
                     }
+                }
+                .coordinateSpace(name:"chatScroll")
+                .simultaneousGesture(DragGesture(minimumDistance:12).onChanged { if $0.translation.height > 12 { followingReply = false } })
+                .onPreferenceChange(EndVisible.self) { if $0 { followingReply = true } }
+                .onChange(of: book.partial) { _, value in
+                    if followingReply && !value.isEmpty { reader.scrollTo("end",anchor:.bottom) }
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .animation(motion, value: lastItem)
                 .refreshable { await book.refresh() }
                 .onChange(of: lastItem) { _, _ in
-                    withAnimation(motion) { reader.scrollTo("end", anchor: .bottom) }
+                    if followingReply { withAnimation(motion) { reader.scrollTo("end", anchor: .bottom) } }
                 }
                 .onAppear { if !book.state.messages.isEmpty { reader.scrollTo("end", anchor: .bottom) } }
+            }
             }
             composer
         }
@@ -196,6 +213,7 @@ struct ContentView: View {
                 .frame(minHeight: 44)
             Button {
                 let submitted = draft
+                followingReply = true
                 outgoing = submitted
                 draft = ""
                 typing = false
