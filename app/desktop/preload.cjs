@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("notebook", {
+  onProgress: (callback) => {
+    const handle = (_event, frame) => callback(frame);
+    ipcRenderer.on("chat-progress", handle);
+    return () => ipcRenderer.removeListener("chat-progress", handle);
+  },
+  poll: () => ipcRenderer.invoke("notebook", "poll"),
   state: () => ipcRenderer.invoke("notebook", "state"),
   send: (text) => ipcRenderer.invoke("notebook", "send", { text }),
   decide: (id, decision) =>

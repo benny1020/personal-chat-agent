@@ -1,7 +1,9 @@
 import test from "node:test";
 import { once } from "node:events";
 import { randomUUID } from "node:crypto";
+import { streamModel, textReply } from "../../../test/stream-model.mjs";
 import { createService } from "../../mac/service.mjs";
+import { openStore } from "../../mac/store.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -172,13 +174,44 @@ test(
     await privatePage.close();
 
     const token = randomUUID();
-    const server = createService({ token });
+    const release = Promise.withResolvers();
+    const chunks = ["답변이 먼저 보여요.", " 기차 일정이에요."];
+    const model = streamModel(() => ({
+      chunks,
+      output: textReply(chunks.join("")),
+      afterFirst: () => release.promise,
+    }));
+    const store = openStore();
+    for (let i = 1; i <= 40; i++) store.entry("assistant", "이전 대화 " + i);
+    const server = createService({ token, model, store });
+    server.once("close", () => store.close());
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     try {
       await page.locator("#port").fill(String(server.address().port));
       await page.locator("#token").fill(token);
       await page.getByRole("button", { name: "연결하기", exact: true }).click();
+      await page.getByRole("button", { name: "대화", exact: true }).click();
+      await page.locator("#draft").fill("일정을 알려 줘");
+      await page.locator("#draft").press("Enter");
+      try {
+        await page
+          .getByText(chunks[0], { exact: true })
+          .waitFor({ timeout: 6000 });
+        const overflow = await page.locator("#scroll").evaluate((el) => {
+          el.scrollTo({ top: 0, behavior: "instant" });
+          return el.scrollHeight - el.clientHeight;
+        });
+        assert.ok(overflow > 200, "the user can read older messages");
+      } finally {
+        release.resolve();
+      }
+      await page.getByText(chunks.join(""), { exact: true }).waitFor();
+      assert.ok(
+        await page.locator("#scroll").evaluate((el) => el.scrollTop < 8),
+        "finishing the answer preserves the reader’s position",
+      );
+      await page.getByRole("button", { name: "내 비서", exact: true }).click();
       await page
         .getByRole("heading", { name: "샌드박스", exact: true })
         .waitFor();
@@ -205,6 +238,7 @@ test(
         });
       }
     } finally {
+      release.resolve();
       await new Promise((resolve) => server.close(resolve));
     }
     assert.deepEqual(errors, []);

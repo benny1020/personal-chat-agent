@@ -1,3 +1,4 @@
+import { createChatClient } from "@personal-assistant/chat-client";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -63,7 +64,7 @@ function demoMessage(state, text) {
   }
 }
 
-export function openNotebook(directory) {
+export function openNotebook(directory, onEvent) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = join(directory, "demo.json");
   let demo = empty();
@@ -81,32 +82,8 @@ export function openNotebook(directory) {
     port: link?.port,
     ...state,
   });
-  async function request(connection, route, payload) {
-    const options = {
-      method: payload ? "POST" : "GET",
-      redirect: "error",
-      signal: AbortSignal.timeout(135000),
-      headers: {
-        authorization: "Bearer " + connection.token,
-        "content-type": "application/json",
-      },
-      body: payload ? JSON.stringify(payload) : undefined,
-    };
-    let response;
-    try {
-      response = await fetch(
-        "http://127.0.0.1:" + connection.port + "/" + route,
-        options,
-      );
-    } catch {
-      throw new Error(
-        "맥 서버의 응답을 받지 못했어요. 서버를 확인하고 새로고침해 주세요.",
-      );
-    }
-    const body = await response.json();
-    if (!response.ok)
-      throw new Error(body.error || "맥 서버가 요청을 처리하지 못했어요.");
-    return checkState(body);
+  function options() {
+    return { signal: AbortSignal.timeout(135000) };
   }
   function persist(next) {
     writeFileSync(path + ".tmp", JSON.stringify(next), { mode: 0o600 });
@@ -114,6 +91,17 @@ export function openNotebook(directory) {
     state = demo = next;
   }
   return async function perform(action, input = {}) {
+    if (action === "poll") {
+      if (!link || working) return null;
+      const owner = link,
+        previous = state;
+      const next = await owner.client.state(options());
+      if (link !== owner || working || state !== previous || next === previous)
+        return null;
+      state = checkState(next);
+      uncertain = false;
+      return snapshot();
+    }
     if (working) throw new Error("이전 요청을 처리 중이에요.");
     working = true;
     try {
@@ -126,8 +114,14 @@ export function openNotebook(directory) {
           input.token.length < 32
         )
           throw new Error("포트와 연결 키를 확인해 주세요.");
-        const candidate = { port: input.port, token: input.token };
-        const remote = await request(candidate, "state");
+        const candidate = {
+          port: input.port,
+          client: createChatClient({
+            baseURL: "http://127.0.0.1:" + input.port,
+            token: input.token,
+          }),
+        };
+        const remote = checkState(await candidate.client.state(options()));
         link = candidate;
         state = remote;
         uncertain = false;
@@ -137,7 +131,7 @@ export function openNotebook(directory) {
         uncertain = false;
       } else if (action === "state") {
         if (link) {
-          state = await request(link, "state");
+          state = checkState(await link.client.state(options()));
           uncertain = false;
         }
       } else if (action === "manage") {
@@ -145,7 +139,7 @@ export function openNotebook(directory) {
           throw new Error("먼저 새로고침으로 처리 결과를 확인해 주세요.");
         if (link) {
           uncertain = true;
-          state = await request(link, "manage", { ...input, id: randomUUID() });
+          state = checkState(await link.client.manage(input, options()));
           uncertain = false;
         } else {
           if (state.approvals.length)
@@ -193,14 +187,12 @@ export function openNotebook(directory) {
         )
           throw new Error("현재 대화에 해당 승인 요청이 없어요.");
         if (link) {
-          const payload = isSend
-            ? { text }
-            : { approvalId: item.id, decision: input.decision };
           uncertain = true;
-          state = await request(link, isSend ? "messages" : "decisions", {
-            id: randomUUID(),
-            ...payload,
-          });
+          const turn = { ...options(), onEvent };
+          const result = isSend
+            ? await link.client.send(text, turn)
+            : await link.client.decide(item.id, input.decision, turn);
+          state = checkState(result);
           uncertain = false;
         } else {
           const next = structuredClone(demo);

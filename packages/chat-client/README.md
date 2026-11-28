@@ -1,0 +1,46 @@
+# @personal-assistant/chat-client
+
+쪽지 맥 서비스의 대화·승인을 다른 화면에 연결하는 ESM 클라이언트다. 런타임 의존성은 0개다. Fetch, Web Streams, TextDecoderStream, Web Crypto를 제공하는 환경에서 사용한다. TypeScript 선언을 포함한다.
+
+## 설치
+
+쪽지 저장소에서 패키지를 만든 뒤 사용할 프로젝트에 설치한다. 파일명은 npm pack의 마지막 출력에서 확인할 수 있다.
+
+```sh
+npm pack ./packages/chat-client --pack-destination /tmp
+cd /path/to/your-app
+npm install /tmp/personal-assistant-chat-client-0.2.0.tgz
+```
+
+엔진 패키지를 이미 사용하는 앱은 같은 함수를 `@personal-assistant/chat-agent/client`에서 가져올 수 있다. 단독 패키지는 모델 SDK까지 설치할 필요가 없다.
+
+## 대화와 승인
+
+아래는 Node.js 24 이상에서 맥 서버에 연결하는 예다. 전송 중에는 임시 답변을 갱신하고, 완료되면 반환된 상태로 대화와 승인 카드를 표시한다.
+
+```js
+import { createChatClient } from '@personal-assistant/chat-client';
+
+const chat = createChatClient({
+  baseURL: 'http://127.0.0.1:4317',
+  token: process.env.CHAT_APP_TOKEN,
+});
+let preview = '';
+const state = await chat.send('기차 좌석은 창가로 기억해 줘', {
+  onEvent(event) {
+    preview = event.type === 'reset' ? '' : preview + event.delta;
+    console.log(preview);
+  },
+});
+console.log(state.messages, state.approvals);
+```
+
+- `state()`는 현재 상태를 읽는다. 같은 클라이언트를 재사용하면 변경 없는 조회에서 캐시한 객체를 돌려준다. 상태는 읽기 전용으로 취급한다.
+- `send(text, options)`와 `decide(approvalId, 'approve' | 'reject', options)`는 맥이 확정한 상태를 반환한다. 승인 카드에는 서버가 반환한 도구명과 인자를 표시하고, 사용자가 누른 카드의 ID를 넘긴다.
+- `manage(fields, options)`로 맥 서비스에 등록한 관리 작업을 호출한다. 예를 들어 `{ action: 'policy', tool: 'save_note', mode: 'ask' }`는 기억 저장을 건별 승인으로 바꾼다.
+- `options.signal`은 요청 수신을 중단한다. 이미 맥이 수락한 실행은 계속될 수 있다. 연결이 끊겼다면 상태와 실행 기록을 먼저 읽는다. 동일한 요청을 재시도할 때는 최초에 정한 `options.id` UUID와 동일한 본문을 사용한다.
+- `ChatHttpError.status`로 인증 만료나 처리 중 충돌을 구분할 수 있다. 네트워크와 스트림 해석 오류는 별도로 전달된다.
+
+브라우저에서는 인증된 같은 출처의 백엔드가 맥으로 전달하는 주소를 `baseURL`로 설정할 수 있다. 소유자 연결 키는 이 백엔드에서 관리한다. Electron은 메인 프로세스, iOS는 Keychain에 연결 키를 둔다. 원격 연결 주소는 HTTPS를 사용한다.
+
+기본 타입은 메시지·승인·작업 중 여부를 담는 `ChatState`다. 보관함 등 호스트별 필드는 `createChatClient<MyState>(options)`로 확장할 수 있다. 요청 통계나 테스트 전송기를 연결할 때는 `options.fetch`에 Fetch 호환 함수를 전달한다.

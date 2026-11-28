@@ -48,7 +48,11 @@ else {
     if (app.isReady()) showWindow();
   });
   app.whenReady().then(() => {
-    const perform = openNotebook(app.getPath("userData"));
+    const perform = openNotebook(app.getPath("userData"), (event) => {
+      const view = window?.webContents;
+      if (view && !view.isDestroyed() && view.getURL() === page.href)
+        view.send("chat-progress", event);
+    });
     ipcMain.handle("notebook", async (event, action, input) => {
       if (
         event.sender !== window?.webContents ||

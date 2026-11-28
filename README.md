@@ -47,7 +47,17 @@ GPT를 설정한 맥에 연결하면 실제 모델로 대화하고 도구별 권
 
 ## 채팅 라이브러리
 
-맥에서 실행하는 TypeScript 라이브러리다. 아이폰 앱, CLI, 백그라운드 작업이 같은 코드로 대화를 시작하고 도구를 호출할 수 있다. OpenAI Agents SDK가 여러 차례의 모델 호출, 도구 결과 전달, 승인 후 이어서 실행하는 과정을 처리한다.
+모델과 도구를 실행할 앱은 `@personal-assistant/chat-agent`의 `createChat()`을 사용한다. 맥에 있는 비서를 다른 앱에서 호출할 때는 런타임 의존성이 없는 `@personal-assistant/chat-client`만 설치하면 된다. 같은 연결로 메시지를 보내고 생성 중인 답을 읽고 승인 요청을 처리한다. 아이폰은 같은 HTTP 규약을 Swift로 읽는다. 내 도구를 기존 두 앱에 추가하려면 `@personal-assistant/chat-agent/host`에 인자 스키마, 표시 이름, 실행 함수를 등록한다. 승인과 실행 기록은 호스트가 처리한다.
+
+```js
+import { createChatClient } from '@personal-assistant/chat-client';
+
+const chat = createChatClient({ baseURL: 'http://127.0.0.1:4317', token: process.env.CHAT_APP_TOKEN });
+const state = await chat.send('저장한 기억을 보여 줘');
+console.log(state.messages.at(-1)?.text);
+```
+
+[다른 프로젝트에 설치하고 스트리밍 연결하기](packages/chat-client/README.md) · [GitHub 오픈소스 비교·실측 성능·확장 설계](docs/portable-chat.md)
 
 ## 맥에서 실행하기
 
@@ -55,7 +65,7 @@ Node.js 24 이상에서 `npm ci`로 설치하고 `npm test`로 검증한다. 테
 
 실제 API 대화는 `OPENAI_API_KEY`와 계정에서 사용할 `OPENAI_MODEL`을 맥 환경에 설정한 뒤 `npm run chat:api`로 시작한다. 이 명령에는 API 사용료가 적용된다. 예제는 대화 기록을 메모리에 보관한다. 종료는 `/끝`이다.
 
-ChatGPT 구독을 연결하려면 앱의 공식 연동 자격을 확인한 뒤 해당 인증을 쓰는 모델을 전달한다. 현재 제공하는 터미널 예제는 API 키 방식이다. [OpenAI 구독 연동 조건](https://developers.openai.com/siwc/quickstart)
+현재 맥 서버와 CLI는 OpenAI API 키를 사용한다. 자격을 충족하는 Pro·Business 구독은 API 조직에 구독 크레딧을 연결해 이 경로에 쓸 수 있다. Plus에서 구독 사용량을 직접 쓰려면 공식 연동 대상 앱의 등록과 사용자 동의가 필요하다. 개인 비공개 앱인 쪽지에는 이 로그인을 아직 연결하지 않았다. [구독 크레딧 조건](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) · [ChatGPT 구독 연동](https://developers.openai.com/siwc/quickstart)
 
 ## 첫 번째 도구 연결
 
@@ -91,7 +101,7 @@ export function openNotebook(model: Model) {
 | 일정·빈자리 조회 | 신뢰하는 애플리케이션 코드가 조회 도구를 `access: 'read'`로 등록한다. |
 | 예약·외부 전송 | `access: 'confirm'`으로 등록한다. 실행기는 모델이 제안한 정확한 인자를 승인받은 뒤 호출된다. |
 | 맥 재시작 후 대화 기록 복구 | SDK의 `Session` 저장소를 `session`에 주입한다. 기본은 `MemorySession`이다. |
-| 아이폰과 백그라운드 작업 | 맥 서비스에서 대화 ID마다 한 핸들을 유지하고, 두 클라이언트가 그 핸들에 요청을 전달한다. 처리 중 입력은 오류를 반환하므로 클라이언트에서 대기시킨다. |
+| 아이폰과 백그라운드 작업 | 현재 맥 서비스는 한 사람의 대화를 공유한다. 여러 대화가 필요한 호스트는 대화마다 엔진과 저장소를 따로 만든다. 처리 중인 대화에 새 요청을 보내면 충돌을 반환한다. |
 
 개발자가 각 도구의 실제 효과를 확인하고 등록 권한을 정한다. 이 버전의 승인 대기는 프로세스 메모리에 있으므로 재시작 후에는 복원되지 않는다. 실예약·결제를 연결하는 단계에서는 거래 조건·승인 원장·멱등 키를 지속 저장하고, 응답이 끊긴 거래의 공급자 상태를 조회할 수 있어야 한다. 자동 위임의 금액·가맹점·만료 조건은 그 실행 단계에서 검사한다.
 

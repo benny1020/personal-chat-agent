@@ -19,6 +19,8 @@ let state = {
 let tab = "chat",
   working = false,
   pending = "",
+  partial = "",
+  decidingId = null,
   scrollToLatest = false;
 const content = $("#content"),
   draft = $("#draft"),
@@ -72,7 +74,9 @@ function approval(item) {
     detail =
       item.tool === "list_notes"
         ? args.query || "최근 기억 최대 20개"
-        : (args.text ?? detail);
+        : ["save_note", "analyze_text"].includes(item.tool)
+          ? (args.text ?? detail)
+          : detail;
   } catch {
     /* Preserve the original tool arguments. */
   }
@@ -115,9 +119,11 @@ function showChat() {
   const rows = state.messages.map((m) => [m.id, () => turn(m)]);
   if (pending)
     rows.push(["pending", () => turn({ role: "user", text: pending })]);
-  for (const item of state.approvals)
+  for (const item of state.approvals.filter((item) => item.id !== decidingId))
     rows.push([item.id, () => approval(item)]);
-  if (working || state.busy)
+  if (partial)
+    rows.push(["partial", () => turn({ role: "assistant", text: partial })]);
+  else if (working || state.busy)
     rows.push([
       "working",
       () => element("span", "쪽지가 확인 중이에요…", "waiting"),
@@ -140,6 +146,20 @@ function showChat() {
     scrollToLatest = false;
   }
 }
+const nearEnd = () =>
+  scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
+window.notebook.onProgress((event) => {
+  if (!working) return;
+  const follow = nearEnd();
+  partial = event.type === "reset" ? "" : partial + event.delta;
+  if (tab !== "chat") return;
+  const bubble = content.querySelector('[data-key="partial"]');
+  if (bubble && event.type === "text")
+    bubble.firstChild.appendData(event.delta);
+  else showChat();
+  if (follow) scroller.scrollTop = scroller.scrollHeight;
+});
+
 function section(title, subtitle) {
   content.replaceChildren(element("h2", title), element("p", subtitle));
 }
@@ -423,6 +443,7 @@ async function perform(action, ...args) {
     scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
   const old = state;
   working = true;
+  if (action === "decide") decidingId = args[0];
   if (action === "send") {
     pending = args[0];
     draft.value = "";
@@ -443,15 +464,18 @@ async function perform(action, ...args) {
     if (action === "send" && !draft.value) draft.value = args[0];
   } finally {
     pending = "";
+    partial = "";
+    decidingId = null;
     working = false;
     $("#mode-name").textContent =
       state.mode === "live" ? "맥에 연결됨" : "기기에서 체험 중";
     const modeChanged = old.mode !== state.mode;
     if (tab === "chat") {
       scrollToLatest =
-        action === "send" ||
-        action === "decide" ||
-        (nearBottom && old.messages.length !== state.messages.length);
+        ((action === "send" || action === "decide") && nearEnd()) ||
+        (action === "state" &&
+          nearBottom &&
+          old.messages.length !== state.messages.length);
       showChat();
     } else if (
       modeChanged ||
@@ -515,8 +539,29 @@ document.addEventListener("keydown", (e) => {
 window.addEventListener("focus", () => {
   if (state.mode === "live") perform("state");
 });
-setInterval(() => {
-  if (state.mode === "live" && !document.hidden && !working) perform("state");
+let polling = false;
+setInterval(async () => {
+  if (state.mode !== "live" || document.hidden || working || polling) return;
+  polling = true;
+  const previous = state;
+  try {
+    const { state: next } = await window.notebook.poll();
+    if (!next || working || previous !== state) return;
+    state = next;
+    if (tab === "chat") {
+      scrollToLatest = nearEnd();
+      showChat();
+    } else if (
+      tab === "archive" ||
+      (tab === "settings" && !content.contains(document.activeElement))
+    )
+      showOther();
+    controls();
+  } catch {
+    /* A foreground refresh reports connection errors. */
+  } finally {
+    polling = false;
+  }
 }, 5000);
 navigate("chat");
 perform("state");

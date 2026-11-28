@@ -15,8 +15,12 @@ if (!apiKey || !modelName) {
     for await (const line of input) {
       if (line.trim() === '/끝') break;
       if (!line.trim()) continue;
-      const result = await chat.send(line);
-      console.log(result.text);
+      let printed = false;
+      const result = await chat.send(line, undefined, event => {
+        if (event.type === 'text') { stdout.write(event.delta); printed = true; }
+        else if (printed) { stdout.write('\n'); printed = false; }
+      });
+      if (result.status === 'answered') console.log(printed ? '' : result.text);
     }
   } finally {
     input.close();

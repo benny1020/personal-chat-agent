@@ -10,13 +10,25 @@ export interface TurnOptions {
   signal?: AbortSignal;
   onEvent?: (event: ChatEvent) => void;
 }
-export class ChatHttpError extends Error { readonly status: number; constructor(status:number,message:string); }
-export interface ChatClient<State extends ChatState> {
-  state(options?: {signal?:AbortSignal}):Promise<State>;
-  send(text:string, options?:TurnOptions):Promise<State>;
-  decide(approvalId:string, decision:"approve"|"reject", options?:TurnOptions):Promise<State>;
-  manage(fields:Record<string,string>, options?:Pick<TurnOptions,"id"|"signal">):Promise<State>;
+export class ChatHttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string);
 }
-export function createChatClient<State extends ChatState = ChatState>(options:{
-  baseURL: string | URL; token?:string; fetch?:typeof fetch;
+export interface ChatClient<State extends ChatState> {
+  state(options?: { signal?: AbortSignal }): Promise<State>;
+  send(text: string, options?: TurnOptions): Promise<State>;
+  decide(
+    approvalId: string,
+    decision: "approve" | "reject",
+    options?: TurnOptions,
+  ): Promise<State>;
+  manage(
+    fields: Record<string, string>,
+    options?: Pick<TurnOptions, "id" | "signal">,
+  ): Promise<State>;
+}
+export function createChatClient<State extends ChatState = ChatState>(options: {
+  baseURL: string | URL;
+  token?: string;
+  fetch?: typeof fetch;
 }): ChatClient<State>;
