@@ -85,7 +85,13 @@ final class NotebookUITests: XCTestCase {
                 let encoded = try XCTUnwrap(browser["image"] as? String, "작업 사이트의 화면이 맥에서 캡처되어야 합니다.")
                 let jpeg = try XCTUnwrap(Data(base64Encoded: encoded))
                 XCTAssertNotNil(UIImage(data: jpeg))
-                XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "browserScreenshot").firstMatch.waitForExistence(timeout: 8))
+                let preview = app.buttons["browserScreenshot"]
+                XCTAssertTrue(preview.waitForExistence(timeout: 8))
+                preview.tap()
+                let close = app.buttons["closeBrowserPhoto"]
+                XCTAssertTrue(close.waitForExistence(timeout: 5))
+                close.tap()
+                XCTAssertTrue(close.waitForNonExistence(timeout: 5))
             }
             let approve = app.buttons["승인하기"]
             let composer = app.descendants(matching: .any).matching(identifier: "draft").firstMatch

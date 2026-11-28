@@ -507,7 +507,8 @@ private struct BrowserPhoto: View, Equatable {
             } label: {
                 if compact {
                     GeometryReader { bounds in
-                        Image(uiImage: photo).resizable().scaledToFit().frame(width: bounds.size.width)
+                        Image(uiImage: photo).resizable()
+                            .frame(width: bounds.size.width, height: bounds.size.width * photo.size.height / photo.size.width)
                     }
                     .frame(height: 86).clipped()
                     .overlay(alignment: .bottomTrailing) {
@@ -527,7 +528,7 @@ private struct BrowserPhoto: View, Equatable {
                             .accessibilityLabel("작업 사이트의 최근 화면")
                     }
                     .navigationTitle("작업 사이트").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { Button("닫기") { expanded = false } }
+                    .toolbar { Button("닫기") { expanded = false }.accessibilityIdentifier("closeBrowserPhoto") }
                 }
                 .presentationDragIndicator(.visible)
             }
