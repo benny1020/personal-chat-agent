@@ -21,9 +21,16 @@ jobs:
           trap 'kill "$fixture_pid" 2>/dev/null || true; wait "$fixture_pid" 2>/dev/null || true' EXIT
           curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --fail -H 'Authorization: Bearer ios-simulator-fixture-key-0000000000' http://127.0.0.1:49317/state > /dev/null
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")]; print(next((d["udid"] for d in devices if "Pro" not in d["name"] and "Plus" not in d["name"]),devices[0]["udid"]))')
+          cat > "$RUNNER_TEMP/Simulator.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>application-identifier</key><string>SIMULATOR0.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+          <key>keychain-access-groups</key><array><string>SIMULATOR0.$(PRODUCT_BUNDLE_IDENTIFIER)</string></array>
+          </dict></plist>
+          PLIST
           xcodebuild -project app/iOS/Jjokji.xcodeproj -scheme Jjokji -configuration Debug \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
-            -resultBundlePath "$RUNNER_TEMP/Jjokji.xcresult" CODE_SIGNING_ALLOWED=NO test
+            -resultBundlePath "$RUNNER_TEMP/Jjokji.xcresult" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/Simulator.entitlements" test
       - name: Export screenshots
         if: always()
         run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/Jjokji.xcresult" --output-path "$RUNNER_TEMP/previews"

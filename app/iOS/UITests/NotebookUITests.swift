@@ -36,6 +36,7 @@ final class NotebookUITests: XCTestCase {
     }
 
     @MainActor func testConnectedMemoryAndTools() async throws {
+        continueAfterFailure = false
         let url = URL(string:"http://127.0.0.1:49317/state")!
         var probe = URLRequest(url:url); probe.timeoutInterval = 2
         guard (try? await URLSession.shared.data(for:probe)) != nil else {
