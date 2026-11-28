@@ -46,18 +46,19 @@ struct ContentView: View {
         .preferredColorScheme(.light)
         .accessibilityHidden(panel == .history)
         .overlay(alignment: .leading) {
-            if panel == .history {
+            GeometryReader { bounds in
+                let width = min(304, bounds.size.width * 0.82)
                 ZStack(alignment: .leading) {
-                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { panel = nil }
-                        .accessibilityHidden(true)
-                    history.frame(maxWidth: 304).frame(maxHeight: .infinity)
+                    Color.black.opacity(panel == .history ? 0.16 : 0)
+                        .ignoresSafeArea().onTapGesture { panel = nil }.accessibilityHidden(true)
+                    history.frame(width: width).frame(maxHeight: .infinity)
                         .background(Color.white).shadow(color: .black.opacity(0.10), radius: 14)
-                        .transition(.move(edge: .leading))
-                }
-                .accessibilityAddTraits(.isModal)
+                        .offset(x: panel == .history ? 0 : -width - 24)
+                }.animation(motion, value: panel == .history)
             }
+            .allowsHitTesting(panel == .history)
+            .accessibilityHidden(panel != .history)
         }
-        .animation(motion, value: panel)
         .sheet(isPresented: Binding(get: { panel == .connection }, set: { if !$0 { panel = nil } })) {
             ConnectionSheet(book: book)
         }
@@ -106,6 +107,7 @@ struct ContentView: View {
                                     .matchedGeometryEffect(id: "selectedTab", in: tabSelection)
                             }
                         }
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(item.rawValue)
                     .accessibilityIdentifier("tab." + item.id.rawValue)
                     .accessibilityAddTraits(shelf == item ? .isSelected : [])
@@ -265,6 +267,7 @@ struct ContentView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, 15).contentShape(Rectangle())
         }.buttonStyle(.plain)
+            .accessibilityIdentifier(prompt == remember ? "recipe.remember" : "recipe.recall")
     }
     private var archive: some View {
         ScrollView {
