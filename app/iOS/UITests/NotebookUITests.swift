@@ -8,6 +8,9 @@ final class NotebookUITests: XCTestCase {
         app.launch()
         let suggestion = app.buttons["suggestion.remember"]
         XCTAssertTrue(suggestion.waitForExistence(timeout: 15))
+        app.buttons["활동 기록"].tap()
+        XCTAssertTrue(app.staticTexts["활동 기록"].waitForExistence(timeout: 5))
+        app.buttons["닫기"].tap()
         attach(app, "home")
         suggestion.tap()
         app.buttons["send"].tap()

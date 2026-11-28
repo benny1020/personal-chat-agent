@@ -4,7 +4,7 @@ enum Shelf: String, CaseIterable, Identifiable {
     case chat = "대화", discover = "둘러보기", archive = "보관함", me = "내 비서"
     var id: Self { self }
     var icon: String {
-        switch self { case .chat: "bubble.left"; case .discover: "safari"; case .archive: "tray"; case .me: "person.crop.circle" }
+        switch self { case .chat: "bubble.left"; case .discover: "safari"; case .archive: "archivebox"; case .me: "person" }
     }
 }
 private enum Panel: String, Identifiable { case history, connection; var id: Self { self } }
@@ -68,7 +68,7 @@ struct ContentView: View {
             }.accessibilityLabel("쪽지 프로필")
             HStack {
                 Button { typing = false; panel = .history } label: {
-                    Image(systemName: "line.2.horizontal").font(.system(size: 16, weight: .medium))
+                    Image(systemName: "equal").font(.system(size: 16, weight: .medium))
                         .frame(width: 40, height: 40).floatingChrome(Circle())
                         .frame(width: 44, height: 44)
                 }.accessibilityLabel("활동 기록")
