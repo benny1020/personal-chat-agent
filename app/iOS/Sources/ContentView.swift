@@ -256,7 +256,7 @@ struct ContentView: View {
                 Text(item.title)
                     .font(.subheadline).foregroundStyle(Ink.muted)
                 Text(item.detail).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded) }
+                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded).equatable() }
                 HStack { decisions(item) }.disabled(book.working)
             }
         }
@@ -493,16 +493,16 @@ struct ConnectionSheet: View {
     }
 }
 
-private struct BrowserPhoto: View {
+private struct BrowserPhoto: View, Equatable {
     let encoded: String
-    @State private var photo: UIImage?
     var body: some View {
-        Color.clear.aspectRatio(10.0/7.0,contentMode:.fit).overlay {
-            if let photo {
-                Image(uiImage:photo).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:10))
-                    .accessibilityLabel("작업 사이트의 최근 화면").accessibilityIdentifier("browserScreenshot")
-            } else { ProgressView() }
-        }.task(id:encoded) { photo = Data(base64Encoded:encoded).flatMap { UIImage(data:$0) } }
+        if let data = Data(base64Encoded: encoded), let photo = UIImage(data: data) {
+            Image(uiImage: photo)
+                .resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("작업 사이트의 최근 화면").accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("browserScreenshot")
+        }
     }
 }
 
@@ -528,7 +528,7 @@ private struct WorkBrowserPanel: View {
                 if view.active {
                     Text(view.title ?? "").font(.subheadline.bold())
                     Text(view.origin ?? "").font(.caption).foregroundStyle(Ink.muted)
-                    if let encoded = view.image { BrowserPhoto(encoded:encoded) }
+                    if let encoded = view.image { BrowserPhoto(encoded:encoded).equatable() }
                     if let excerpt = view.excerpt, !excerpt.isEmpty {
                         DisclosureGroup("페이지 내용") { Text(excerpt).font(.footnote).textSelection(.enabled) }
                     }

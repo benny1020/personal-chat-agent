@@ -36,3 +36,9 @@ server.listen(Number(process.env.PORT || 4317), "127.0.0.1", () => {
   if (!process.env.CHAT_APP_TOKEN)
     console.log("이 실행의 아이폰 연결 키 · " + token);
 });
+
+function shutdown() {
+  server.close();
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

@@ -18,7 +18,16 @@ jobs:
           set -euo pipefail
           node test/ios-fixture.mjs &
           fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true; wait "$fixture_pid" 2>/dev/null || true' EXIT
+          stop_fixture() {
+            kill -TERM "$fixture_pid" 2>/dev/null || return 0
+            for _ in {1..30}; do
+              kill -0 "$fixture_pid" 2>/dev/null || break
+              sleep 0.2
+            done
+            if kill -0 "$fixture_pid" 2>/dev/null; then kill -KILL "$fixture_pid"; fi
+            wait "$fixture_pid" 2>/dev/null || true
+          }
+          trap stop_fixture EXIT
           curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --fail -H 'Authorization: Bearer ios-simulator-fixture-key-0000000000' http://127.0.0.1:49317/state > /dev/null
           device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=[d for k,v in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in v if d["name"].startswith("iPhone")]; print(next((d["udid"] for d in devices if "Pro" not in d["name"] and "Plus" not in d["name"]),devices[0]["udid"]))')
           cat > "$RUNNER_TEMP/Simulator.entitlements" <<'PLIST'
@@ -29,7 +38,7 @@ jobs:
           </dict></plist>
           PLIST
           xcodebuild -project app/iOS/Jjokji.xcodeproj -scheme Jjokji -configuration Debug \
-            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 150 -maximum-test-execution-time-allowance 180 \
             -resultBundlePath "$RUNNER_TEMP/Jjokji.xcresult" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/Simulator.entitlements" test
       - name: Export screenshots
         if: always()

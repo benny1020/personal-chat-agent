@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class NotebookUITests: XCTestCase {
     @MainActor func testSaveFromChatAndReadArchive() throws {
@@ -71,14 +72,20 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@", "먼저 도착했어요.")).firstMatch.waitForExistence(timeout:5))
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
         let draft = app.descendants(matching:.any).matching(identifier:"draft").firstMatch
-        draft.tap(); draft.typeText("Book a table for 18:30")
+        draft.tap(); draft.typeText("Reserve")
         app.buttons["send"].tap()
         for label in ["예약자", "빈 시간", "예약 검토", "예약 확정"] {
             let detail = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@", "127.0.0.1", label)).firstMatch
             XCTAssertTrue(detail.waitForExistence(timeout:20), label)
             if label == "예약 확정" {
-                XCTAssertTrue(app.images["browserScreenshot"].waitForExistence(timeout:8))
-                attach(app,"browser-approval")
+                attach(app, "browser-approval")
+                let (current, _) = try await URLSession.shared.data(for: request)
+                let snapshot = try XCTUnwrap(JSONSerialization.jsonObject(with: current) as? [String: Any])
+                let browser = try XCTUnwrap(snapshot["browser"] as? [String: Any])
+                let encoded = try XCTUnwrap(browser["image"] as? String, "작업 사이트의 화면이 맥에서 캡처되어야 합니다.")
+                let jpeg = try XCTUnwrap(Data(base64Encoded: encoded))
+                XCTAssertNotNil(UIImage(data: jpeg))
+                XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "browserScreenshot").firstMatch.waitForExistence(timeout: 8))
             }
             app.buttons["승인하기"].tap()
         }

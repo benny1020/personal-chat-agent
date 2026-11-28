@@ -9,7 +9,7 @@ store.save('연결 확인용 기억');
 const fixture = await bookingFixture();
 const decideBooking = bookingPlan(fixture.url);
 const model = streamModel((request) =>
-  JSON.stringify(request.input).includes('Book a table for 18:30')
+  JSON.stringify(request.input).toLowerCase().includes('reserve')
     ? decideBooking(request)
     : {
         chunks: ['먼저 도착했어요.', ' 답변이 완성됐어요.'],
@@ -17,9 +17,17 @@ const model = streamModel((request) =>
         afterFirst: () => delay(3500),
       },
 );
-createService({
+const server = createService({
   store,
   model,
   browserOptions: { sites: [{ url: fixture.url }], headless: true },
   token: 'ios-simulator-fixture-key-0000000000',
 }).listen(49317, '127.0.0.1');
+
+function shutdown() {
+  server.close(() => store.close());
+  server.closeAllConnections();
+  void fixture.close();
+}
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
