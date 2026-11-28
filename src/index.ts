@@ -72,15 +72,27 @@ export function createChat(options: ChatOptions): ChatSession {
   async function streamed(input: string | State, settings: { session: Session; signal?: AbortSignal; maxTurns:number }, emit: (event: ChatEvent) => void) {
     const stream = await runner.run<typeof agent, unknown>(agent, input, { ...settings, stream: true });
     let hasText = false;
+    let itemId: string | undefined;
+    let observer: typeof emit | undefined = emit;
+    function notify(event: ChatEvent) {
+      // Rendering is optional. A broken observer must not abandon an approval.
+      try { observer?.(event); } catch { observer = undefined; }
+    }
     async function readEvents() {
       for await (const event of stream) {
         if (event.type !== 'raw_model_stream_event') continue;
-        if (event.data.type === 'response_started' && hasText) {
-          emit({type:'reset'});
+        const data = event.data;
+        if (data.type === 'response_started') {
+          if (hasText) notify({ type: 'reset' });
           hasText = false;
-        } else if (event.data.type === 'output_text_delta' && event.data.delta) {
+          itemId = undefined;
+        } else if (data.type === 'output_text_delta' && data.delta) {
+          if (hasText && data.itemId && itemId && itemId !== data.itemId) {
+            notify({ type: 'reset' });
+          }
+          itemId = data.itemId ?? itemId;
           hasText = true;
-          emit({type:'text',delta:event.data.delta});
+          notify({ type: 'text', delta: data.delta });
         }
       }
     }

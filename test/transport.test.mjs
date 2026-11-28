@@ -67,3 +67,36 @@ test('portable client preserves split UTF-8, accepts JSON servers, and rejects i
   await assert.rejects(make(async()=>response(data.slice(0,-2))).send('안녕',{onEvent:()=>{}}),/끊겼/);
   assert.throws(()=>createChatClient({baseURL:'http://remote.example',token:'secret'}),/HTTPS/);
 });
+
+test('stream frames preserve Unicode line separators across native line readers', async t => {
+  const text = '첫\u2028줄\u0085다음\u2029문단';
+  const token = randomUUID();
+  const server = createService({token, model:streamModel(() => ({chunks:[text],output:textReply(text)}))});
+  server.listen(0,'127.0.0.1'); await once(server,'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const url = 'http://127.0.0.1:'+server.address().port+'/messages';
+  const response = await fetch(url, {
+    method:'POST', headers:{Authorization:'Bearer '+token, Accept:'application/x-ndjson','Content-Type':'application/json'},
+    body: JSON.stringify({id:randomUUID(),text:'글을 보여줘'}),
+  });
+  const frames = (await response.text()).trim().split(/[\n\u0085\u2028\u2029]/).map(line => JSON.parse(line));
+  assert.equal(frames[0].delta,text);
+  assert.equal(frames.at(-1).state.messages.at(-1).text,text);
+});
+
+test('a failed progress observer leaves a tool request available for approval', async () => {
+  const {createChat,tool} = await import('@personal-assistant/chat-agent');
+  const {z} = await import('zod');
+  let executions = 0, rounds = 0;
+  const model = streamModel(() => ++rounds === 1
+    ? {chunks:['확인'],output:[{type:'function_call', name:'remember',callId:'a',arguments:'{}'}]}
+    : {output:textReply('완료')});
+  const chat = createChat({model, tools:[{access:'confirm',tool:tool({
+    name:'remember', description:'메모', parameters:z.object({}), execute:()=>++executions,
+  })}]});
+  const result = await chat.send('메모',undefined,()=>{throw Error('view closed');});
+  assert.equal(executions,0);
+  assert.equal(result.status,'approval_required');
+  assert.equal((await chat.decide(result.requests[0].id,'approve')).text,'완료');
+  assert.equal(executions,1);
+});

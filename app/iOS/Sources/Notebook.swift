@@ -94,6 +94,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private let defaults: UserDefaults
     private let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
     private var token = ""
+    private var cachedRead: (url: URL, key: String, tag: String, state: NotebookState)?
     private var needsRefresh = false
     var demo: Bool { endpoint == nil }
 
@@ -115,7 +116,12 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         var request = URLRequest(url: base.appendingPathComponent(path))
         request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 135
+        let previous = cachedRead
+        if path == "state", let previous, previous.url == base, previous.key == secret {
+            request.setValue(previous.tag, forHTTPHeaderField: "If-None-Match")
+        }
         if let body {
+            cachedRead = nil
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)
@@ -144,7 +150,15 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             return try decodeState(data, response)
         }
         let (data, response) = try await network.data(for: request)
-        return try decodeState(data, response)
+        let http = response as? HTTPURLResponse
+        if http?.statusCode == 304, let previous, request.value(forHTTPHeaderField: "If-None-Match") == previous.tag {
+            return previous.state
+        }
+        let value = try decodeState(data, response)
+        if path == "state", let tag = http?.value(forHTTPHeaderField: "ETag") {
+            cachedRead = (base, secret, tag, value)
+        } else { cachedRead = nil }
+        return value
     }
     private func decodeState(_ data:Data, _ response:URLResponse) throws -> NotebookState {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -170,6 +184,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
     func disconnect() {
         guard !working else { return }
+        cachedRead = nil
         Credential.remove(); defaults.removeObject(forKey: "mac")
         endpoint = nil; token = ""; needsRefresh = false; loadDemo()
     }

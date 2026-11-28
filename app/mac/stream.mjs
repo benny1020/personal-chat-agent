@@ -1,4 +1,10 @@
-// The first delta is immediate; group subsequent tiny writes into 40 ms frames.
+function encodeFrame(frame) {
+  // Foundation's AsyncLineSequence also treats Unicode line separators as delimiters.
+  return JSON.stringify(frame).replace(/[\u0085\u2028\u2029]/g, char =>
+    "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0")) + "\n";
+}
+
+// Send the first delta immediately and group subsequent writes for up to 40 ms.
 export function openTurnStream(res) {
   res.writeHead(200, {
     "Content-Type":"application/x-ndjson; charset=utf-8", "Cache-Control":"no-store, no-transform",
@@ -10,7 +16,7 @@ export function openTurnStream(res) {
     if (res.destroyed || res.writableEnded) return;
     // A disconnected or stalled display must not hold up an approved action.
     if (res.writableLength > 256 * 1024) {res.destroy(); return;}
-    res.write(JSON.stringify(frame)+"\n");
+    res.write(encodeFrame(frame));
   }
   function flush() {
     clearTimeout(timer); timer = undefined;
@@ -31,7 +37,7 @@ export function openTurnStream(res) {
     },
     finish(state) {
       flush();
-      if (!res.destroyed) res.end(JSON.stringify({type:"state",state})+"\n");
+      if (!res.destroyed) res.end(encodeFrame({type:"state",state}));
     },
   };
 }
