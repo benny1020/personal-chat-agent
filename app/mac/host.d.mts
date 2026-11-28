@@ -18,5 +18,6 @@ export function createChatHost(options: {
   token: string;
   model?: Model;
   database?: string;
+  browser?: { sites?: { url: string; resources?: string[] }[]; headless?: boolean };
   tools?: readonly ToolDefinition<z.ZodObject>[];
 }): Server;

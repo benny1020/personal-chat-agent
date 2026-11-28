@@ -22,6 +22,7 @@ export function createChatHost({
   model,
   database = ":memory:",
   tools = [],
+  browser,
 }) {
   const extensions = tools.map(defineHostTool);
   const names = new Set(catalog.map((item) => item.id));
@@ -39,7 +40,13 @@ export function createChatHost({
     })),
   );
   try {
-    const server = createService({ model, token, store, extensions });
+    const server = createService({
+      model,
+      token,
+      store,
+      extensions,
+      browserOptions: browser,
+    });
     server.once("close", () => store.close());
     return server;
   } catch (error) {

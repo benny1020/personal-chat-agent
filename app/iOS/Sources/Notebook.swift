@@ -8,10 +8,12 @@ struct Permission: Codable, Identifiable {
     let id: String
     let tool: String
     let arguments: String
+    var display: String? = nil
     var title: String {
-        ["save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
+        ["browser_act":"작업 브라우저에서 이 동작을 실행할까요?", "browser_open":"작업 사이트를 열까요?", "browser_read":"작업 화면을 확인할까요?", "browser_receipt":"사이트의 확인 문구를 남길까요?", "save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
     }
     var detail: String {
+        if let display { return display }
         guard let values = try? JSONSerialization.jsonObject(with:Data(arguments.utf8)) as? [String:Any] else { return arguments }
         if tool == "list_notes" { return values["query"] as? String ?? "최근 기억 최대 20개" }
         if ["save_note", "analyze_text"].contains(tool) { return values["text"] as? String ?? arguments }
@@ -27,6 +29,15 @@ struct ActivityItem: Codable, Identifiable {
          "policy_off":"차단 설정","policy_auto":"자동 실행 설정","policy_ask":"건별 승인 설정"][outcome] ?? outcome
     }
 }
+struct PageControl: Codable, Identifiable {
+    let ref, role, label: String
+    var id: String { ref }
+}
+struct WorkBrowser: Codable {
+    let active: Bool
+    let title, origin, stamp, image, excerpt: String?
+    let controls: [PageControl]?
+}
 struct SandboxInfo: Codable { let engine, network, filesystem, memory, timeout: String }
 private struct TurnFrame: Decodable {
     let type: String
@@ -37,6 +48,7 @@ struct NotebookState: Codable {
     var tools: [ManagedTool]?
     var activity: [ActivityItem]?
     var sandbox: SandboxInfo?
+    var browser: WorkBrowser?
     var chatAvailable: Bool?
     var messages: [Entry] = []
     var approvals: [Permission] = []

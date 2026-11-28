@@ -30,7 +30,9 @@
     "app/mac/service.mjs",
     "app/mac/store.mjs",
     "app/mac/stream.mjs",
-    "app/mac/sandbox.mjs"
+    "app/mac/sandbox.mjs",
+    "app/mac/browser-sandbox.mjs",
+    "app/mac/browser-network.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -43,7 +45,9 @@
   "dependencies": {
     "@openai/agents-core": "0.22.0",
     "@openai/agents-openai": "0.22.0",
+    "ipaddr.js": "2.5.0",
     "openai": "7.65.0",
+    "playwright-core": "1.65.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

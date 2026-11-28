@@ -20,6 +20,30 @@ export const catalog = [
     scope: "입력한 글 · 외부 통신 없음",
     initial: "ask",
   },
+  {
+    id: "browser_receipt",
+    title: "예약 결과 보관",
+    scope: "작업 사이트의 확인 문구·예약번호",
+    initial: "auto",
+  },
+  {
+    id: "browser_open",
+    title: "작업 사이트 열기",
+    scope: "사용자가 지정한 주소 · 새 Chrome 창",
+    initial: "auto",
+  },
+  {
+    id: "browser_read",
+    title: "작업 화면 확인",
+    scope: "열린 사이트의 내용과 조작 항목",
+    initial: "auto",
+  },
+  {
+    id: "browser_act",
+    title: "브라우저 조작",
+    scope: "한 화면의 입력·선택·클릭",
+    initial: "ask",
+  },
 ];
 
 export function openStore(path = ":memory:", extensions = []) {

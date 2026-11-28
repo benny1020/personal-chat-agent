@@ -14,6 +14,7 @@ type ChatTool = Extract<Tool, { type: 'function' }>;
 export interface ChatOptions {
   model: Model;
   name?: string;
+  maxTurns?: number;
   instructions?: string;
   session?: Session;
   tools?: ReadonlyArray<{ access: 'read' | 'confirm' | 'auto'; tool: ChatTool }>;
@@ -39,6 +40,8 @@ export function createChat(options: ChatOptions): ChatSession {
   if (typeof options.model?.getResponse !== 'function') {
     throw new Error('사용할 모델을 지정해 주세요.');
   }
+  const maxTurns = options.maxTurns ?? 8;
+  if (!Number.isInteger(maxTurns) || maxTurns < 1) throw new Error("실행 횟수를 확인해 주세요.");
   const names = new Set<string>();
   const tools = (options.tools ?? []).map(({ access, tool }) => {
     if (tool.type !== 'function' || !['read', 'confirm', 'auto'].includes(access)) {
@@ -104,7 +107,7 @@ export function createChat(options: ChatOptions): ChatSession {
   async function run(input: string | State, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult> {
     busy = true;
     try {
-      const settings = { session, signal, maxTurns: 8 };
+      const settings = { session, signal, maxTurns };
       const result = onEvent && typeof options.model.getStreamedResponse === 'function'
         ? await streamed(input, settings, onEvent)
         : await runner.run<typeof agent, unknown>(agent, input, settings);

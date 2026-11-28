@@ -1,7 +1,7 @@
 export type ChatEvent = { type: "text"; delta: string } | { type: "reset" };
 export interface ChatState {
   messages: { id: string; role: string; text: string }[];
-  approvals: { id: string; tool: string; arguments: string }[];
+  approvals: { id: string; tool: string; arguments: string; display?: string }[];
   busy: boolean;
 }
 export interface TurnOptions {

@@ -1,0 +1,370 @@
+import { randomUUID, createHash } from "node:crypto";
+import { chromium } from "playwright-core";
+import { z } from "zod";
+import { createSiteProxy, webURL } from "./browser-network.mjs";
+
+const operations = {
+  click: "누르기",
+  fill: "입력",
+  select: "선택",
+  check: "체크",
+  uncheck: "체크 해제",
+};
+export const actFields = {
+  stamp: z.uuid(),
+  ref: z.string().regex(/^(?:f\d+)?e\d+$/),
+  operation: z.enum(Object.keys(operations)),
+  value: z.string().max(1000).nullable(),
+};
+const secrets =
+  'input[type=password],input[type=file],input[autocomplete^="cc-"],input[autocomplete="one-time-code"]';
+const interactive =
+  /^\s*- (button|link|textbox|searchbox|spinbutton|combobox|checkbox|radio|option|switch|tab|menuitem)\b/;
+const closed = { active: false };
+const ttl = 5 * 60 * 1000;
+
+export function linksInMessage(message) {
+  return [...String(message).matchAll(/https?:\/\/[^\s<>"'）)\]]+/giu)]
+    .map(([link]) => link.replace(/[.,!?，。]+$/u, ""))
+    .flatMap((link) => {
+      try {
+        return [new URL(link).href];
+      } catch {
+        return [];
+      }
+    });
+}
+
+export function createBrowserSandbox({
+  sites = [],
+  headless = false,
+  onChange = () => {},
+} = {}) {
+  const entries = sites.map(({ url, resources = [] }) => ({
+    url: new URL(url),
+    resources: resources.map((value) => new URL(value).origin),
+  }));
+  // Loopback is available only for an exact, operator-configured local booking service.
+  const localOrigins = entries
+    .filter(
+      (site) =>
+        site.url.protocol === "http:" && site.url.hostname === "127.0.0.1",
+    )
+    .map((site) => site.url.origin);
+  let session,
+    timer,
+    latest,
+    view = closed,
+    epoch = 0;
+  const enabled = () => {
+    if (!session?.page || session.page.isClosed())
+      throw Error("브라우저 작업이 끝났어요. 사이트를 다시 열어 주세요.");
+    return session;
+  };
+  function touch() {
+    clearTimeout(timer);
+    timer = setTimeout(() => void close(), ttl);
+    timer.unref();
+  }
+  async function close() {
+    epoch++;
+    clearTimeout(timer);
+    const prior = session;
+    session = latest = undefined;
+    view = closed;
+    onChange();
+    if (prior) {
+      try {
+        await prior.browser?.close();
+      } finally {
+        await prior.proxy.close();
+      }
+    }
+  }
+  function publish(next) {
+    view = next;
+    onChange();
+  }
+  function pageAllowed(s) {
+    const url = new URL(s.page.url());
+    if (url.origin !== s.origin)
+      throw Error("작업 사이트를 벗어났어요. 새 사이트를 직접 열어 주세요.");
+    return url;
+  }
+  async function inspect(s) {
+    const url = pageAllowed(s);
+    const tree = await s.page.ariaSnapshot({ mode: "ai", timeout: 5000 });
+    // Bind the actual document and the entire accessibility tree to the action,
+    // even when the model sees only the bounded excerpt.
+    const signature = createHash("sha256")
+      .update(url.href + "\n" + tree)
+      .digest("hex");
+    const controls = [];
+    for (const line of tree.split("\n")) {
+      const role = interactive.exec(line)?.[1];
+      const ref = /\[ref=((?:f\d+)?e\d+)\]/.exec(line)?.[1];
+      if (role && ref && !line.includes("[disabled]")) {
+        controls.push({
+          ref,
+          role,
+          label: line
+            .replace(/\s*\[ref=(?:f\d+)?e\d+\].*$/, "")
+            .replace(/^\s*- /, "")
+            .trim()
+            .slice(0, 220),
+        });
+      }
+      if (controls.length >= 100) break;
+    }
+    return { url, signature, controls, text: tree.slice(0, 14000) };
+  }
+  async function read(waitFor = null) {
+    const s = enabled();
+    touch();
+    if (waitFor)
+      await s.page
+        .getByText(waitFor, { exact: false })
+        .first()
+        .waitFor({ state: "visible", timeout: 6000 });
+    const data = await inspect(s);
+    const title = (await s.page.title()).slice(0, 200);
+    const excerpt = (await s.page.locator("body").innerText()).slice(0, 1800);
+    const image = await s.page
+      .screenshot({
+        type: "jpeg",
+        quality: 38,
+        timeout: 3500,
+        mask: [s.page.locator(secrets)],
+      })
+      .catch(() => null);
+    if (s !== session) throw Error("작업 창이 닫혔어요.");
+    const stamp =
+      latest?.signature === data.signature ? latest.stamp : randomUUID();
+    latest = { ...data, stamp };
+    publish({
+      active: true,
+      origin: s.origin,
+      title,
+      excerpt,
+      stamp,
+      controls: data.controls,
+      image: image && image.length <= 180000 ? image.toString("base64") : null,
+    });
+    return {
+      site: s.origin,
+      title,
+      stamp,
+      controls: data.controls,
+      page: data.text,
+    };
+  }
+  async function open(raw, userLinks) {
+    const url = webURL(raw, localOrigins);
+    const entry = entries.find((x) => x.url.href === url.href);
+    if (userLinks && !entry && !userLinks.includes(url.href))
+      throw Error("사용자가 보낸 링크나 등록된 예약 주소를 열어 주세요.");
+    if (session?.uncertain && userLinks)
+      throw Error(
+        "처리 결과가 불확실해요. 사용자가 사이트 기록을 확인해야 해요.",
+      );
+    await close();
+    const ticket = epoch;
+    const origins = new Set([url.origin, ...(entry?.resources ?? [])]);
+    const proxy = await createSiteProxy(origins, localOrigins);
+    if (ticket !== epoch) {
+      await proxy.close();
+      throw Error("열기 요청이 취소됐어요.");
+    }
+    const s = { proxy, origin: url.origin, clicks: new Set() };
+    session = s;
+    try {
+      const browser = await chromium.launch({
+        channel: "chrome",
+        headless,
+        chromiumSandbox: true,
+        proxy: { server: proxy.url, bypass: "<-loopback>" },
+        args: [
+          "--disable-quic",
+          "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+          "--disable-extensions",
+        ],
+      });
+      if (s !== session) {
+        await browser.close();
+        throw Error("작업 창이 닫혔어요.");
+      }
+      s.browser = browser;
+      browser.once("disconnected", () => {
+        if (s === session) void close();
+      });
+      const context = await browser.newContext({
+        viewport: { width: 1000, height: 700 },
+        acceptDownloads: false,
+        serviceWorkers: "block",
+        permissions: [],
+      });
+      context.setDefaultTimeout(5500);
+      await context.route("**/*", (route) => {
+        const request = route.request();
+        let destination;
+        try {
+          destination = new URL(request.url());
+        } catch {
+          return route.abort();
+        }
+        const navigation = request.isNavigationRequest();
+        if (
+          !origins.has(destination.origin) ||
+          (navigation && destination.origin !== s.origin)
+        )
+          return route.abort();
+        return route.continue();
+      });
+      await context.routeWebSocket("**/*", (ws) => ws.close());
+      s.page = await context.newPage();
+      context.on("page", (popup) => {
+        if (popup !== s.page) void popup.close().catch(() => {});
+      });
+      s.page.once("close", () => {
+        if (s === session) void close();
+      });
+      s.page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
+      await s.page.goto(url.href, {
+        waitUntil: "domcontentloaded",
+        timeout: 20000,
+      });
+      return await read();
+    } catch (error) {
+      if (session === s) await close();
+      throw Error(
+        "작업 브라우저를 열지 못했어요. Chrome 설치와 사이트 주소를 확인해 주세요.",
+        { cause: error },
+      );
+    }
+  }
+  function target(args) {
+    if (!latest || latest.stamp !== args.stamp)
+      throw Error("이전 화면이에요. 새 화면을 확인해 주세요.");
+    const control = latest.controls.find((item) => item.ref === args.ref);
+    if (!control) throw Error("현재 화면에서 조작할 항목을 찾지 못했어요.");
+    return control;
+  }
+  function describe(args) {
+    const control = target(args);
+    const value = ["fill", "select"].includes(args.operation)
+      ? "\n값 · " + (args.value ?? "")
+      : "";
+    return (
+      view.origin +
+      "\n" +
+      operations[args.operation] +
+      " · " +
+      control.label +
+      value
+    );
+  }
+  async function act(args) {
+    const s = enabled();
+    target(args);
+    touch();
+    const before = latest;
+    latest = undefined;
+    const now = await inspect(s);
+    if (now.signature !== before.signature) {
+      await read();
+      throw Error(
+        "사이트 내용이 바뀌어 조작하지 않았어요. 새 화면을 확인해 주세요.",
+      );
+    }
+    const element = s.page.getByRef(args.ref);
+    const targetOrigin = await element.evaluate(
+      (node) => node.ownerDocument.location.origin,
+    );
+    if (targetOrigin !== s.origin)
+      throw Error("이 작업 사이트의 항목만 조작할 수 있어요.");
+    if (
+      await element.evaluate(
+        (node, selector) => node.matches(selector),
+        secrets,
+      )
+    )
+      throw Error("인증·결제 비밀값은 맥의 작업 창에서 직접 입력해 주세요.");
+    if (args.operation === "click") {
+      const click = before.signature + ":" + args.ref;
+      if (s.clicks.has(click))
+        throw Error(
+          "같은 화면에서 이미 누른 항목이에요. 사이트 결과를 확인해 주세요.",
+        );
+      s.clicks.add(click);
+    }
+    try {
+      switch (args.operation) {
+        case "click":
+          await element.click();
+          break;
+        case "fill":
+          await element.fill(args.value ?? "");
+          break;
+        case "select":
+          await element.selectOption({ label: args.value ?? "" });
+          break;
+        case "check":
+          await element.check();
+          break;
+        case "uncheck":
+          await element.uncheck();
+          break;
+      }
+      return await read();
+    } catch (error) {
+      // After a dispatched action the remote site may already have committed.
+      // Keep the browser available for inspection, never repeat automatically.
+      s.uncertain = true;
+      throw Error(
+        "조작 결과를 확인할 수 없어요. 같은 동작을 반복하지 말고 사이트의 결과를 확인해 주세요.",
+        { cause: error },
+      );
+    }
+  }
+  let working = false;
+  const exclusive =
+    (fn) =>
+    async (...args) => {
+      if (working) throw Error("브라우저에서 앞선 동작을 처리하고 있어요.");
+      working = true;
+      try {
+        return await fn(...args);
+      } finally {
+        working = false;
+      }
+    };
+  return {
+    open: exclusive(open),
+    read: exclusive(read),
+    describe,
+    close,
+    state: () => view,
+    receipt: exclusive(async ({ reference, evidence }) => {
+      const s = enabled();
+      if (!s.clicks.size)
+        throw Error("먼저 이 작업 창에서 사이트의 접수 결과를 확인해 주세요.");
+      pageAllowed(s);
+      const normalize = (value) => value.replace(/\s+/g, " ").trim();
+      const text = normalize(await s.page.locator("body").innerText());
+      const quote = normalize(evidence);
+      if (!quote.includes(reference) || !text.includes(quote))
+        throw Error(
+          "현재 사이트 화면에서 해당 번호와 결과 문구를 찾을 수 없어요.",
+        );
+      return { origin: s.origin, reference, evidence: quote };
+    }),
+    sites: entries.map((entry) => entry.url.href),
+    act: exclusive(async (args) => {
+      if (enabled().uncertain)
+        throw Error(
+          "이 작업의 처리 여부가 불확실해 추가 조작을 멈췄어요. 사이트 기록을 확인해 주세요.",
+        );
+      return act(args);
+    }),
+  };
+}

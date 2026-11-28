@@ -15,7 +15,13 @@ const model =
   apiKey && modelName
     ? new OpenAIResponsesModel(new OpenAI({ apiKey }), modelName)
     : undefined;
-const server = createChatHost({ model, token, database: path });
+const sites = JSON.parse(process.env.JJOKJI_BROWSER_SITES || "[]");
+const server = createChatHost({
+  model,
+  token,
+  database: path,
+  browser: { sites },
+});
 chmodSync(path, 0o600);
 if (!model)
   console.log(
@@ -23,7 +29,7 @@ if (!model)
   );
 server.listen(Number(process.env.PORT || 4317), "127.0.0.1", () => {
   console.log(
-    "쪽지 맥 서버 실행 중 · http://127.0.0.1:" + server.address().port,
+    "쪽지 작업 샌드박스 실행 중 · http://127.0.0.1:" + server.address().port,
   );
   if (!process.env.CHAT_APP_TOKEN)
     console.log("이 실행의 아이폰 연결 키 · " + token);

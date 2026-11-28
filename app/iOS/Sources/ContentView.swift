@@ -209,6 +209,7 @@ struct ContentView: View {
                     Button("맥 연결") { panel = .connection }
                 }
             TextField("메시지 보내기", text: $draft, axis: .vertical)
+                .accessibilityIdentifier("draft")
                 .textFieldStyle(.plain).lineLimit(1...5).focused($typing)
                 .frame(minHeight: 44)
             Button {
@@ -255,6 +256,7 @@ struct ContentView: View {
                 Text(item.title)
                     .font(.subheadline).foregroundStyle(Ink.muted)
                 Text(item.detail).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded) }
                 HStack { decisions(item) }.disabled(book.working)
             }
         }
@@ -337,11 +339,12 @@ struct ContentView: View {
                 SoftCard {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("맥 연결", systemImage: "desktopcomputer").font(.headline)
-                        Text(book.endpoint?.absoluteString ?? "맥을 연결하면 GPT와 대화하고 맥의 보관함에 메모를 저장할 수 있어요.")
+                        Text(book.endpoint?.absoluteString ?? "맥의 작업 샌드박스를 연결하면 브라우저를 열고 예약을 맡길 수 있어요.")
                             .font(.subheadline).foregroundStyle(Ink.muted)
                         Button(book.demo ? "맥 연결하기" : "연결 설정") { panel = .connection }.buttonStyle(PillAction(prominent: true))
                     }
                 }
+                if let browser = book.state.browser { WorkBrowserPanel(book:book, view:browser) }
                 management
             }.padding(23)
         }
@@ -487,5 +490,67 @@ struct ConnectionSheet: View {
         }.background(Ink.paper).foregroundStyle(Ink.text)
             .onAppear { address = book.endpoint?.absoluteString ?? ""; book.error = nil }
             .presentationDetents([.large]).presentationDragIndicator(.visible)
+    }
+}
+
+private struct BrowserPhoto: View {
+    let encoded: String
+    @State private var photo: UIImage?
+    var body: some View {
+        Group {
+            if let photo { Image(uiImage:photo).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:10)).accessibilityLabel("작업 사이트의 최근 화면") }
+        }.task(id:encoded) { photo = Data(base64Encoded:encoded).flatMap { UIImage(data:$0) } }
+    }
+}
+
+private struct WorkBrowserPanel: View {
+    @ObservedObject var book: Notebook
+    let view: WorkBrowser
+    @State private var url = ""
+    @State private var ref = ""
+    @State private var operation = "click"
+    @State private var value = ""
+    private var items: [PageControl] { view.controls ?? [] }
+    private var selected: PageControl? { items.first { $0.ref == ref } ?? items.first }
+    private func run(_ fields:[String:String]) { Task { _ = await book.manage(fields) } }
+    private func choose(_ item:PageControl?) {
+        ref = item?.ref ?? ""
+        operation = ["textbox":"fill","searchbox":"fill","spinbutton":"fill","combobox":"select","checkbox":"check","radio":"check"][item?.role ?? ""] ?? "click"
+        value = ""
+    }
+    var body: some View {
+        SoftCard {
+            VStack(alignment:.leading,spacing:10) {
+                Label("작업 브라우저",systemImage:"globe").font(.headline)
+                if view.active {
+                    Text(view.title ?? "").font(.subheadline.bold())
+                    Text(view.origin ?? "").font(.caption).foregroundStyle(Ink.muted)
+                    if let encoded = view.image { BrowserPhoto(encoded:encoded) }
+                    if let excerpt = view.excerpt, !excerpt.isEmpty {
+                        DisclosureGroup("페이지 내용") { Text(excerpt).font(.footnote).textSelection(.enabled) }
+                    }
+                    HStack {
+                        Button("화면 갱신") { run(["action":"browserRead"]) }
+                        Button("창 닫기") { run(["action":"browserClose"]) }
+                    }.buttonStyle(PillAction())
+                    if book.state.approvals.isEmpty, let selected, let stamp = view.stamp {
+                        Picker("페이지 항목",selection:Binding(get:{selected.ref},set:{id in choose(items.first { $0.ref == id })})) {
+                            ForEach(items) { Text($0.label).tag($0.ref) }
+                        }
+                        Picker("동작",selection:$operation) {
+                            Text("누르기").tag("click"); Text("입력").tag("fill"); Text("선택").tag("select")
+                            Text("체크").tag("check"); Text("체크 해제").tag("uncheck")
+                        }
+                        if ["fill","select"].contains(operation) { TextField("입력하거나 선택할 값",text:$value).textFieldStyle(.roundedBorder) }
+                        Button("동작 실행") { run(["action":"browserAct","stamp":stamp,"ref":selected.ref,"operation":operation,"value":value]) }.buttonStyle(PillAction(prominent:true))
+                    } else if !book.state.approvals.isEmpty { Text("대화에서 승인 요청을 확인해 주세요.").font(.footnote) }
+                } else {
+                    TextField("예약 사이트 주소",text:$url).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+                    Button("브라우저 열기") { run(["action":"browserOpen","url":url.trimmingCharacters(in:.whitespacesAndNewlines)]) }.buttonStyle(PillAction(prominent:true)).disabled(url.isEmpty)
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading)
+            .disabled(book.working)
+            .onChange(of:view.stamp,initial:true) { _,_ in choose(items.first) }
+        }
     }
 }

@@ -550,3 +550,8 @@ textarea {
   padding: 8px 11px;
   width: 100%;
 }
+
+.browser-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.work-browser form { display: grid; gap: 8px; }
+.work-browser form input:not([type="url"]), .work-browser select { max-width: 100%; min-width: 0; padding: 8px; }
+.work-browser p, .approval details p { white-space: pre-line; overflow-wrap: anywhere; }

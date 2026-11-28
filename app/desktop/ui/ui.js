@@ -81,6 +81,10 @@ function approval(item) {
     /* Preserve the original tool arguments. */
   }
   const titles = {
+    browser_act: "작업 브라우저에서 이 동작을 실행할까요?",
+    browser_open: "작업 사이트를 열까요?",
+    browser_read: "작업 화면을 확인할까요?",
+    browser_receipt: "사이트의 예약 확인 문구를 남길까요?",
     save_note: "보관함에 메모를 저장하도록 허용할까요?",
     list_notes: "보관함에서 기억을 검색할까요?",
     analyze_text: "이 글을 격리 환경에서 분석할까요?",
@@ -92,7 +96,12 @@ function approval(item) {
   );
   const summary = element("details");
   summary.open = true;
-  summary.append(element("summary", "작업 요약"), element("p", detail));
+  summary.append(
+    element("summary", "작업 요약"),
+    element("p", item.display || detail),
+  );
+  if (item.tool === "browser_act" && state.browser?.image)
+    summary.append(browserImage(state.browser));
   card.append(heading, summary);
   const actions = element("div", "", "actions");
   actions.append(
@@ -213,6 +222,118 @@ function manageDialog(title, body, onConfirm, value, fieldLabel = "기억 내용
   dlg.showModal();
 }
 
+function browserImage(view) {
+  const image = element("img", "", "browser-preview");
+  image.src = "data:image/jpeg;base64," + view.image;
+  image.alt = (view.title || "작업 사이트") + "의 최근 화면";
+  return image;
+}
+
+function workBrowser(view) {
+  const panel = element("section", "", "panel management work-browser");
+  panel.append(element("h3", "작업 브라우저"));
+  if (!view.active) {
+    const form = element("form");
+    const address = element("input");
+    address.type = "url";
+    address.placeholder = "예약 사이트 주소";
+    address.setAttribute("aria-label", "작업 사이트 주소");
+    address.required = true;
+    const start = element("button", "브라우저 열기", "primary");
+    form.append(address, start);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      perform("manage", { action: "browserOpen", url: address.value.trim() });
+    };
+    panel.append(
+      element(
+        "p",
+        "맥에서 창을 열어 직접 조작하거나 대화에 예약 링크를 보내세요.",
+      ),
+      form,
+    );
+    return panel;
+  }
+  panel.append(
+    element("strong", view.title || view.origin),
+    element("small", view.origin),
+  );
+  if (view.image) panel.append(browserImage(view));
+  if (view.excerpt) {
+    const details = element("details");
+    details.append(
+      element("summary", "페이지 내용"),
+      element("p", view.excerpt),
+    );
+    panel.append(details);
+  }
+  const actions = element("div", "", "actions");
+  actions.append(
+    button("화면 갱신", "secondary", () =>
+      perform("manage", { action: "browserRead" }),
+    ),
+    button("창 닫기", "secondary", () =>
+      perform("manage", { action: "browserClose" }),
+    ),
+  );
+  panel.append(actions);
+  if (state.approvals.length) {
+    panel.append(button("승인 요청 보기", "primary", () => navigate("chat")));
+    return panel;
+  }
+  if (!view.controls?.length) return panel;
+  const form = element("form");
+  const target = element("select"),
+    operation = element("select"),
+    value = element("input");
+  target.setAttribute("aria-label", "페이지 항목");
+  operation.setAttribute("aria-label", "브라우저 동작");
+  value.setAttribute("aria-label", "입력하거나 선택할 값");
+  value.placeholder = "입력하거나 선택할 값";
+  for (const item of view.controls)
+    target.add(new Option(item.label, item.ref));
+  for (const [key, label] of Object.entries({
+    click: "누르기",
+    fill: "입력",
+    select: "선택",
+    check: "체크",
+    uncheck: "체크 해제",
+  }))
+    operation.add(new Option(label, key));
+  const update = () => {
+    value.hidden = !["fill", "select"].includes(operation.value);
+  };
+  target.onchange = () => {
+    const role = view.controls.find((item) => item.ref === target.value)?.role;
+    operation.value =
+      {
+        textbox: "fill",
+        searchbox: "fill",
+        spinbutton: "fill",
+        combobox: "select",
+        checkbox: "check",
+        radio: "check",
+      }[role] || "click";
+    update();
+  };
+  operation.onchange = update;
+  target.onchange();
+  const apply = element("button", "동작 실행", "primary");
+  form.append(target, operation, value, apply);
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    perform("manage", {
+      action: "browserAct",
+      stamp: view.stamp,
+      ref: target.value,
+      operation: operation.value,
+      value: value.hidden ? "" : value.value,
+    });
+  };
+  panel.append(form);
+  return panel;
+}
+
 function managePanel() {
   const panel = element("section", "", "panel management");
   panel.append(element("h3", "기억과 도구"));
@@ -252,12 +373,13 @@ function managePanel() {
       open.disabled = false;
     }
   };
+  if (state.browser) content.append(workBrowser(state.browser));
   content.append(panel, reader);
   if (!state.tools || !state.sandbox) {
     panel.append(
       element(
         "p",
-        "맥 서버에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.",
+        "맥의 작업 샌드박스에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.",
       ),
     );
     return;
@@ -481,6 +603,7 @@ async function perform(action, ...args) {
       modeChanged ||
       (tab === "settings" &&
         (action === "manage" ||
+          old.browser?.stamp !== state.browser?.stamp ||
           JSON.stringify([old.tools, old.activity]) !==
             JSON.stringify([state.tools, state.activity]))) ||
       (tab === "archive" &&
