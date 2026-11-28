@@ -421,7 +421,7 @@ private struct MemoryEditor: View {
     }
     var body: some View {
         Form {
-            Section("기억 내용") { TextField("기억 내용",text:$text,axis:.vertical).lineLimit(2...8) }
+            Section("기억 내용") { TextField("기억 내용",text:$text,axis:.vertical).lineLimit(2...8).accessibilityLabel("기억 내용").accessibilityIdentifier("memoryText") }
             Button("수정 저장") { change("edit") }.disabled(book.working || text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             Button("이 기억 삭제",role:.destructive) { forget = true }
             Button("닫기") { dismiss() }

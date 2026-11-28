@@ -23,8 +23,8 @@ final class NotebookUITests: XCTestCase {
         app.buttons["tab.보관함"].tap()
         XCTAssertTrue(app.staticTexts["기차는 창가 좌석을 좋아해."].waitForExistence(timeout: 6))
         app.buttons["기억 편집"].tap()
-        let field = app.textFields["기억 내용"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5) || app.textViews.firstMatch.exists)
+        let field = app.textFields["memoryText"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         app.buttons["이 기억 삭제"].tap()
         app.buttons["기억 삭제"].tap()
         XCTAssertTrue(app.staticTexts["아직 저장한 메모가 없어요."].waitForExistence(timeout: 5))
