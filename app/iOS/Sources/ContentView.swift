@@ -44,9 +44,22 @@ struct ContentView: View {
         .background(Ink.paper.ignoresSafeArea()).foregroundStyle(Ink.text)
         .tint(Ink.text)
         .preferredColorScheme(.light)
-        .sheet(item: $panel) { item in
-            if item == .history { history }
-            else { ConnectionSheet(book: book) }
+        .accessibilityHidden(panel == .history)
+        .overlay(alignment: .leading) {
+            if panel == .history {
+                ZStack(alignment: .leading) {
+                    Color.black.opacity(0.16).ignoresSafeArea().onTapGesture { panel = nil }
+                        .accessibilityHidden(true)
+                    history.frame(maxWidth: 304).frame(maxHeight: .infinity)
+                        .background(Color.white).shadow(color: .black.opacity(0.10), radius: 14)
+                        .transition(.move(edge: .leading))
+                }
+                .accessibilityAddTraits(.isModal)
+            }
+        }
+        .animation(motion, value: panel)
+        .sheet(isPresented: Binding(get: { panel == .connection }, set: { if !$0 { panel = nil } })) {
+            ConnectionSheet(book: book)
         }
         .alert("연결 확인", isPresented: Binding(get: { book.error != nil && panel != .connection }, set: { if !$0 { book.error = nil } })) {
             Button("확인") { book.error = nil }
@@ -234,22 +247,23 @@ struct ContentView: View {
     }
     private var explore: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                pageTitle("둘러보기", "골라서 내 말로 바꿔 보세요.")
-                recipe("bookmark.fill", "내 취향 기억하기", "다음에도 기억해 뒀으면 하는 것", remember, Ink.surface)
-                recipe("tray.full", "보관함 돌아보기", "쪽지에게 맡겼던 메모 한눈에 보기", recall, Ink.surface)
-            }.padding(23)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("둘러보기").font(.title2.weight(.bold)).padding(.bottom, 10)
+                recipe("🚆", "내 취향을 기억해 둘 수 있어요.", "기차를 탈 때 선호하는 자리를 알려주세요. 보관함에서 다시 꺼내볼 수 있어요.", remember)
+                Divider()
+                recipe("🗂️", "저장한 메모를 찾아드릴게요.", "전에 기억해 달라고 한 내용을 대화에서 함께 확인해요.", recall)
+            }.padding(.horizontal, 18).padding(.top, 8)
         }
     }
-    private func recipe(_ icon: String, _ title: String, _ detail: String, _ prompt: String, _ tint: Color) -> some View {
+    private func recipe(_ symbol: String, _ title: String, _ detail: String, _ prompt: String) -> some View {
         Button { fill(prompt) } label: {
-            SoftCard(tint: tint) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack { Image(systemName: icon); Spacer(); Image(systemName: "arrow.up.left") }.foregroundStyle(Ink.text)
-                    Text(title).font(.title3.weight(.bold)).padding(.top, 8)
+            HStack(alignment: .top, spacing: 12) {
+                Text(symbol).font(.title2).frame(width: 32).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.body.weight(.semibold))
                     Text(detail).font(.subheadline).foregroundStyle(Ink.muted)
-                }
-            }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.vertical, 15).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private var archive: some View {
@@ -298,6 +312,16 @@ struct ContentView: View {
     private var history: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack { Text("활동 기록").font(.title.bold()); Spacer(); Button("닫기") { panel = nil }.buttonStyle(PillAction()) }
+            ForEach(Shelf.allCases) { item in
+                Button {
+                    panel = nil
+                    shelf = item
+                } label: {
+                    Label(item.rawValue, systemImage: item.icon)
+                        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                }.buttonStyle(.plain)
+            }
+            Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if book.state.messages.isEmpty { Text("첫 대화를 시작하면 여기에 표시돼요.").foregroundStyle(Ink.muted) }
@@ -315,8 +339,7 @@ struct ContentView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.padding(22).background(Ink.paper).foregroundStyle(Ink.text)
-            .presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+        }.padding(18).frame(maxHeight: .infinity, alignment: .top).background(Ink.paper).foregroundStyle(Ink.text)
     }
 }
 

@@ -21,7 +21,7 @@ final class NotebookUITests: XCTestCase {
         app.buttons["tab.보관함"].tap()
         XCTAssertTrue(app.staticTexts["기차는 창가 좌석을 좋아해."].waitForExistence(timeout: 6))
         app.buttons["tab.둘러보기"].tap()
-        XCTAssertTrue(app.staticTexts["골라서 내 말로 바꿔 보세요."].exists)
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "내 취향을 기억해 둘 수 있어요.").firstMatch.exists || app.staticTexts["내 취향을 기억해 둘 수 있어요."].exists)
         app.buttons["tab.내 비서"].tap()
         app.buttons["맥 연결하기"].tap()
         XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 5))
