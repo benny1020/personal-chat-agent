@@ -53,10 +53,16 @@ final class NotebookUITests: XCTestCase {
         key.tap(); key.typeText("ios-simulator-fixture-key-0000000000")
         app.buttons["연결 확인"].tap()
         XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
-        let search = app.segmentedControls["기억 검색 권한"]
+        let search = app.segmentedControls["policy.list_notes"]
         if !search.isHittable { app.swipeUp() }
         search.buttons["차단"].tap()
         XCTAssertTrue(search.buttons["차단"].isSelected || search.buttons["차단"].wait(for: \.isSelected, toEqual:true, timeout:5))
+        var request = URLRequest(url:url)
+        request.setValue("Bearer ios-simulator-fixture-key-0000000000",forHTTPHeaderField:"Authorization")
+        let (data,_) = try await URLSession.shared.data(for:request)
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
+        let tools = try XCTUnwrap(payload["tools"] as? [[String:String]])
+        XCTAssertEqual(tools.first(where:{$0["id"] == "list_notes"})?["mode"],"off")
         app.buttons["tab.보관함"].tap()
         XCTAssertTrue(app.staticTexts["연결 확인용 기억"].waitForExistence(timeout:5))
         app.buttons["tab.내 비서"].tap()

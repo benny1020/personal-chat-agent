@@ -343,7 +343,9 @@ struct ContentView: View {
                                 Task { _ = await book.manage(["action":"policy","tool":tool.id,"mode":mode]) }
                             })) {
                                 Text("차단").tag("off"); Text("건별 승인").tag("ask"); Text("자동 실행").tag("auto")
-                            }.pickerStyle(.segmented).disabled(book.working)
+                            }.pickerStyle(.segmented)
+                                .accessibilityLabel(tool.title + " 권한").accessibilityIdentifier("policy." + tool.id)
+                                .disabled(book.working)
                         }
                     }
                 } else { Text("맥 서버에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.").font(.footnote) }
