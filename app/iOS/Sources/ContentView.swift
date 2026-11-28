@@ -51,9 +51,11 @@ struct ContentView: View {
                 ZStack(alignment: .leading) {
                     Color.black.opacity(panel == .history ? 0.16 : 0)
                         .ignoresSafeArea().onTapGesture { panel = nil }.accessibilityHidden(true)
-                    history.frame(width: width).frame(maxHeight: .infinity)
-                        .background(Color.white).shadow(color: .black.opacity(0.10), radius: 14)
-                        .offset(x: panel == .history ? 0 : -width - 24)
+                    if panel == .history {
+                        history.frame(width: width).frame(maxHeight: .infinity)
+                            .background(Color.white).shadow(color: .black.opacity(0.10), radius: 14)
+                            .transition(.move(edge: .leading))
+                    }
                 }.animation(motion, value: panel == .history)
             }
             .allowsHitTesting(panel == .history)
@@ -84,7 +86,7 @@ struct ContentView: View {
                 Button { typing = false; panel = .history } label: {
                     Image(systemName: "equal").font(.system(size: 16, weight: .medium))
                         .frame(width: 40, height: 40).floatingChrome(Circle())
-                        .frame(width: 44, height: 44)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("활동 기록")
                 Spacer()
             }.padding(.horizontal, 12)
@@ -161,7 +163,7 @@ struct ContentView: View {
     private func suggestion(_ label: String, _ text: String) -> some View {
         Button { fill(text) } label: {
             Text(label).font(.footnote.weight(.medium)).padding(.horizontal, 12)
-                .padding(.vertical, 9).floatingChrome(Capsule()).frame(minHeight: 44)
+                .padding(.vertical, 9).floatingChrome(Capsule()).frame(minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
             .accessibilityIdentifier(text == remember ? "suggestion.remember" : "suggestion.recall")
     }
@@ -175,7 +177,7 @@ struct ContentView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 0) {
             Button { typing = false; quickActions = true } label: {
-                Image(systemName: "plus").font(.body).frame(width: 44, height: 44)
+                Image(systemName: "plus").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("대화 도구")
                 .confirmationDialog("대화 도구", isPresented: $quickActions) {
                     Button("내 취향 기억하기") { fill(remember) }
@@ -199,6 +201,7 @@ struct ContentView: View {
                 Image(systemName: "arrow.up").font(.headline.weight(.bold)).foregroundStyle(.white)
                     .frame(width: 34, height: 34)
                     .background(Ink.text.opacity(sendable ? 1 : 0.62), in: Circle()).frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!sendable).accessibilityLabel("메시지 보내기").accessibilityIdentifier("send")
         }.padding(3).floatingChrome(RoundedRectangle(cornerRadius: 25))
             .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 5)
