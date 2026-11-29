@@ -23,7 +23,8 @@ struct BrowserControlSheet: View {
   @State private var acquired = false
   @State private var closing = false
   @State private var rememberLogin = false
-  @State private var zoom = false
+  @State private var zoomScale: CGFloat = 1
+  @GestureState private var pinchScale: CGFloat = 1
 
   var body: some View {
     NavigationStack {
@@ -35,12 +36,25 @@ struct BrowserControlSheet: View {
         }
         if let photo, let visibleStamp = stamp, scene == .active {
           GeometryReader { bounds in
-            let width = bounds.size.width * (zoom ? 2 : 1)
+            let width = bounds.size.width * min(3, max(1, zoomScale * pinchScale))
             let height = width * photo.size.height / photo.size.width
             ScrollView([.horizontal, .vertical]) {
               Image(uiImage: photo).resizable()
                 .frame(width: width, height: height)
                 .accessibilityLabel("브라우저 화면")
+                .simultaneousGesture(
+                  MagnifyGesture()
+                    .updating($pinchScale) { value, scale, _ in scale = value.magnification }
+                    .onEnded { zoomScale = min(3, max(1, zoomScale * $0.magnification)) }
+                )
+                .simultaneousGesture(
+                  DragGesture(minimumDistance: 18).onEnded { drag in
+                    let offset = drag.translation
+                    guard zoomScale == 1, pinchScale == 1, abs(offset.height) > abs(offset.width) else { return }
+                    let dy = min(700, max(-700, -offset.height * photo.size.height / height))
+                    Task { await send("scroll", ["dy": String(Int(dy)), "stamp": visibleStamp]) }
+                  }
+                )
                 .onTapGesture(coordinateSpace: .local) { point in
                   Task {
                     await send("tap", [
@@ -61,7 +75,7 @@ struct BrowserControlSheet: View {
             Button("입력") { submitInput() }.disabled(input.isEmpty)
               .frame(minWidth: 44, minHeight: 44)
             Menu {
-              Button(zoom ? "축소" : "확대", systemImage: zoom ? "minus.magnifyingglass" : "plus.magnifyingglass") { zoom.toggle() }
+              Button(zoomScale > 1 ? "축소" : "확대", systemImage: zoomScale > 1 ? "minus.magnifyingglass" : "plus.magnifyingglass") { zoomScale = zoomScale > 1 ? 1 : 2 }
               Button("위로", systemImage: "arrow.up") { Task { await send("scroll", ["dy": "-450"]) } }
               Button("아래로", systemImage: "arrow.down") { Task { await send("scroll", ["dy": "450"]) } }
               Divider()

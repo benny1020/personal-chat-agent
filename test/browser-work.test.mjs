@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createChatClient } from '@personal-assistant/chat-agent/client';
 import { createChatHost } from '@personal-assistant/chat-agent/host';
+import { ownerControl } from '../app/mac/owner-control.mjs';
 import { createBrowserSandbox } from '../app/mac/browser-sandbox.mjs';
 import { bookingFixture, bookingPlan } from './booking-fixture.mjs';
 import { streamModel, textReply } from './stream-model.mjs';
@@ -18,6 +19,35 @@ test('the working browser accepts only a user link or configured site', async ()
     browser.open('https://127.0.0.1/', undefined),
     /네트워크/,
   );
+});
+
+test('private frame reuse is scoped to the same image, document and lease', async () => {
+  let pixels = 'first';
+  const page = {
+    viewportSize: () => ({width: 1000, height: 700}),
+    screenshot: async () => Buffer.from(pixels),
+  };
+  const session = {page, handoff: true, documentVersion: 1};
+  const controller = ownerControl(() => session, () => new URL('https://booking.example'), () => {});
+  const lease = crypto.randomUUID();
+  const request = (action, fields = {}) => controller.command({action, lease, ...fields});
+  const first = await request('acquire');
+  pixels = 'second';
+  const changed = await request('frame', {knownStamp: first.stamp});
+  assert.ok(changed.image);
+  assert.notEqual(changed.stamp, first.stamp);
+
+  session.documentVersion++;
+  await assert.rejects(request('tap', {stamp: changed.stamp, x: 0, y: 0}), /페이지가 바뀌/);
+  const navigated = await request('frame', {knownStamp: changed.stamp});
+  assert.equal(navigated.image, changed.image);
+  assert.notEqual(navigated.stamp, changed.stamp);
+  await request('release');
+  const next = await request('acquire', {lease: crypto.randomUUID()});
+  assert.ok(next.image);
+  assert.notEqual(next.stamp, navigated.stamp);
+  await assert.rejects(request('frame', {knownStamp: next.stamp}), /다른 기기/);
+  controller.release();
 });
 
 test(
