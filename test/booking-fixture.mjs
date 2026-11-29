@@ -9,7 +9,16 @@ export async function bookingFixture() {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const page = (body) =>
       res.end(
-        '<!doctype html><html lang="ko"><title>쪽지 예약 연습장</title><main>' +
+        `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>쪽지 예약 연습장</title>
+          <style>
+            * { box-sizing: border-box } body { margin: 0; font: 24px/1.45 system-ui,sans-serif; color: #202923; background: #f5f7f4 }
+            main { width: min(100%, 690px); padding: 28px 36px 36px; margin: 0 auto; background: #fff; border-bottom: 3px solid #cbdacf }
+            h1 { font-size: 36px; margin: 0 0 16px } p { margin: 10px 0 }
+            form { display: grid; gap: 12px } label { display: grid; grid-template-columns: 120px 1fr; align-items: center }
+            input, select, button { font: inherit; border-radius: 8px; padding: 6px 12px; min-width: 0 }
+            input, select { border: 1px solid #a7b5a9; background: white; color: inherit }
+            button { justify-self: start; background: #274d3a; color: white; border: none; cursor: pointer }
+          </style><main>` +
           body +
           '</main></html>',
       );

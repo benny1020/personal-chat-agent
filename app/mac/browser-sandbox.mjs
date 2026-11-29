@@ -355,20 +355,22 @@ export function createBrowserSandbox({
   }
   function describe(args) {
     const control = target(args);
-    const value = ["fill", "select"].includes(args.operation)
-      ? "\n값 · " + (args.value ?? "")
-      : "";
-    return (
-      view.origin +
-      "\n" +
-      operations[args.operation] +
-      " · " +
-      control.label +
-      value +
-      (args.operation === "click" && view.excerpt
-        ? "\n\n" + view.excerpt.slice(0, 550)
-        : "")
-    );
+    const field = '‘' + control.label + '’';
+    const value = '‘' + (args.value ?? '') + '’';
+    const action = {
+      fill: field + ' 칸에 ' + value + ' 입력',
+      select: field + '에서 ' + value + ' 선택',
+      click: field + ' 누르기',
+      check: field + ' 체크',
+      uncheck: field + ' 체크 해제',
+    }[args.operation];
+    let excerpt = "";
+    if (args.operation === "click" && view.excerpt) {
+      const lines = view.excerpt.trim().split(/\n/);
+      if (lines.at(-1)?.trim() === control.label) lines.pop();
+      excerpt = lines.join("\n").trim().slice(0, 550);
+    }
+    return [action, view.origin, excerpt].filter(Boolean).join("\n");
   }
   async function act(args) {
     const s = enabled();

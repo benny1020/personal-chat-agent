@@ -555,3 +555,30 @@ textarea {
 .work-browser form { display: grid; gap: 8px; }
 .work-browser form input:not([type="url"]), .work-browser select { max-width: 100%; min-width: 0; padding: 8px; }
 .work-browser p, .approval details p { white-space: pre-line; overflow-wrap: anywhere; }
+
+.approval-preview {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.approval-preview[aria-expanded="false"] .browser-preview {
+  height: 104px;
+  object-fit: cover;
+  object-position: top;
+}
+.approval-preview[aria-expanded="true"] { cursor: zoom-out; }
+.approval-preview span {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  border-radius: 12px;
+  padding: 2px 8px;
+  color: var(--quiet);
+  background: white;
+  font-size: 12px;
+}

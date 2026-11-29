@@ -101,8 +101,19 @@ function approval(item) {
     element("summary", "작업 요약"),
     element("p", item.display || detail),
   );
-  if (item.tool === "browser_act" && state.browser?.image)
-    summary.append(browserImage(state.browser));
+  if (item.tool === "browser_act" && state.browser?.image) {
+    const preview = element("button", "", "approval-preview");
+    preview.type = "button";
+    preview.setAttribute("aria-expanded", "false");
+    const caption = element("span", "크게 보기");
+    preview.append(browserImage(state.browser), caption);
+    preview.onclick = () => {
+      const expand = preview.getAttribute("aria-expanded") === "false";
+      preview.setAttribute("aria-expanded", String(expand));
+      caption.textContent = expand ? "접기" : "크게 보기";
+    };
+    summary.append(preview);
+  }
   card.append(heading, summary);
   const actions = element("div", "", "actions");
   actions.append(
