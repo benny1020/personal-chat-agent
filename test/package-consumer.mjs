@@ -34,6 +34,7 @@ try {
     ['examples/ticket-plugin.ts', 'ticket-plugin.ts'],
     ['test/consumer/installed.mjs', 'installed.mjs'],
     ['test/consumer/host.ts', 'host.ts'],
+    ['test/consumer/api-model.ts', 'api-model.ts'],
   ]) copyFileSync(join(root, source), join(consumer, target));
   const compiler = ['--strict', '--skipLibCheck', '--target', 'ES2023', '--module', 'NodeNext', '--outDir', 'build'];
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -43,6 +44,9 @@ try {
   install(archive('packages/chat-core'), 'zod@' + manifest.dependencies.zod);
   node(consumer, tsc, ...compiler, 'ticket-plugin.ts');
   node(consumer, 'installed.mjs', 'core');
+  install('@openai/agents-openai@' + manifest.dependencies['@openai/agents-openai'], 'openai@' + manifest.dependencies.openai);
+  node(consumer, tsc, ...compiler, 'api-model.ts');
+  node(consumer, 'build/api-model.js');
   install(archive('.'), '@types/node@' + manifest.devDependencies['@types/node']);
   node(consumer, tsc, ...compiler, 'host.ts');
   node(consumer, 'installed.mjs', 'host');

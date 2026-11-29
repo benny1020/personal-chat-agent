@@ -1,18 +1,44 @@
 {
   "name": "@personal-assistant/chat-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Embeddable agent sessions with typed tools, streaming and approvals.",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
-  "exports": {
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  "engines": {
+    "node": ">=24"
   },
-  "files": ["dist", "README.md"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./openai": {
+      "types": "./dist/openai.d.ts",
+      "import": "./dist/openai.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run build"
   },
-  "dependencies": { "@openai/agents-core": "0.22.0" },
-  "peerDependencies": { "zod": "^4.6.7" }
+  "dependencies": {
+    "@openai/agents-core": "0.22.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.6.7",
+    "@openai/agents-openai": "0.22.0",
+    "openai": "^7.65.0"
+  },
+  "peerDependenciesMeta": {
+    "@openai/agents-openai": {
+      "optional": true
+    },
+    "openai": {
+      "optional": true
+    }
+  }
 }

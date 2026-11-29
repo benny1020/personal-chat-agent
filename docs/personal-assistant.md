@@ -1,6 +1,6 @@
 # 맥 미니에서 쓰는 개인 비서
 
-2026년 11월 29일 기준. 아이폰이나 Electron에서 일을 맡기면 맥의 호스트가 계정 도구와 전용 Chrome을 실행한다. 모델 추론은 선택한 OpenAI 계정에서 수행한다. 전화 대행은 이번 범위에서 제외했다. 비교 기준이 된 피클과 Meta Muse의 시연 10편, 장면별 시각, 공식 설명은 [영상 조사](video-review.md)에 있다.
+2026년 11월 29일 기준. 아이폰이나 Electron에서 일을 맡기면 맥의 호스트가 계정 도구와 전용 Chrome을 실행한다. 모델 추론은 선택한 ChatGPT 계정이나 직접 설정한 모델 API에서 수행한다. 전화 대행은 이번 범위에서 제외했다. 비교 기준이 된 피클과 Meta Muse의 시연 10편, 장면별 시각, 공식 설명은 [영상 조사](video-review.md)에 있다.
 
 ## 무엇을 어디까지 확인했나
 
@@ -35,6 +35,18 @@ npm run sandbox
 구독 모델은 매 요청에 필요한 문맥과 로컬 도구 정의를 보내고 최종 스트림 완료를 기다린다. 계정별 모델 목록은 `npm run chatgpt:models`로 확인하고 `OPENAI_MODEL`로 선택한다. 기본 모델은 `gpt-6.2-sol`이다. 연결을 끊을 때는 `npm run chatgpt:disconnect`를 실행한다. 등록된 계정의 요청이 거절되면 유료 API로 자동 전환하지 않는다. API 키 경로를 원하는 경우 `JJOKJI_MODEL_AUTH=api`, `OPENAI_API_KEY`, `OPENAI_MODEL`을 설정한다. 일부 Pro·Business 구독은 별도로 API 조직에 크레딧을 연결할 수 있다. [OpenAI 구독 모델과 스트리밍](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) · [지원 범위](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) · [API 크레딧](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
 
 맥 앱은 `npm --prefix app/desktop ci` 후 `npm --prefix app/desktop start`로 연다. 아이폰에는 Xcode에서 자신의 개발 팀과 고유 번들 ID로 설치한다. 개인 VPN의 HTTPS 주소를 맥의 루프백 포트로 연결하고, 아이폰의 ‘내 비서 → 맥 연결하기’에 주소와 맥 연결 키를 입력한다. 실기기 설치에는 사용자의 서명이 필요하다. [Apple의 기기 실행 안내](https://developer.apple.com/documentation/xcode/running-your-app-in-simulator-or-on-a-device)
+
+### 호환 API를 직접 연결하기
+
+맥의 환경 변수 또는 `~/Library/Application Support/Jjokji/host.env`에서 `JJOKJI_MODEL_AUTH=api`, `OPENAI_API_KEY`, `OPENAI_MODEL`과 제공자의 `OPENAI_API_ENDPOINT`를 설정한다. 호스트를 다시 시작하면 새 연결이 적용된다. `npm run chat:api`도 같은 파일을 읽는다. 파일을 처음 직접 만들 때에는 맥 사용자만 읽고 쓸 수 있게 권한을 600으로 둔다.
+
+| 제공받은 주소 | 설정 |
+| --- | --- |
+| 전체 Chat Completions 또는 Responses 주소 | `OPENAI_API_ENDPOINT=https://gateway.example.com/v1/chat/completions` 또는 `…/responses`. 경로로 형식을 판별한다. |
+| 기본 주소 | `OPENAI_BASE_URL=http://127.0.0.1:8000/v1`와 `OPENAI_API_FORMAT=chat-completions`. 형식을 생략하면 기본은 `responses`다. |
+| 별도 게이트웨이 경로 | `OPENAI_API_ENDPOINT=https://gateway.example.com/team/inference`와 공급자의 요청 형식을 `OPENAI_API_FORMAT`에 지정한다. |
+
+`JJOKJI_MODEL_AUTH=chatgpt`는 구독 연결을, `api`는 API 키 연결을 선택한다. 모드를 생략하면 명시한 API 주소·형식을 먼저 사용하고, 둘 다 없으면 저장된 구독 연결을 우선한다. 공급자 인증 실패 시 그 오류로 종료한다. 아이폰과 맥 앱은 소유자의 맥 호스트 주소와 연결 키를 계속 사용한다.
 
 ### 맥이 로그인되어 있는 동안 계속 실행하기
 

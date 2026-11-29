@@ -1,6 +1,6 @@
 {
   "name": "@personal-assistant/chat-agent",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -22,6 +22,10 @@
     "./core": {
       "types": "./packages/chat-core/dist/index.d.ts",
       "import": "./packages/chat-core/dist/index.js"
+    },
+    "./openai": {
+      "types": "./packages/chat-core/dist/openai.d.ts",
+      "import": "./packages/chat-core/dist/openai.js"
     }
   },
   "files": [
@@ -59,13 +63,14 @@
     "app/mac/background.mjs",
     "app/mac/start.mjs",
     "app/mac/settings.mjs",
-    "app/mac/room.mjs"
+    "app/mac/room.mjs",
+    "app/mac/api-model.mjs"
   ],
   "scripts": {
     "build": "tsc -p packages/chat-core/tsconfig.json && tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
-    "chat:api": "node examples/chat.mjs",
+    "chat:api": "node --import ./app/mac/settings.mjs examples/chat.mjs",
     "app:mac": "node --import ./app/mac/settings.mjs app/mac/start.mjs",
     "bench:transport": "npm run build && node examples/benchmark.mjs",
     "google:connect": "node --import ./app/mac/settings.mjs app/mac/google-account.mjs",

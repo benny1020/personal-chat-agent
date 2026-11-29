@@ -37,6 +37,7 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      - run: node --test test/api-endpoint.test.mjs
       - run: npm run test:packages -- "${{ runner.temp }}/sdk"
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4

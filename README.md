@@ -13,13 +13,13 @@ Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron�
 [패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 `library-packages`를 내려받아 압축을 푼다. 아래 명령은 엔진을 사용할 프로젝트에서 실행한다.
 
 ~~~sh
-npm install ./personal-assistant-chat-core-0.1.0.tgz zod@^4.6.7
+npm install ./personal-assistant-chat-core-0.2.0.tgz zod@^4.6.7
 ~~~
 
-브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 GitHub 읽기 권한으로 특정 커밋을 직접 설치할 수도 있다. 아래 버전으로 외부 프로젝트 설치를 확인했다.
+브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 GitHub 읽기 권한으로 직접 설치할 수 있다. npm은 설치한 커밋을 프로젝트의 lockfile에 기록한다.
 
 ~~~sh
-npm install 'git+https://github.com/benny1020/personal-chat-agent.git#b4da77cc5cbc2cacd54e177cebb61de1dadecb2d'
+npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'
 ~~~
 
 이 방식은 엔진을 `@personal-assistant/chat-agent/core`, 호스트를 `@personal-assistant/chat-agent/host`에서 가져온다.
@@ -85,7 +85,16 @@ Apple Silicon용 단독 앱은 `npm --prefix app/desktop run package:mac`으로 
 
 **기존 ChatGPT 구독으로 연결**하려면 맥에서 `npm ci`, `npm run chatgpt:connect`, `npm run sandbox` 순서로 실행한다. 브라우저에서 쪽지의 구독 사용을 승인한다. 이 비공개 앱으로 자신의 플랜을 쓸 수 있는지는 첫 모델 응답까지 확인해야 한다. 모델은 OpenAI에서 추론하고 도구는 맥 미니에서 실행한다. [구독 연결과 모델 선택](docs/personal-assistant.md#chatgpt-구독으로-시작하기)
 
-**OpenAI API 키로 연결**하려면 맥에서 Node.js 24 이상으로 `npm ci`를 실행한다. `JJOKJI_MODEL_AUTH=api`, `OPENAI_API_KEY`와 사용 가능한 `OPENAI_MODEL`을 설정한 뒤 `npm run sandbox`를 실행하면 맥의 작업 샌드박스가 `127.0.0.1:4317`에서 대기한다. API 키를 선택하면 해당 API 조직의 크레딧·요금이 적용된다. 키와 모델 없이도 내 비서의 작업 브라우저에서 사이트를 직접 조작할 수 있다.
+**직접 지정한 API로 연결**하려면 맥의 `~/Library/Application Support/Jjokji/host.env`에 아래 값을 설정하고 저장소에서 `npm run sandbox`를 실행한다. 키는 해당 제공자가 발급한 값, 모델명은 해당 서버의 모델 ID다.
+
+~~~dotenv
+JJOKJI_MODEL_AUTH=api
+OPENAI_API_ENDPOINT=https://gateway.example.com/v1/chat/completions
+OPENAI_API_KEY=YOUR_PROVIDER_KEY
+OPENAI_MODEL=your-model-id
+~~~
+
+`/v1/responses` 주소도 지원한다. 로컬 모델처럼 기본 주소만 제공하는 서버는 `OPENAI_API_ENDPOINT` 대신 `OPENAI_BASE_URL=http://127.0.0.1:8000/v1`과 `OPENAI_API_FORMAT=chat-completions`를 사용한다. 아이폰에 입력하는 주소와 키는 맥 샌드박스의 연결 정보다. [외부 프로젝트 SDK 예제](packages/chat-core/README.md#커스텀-api-연결)
 
 아이폰에서 접근하려면 개인 VPN의 HTTPS 프록시가 이 루프백 주소를 가리키도록 설정한다. **내 비서 → 맥 연결하기**에서 HTTPS 주소와 서버가 출력한 연결 키를 입력한다. 시뮬레이터는 맥의 루프백 HTTP 주소도 사용할 수 있다. 연결 키는 맥 재시작 뒤에도 유지한다. `npm run pairing:show`로 확인하거나 `CHAT_APP_TOKEN`으로 지정한다. 키는 아이폰 Keychain에 보관한다.
 
@@ -111,7 +120,7 @@ console.log(state.messages.at(-1)?.text);
 
 Node.js 24 이상에서 `npm ci`로 설치하고 `npm test`로 검증한다. 테스트는 모의 모델과 로컬 HTTP 응답을 사용한다. 인터넷으로 모델을 호출하지 않는다.
 
-실제 API 대화는 `OPENAI_API_KEY`와 계정에서 사용할 `OPENAI_MODEL`을 맥 환경에 설정한 뒤 `npm run chat:api`로 시작한다. 이 명령에는 API 사용료가 적용된다. 예제는 대화 기록을 메모리에 보관한다. 종료는 `/끝`이다.
+터미널 대화는 같은 API 설정으로 `npm run chat:api`를 실행한다. 외부 API의 비용은 지정한 공급자 요금제에 따른다. 예제는 대화 기록을 메모리에 보관한다. 종료는 `/끝`이다.
 
 ## 첫 번째 도구 연결
 

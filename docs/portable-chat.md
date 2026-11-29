@@ -83,7 +83,7 @@ const host = createChatHost({
 host.listen(4317, '127.0.0.1');
 ```
 
-맥 호스트까지 포함한 패키지는 저장소에서 `npm ci`, `npm pack --pack-destination /tmp` 순서로 만든다. 사용할 프로젝트에서 `npm install /tmp/personal-assistant-chat-agent-0.3.0.tgz openai@7.65.0 zod@4.6.7`을 실행한다. 서버 예제는 맥에 `OPENAI_API_KEY`, 사용 가능한 `OPENAI_MODEL`, 32자 이상의 `CHAT_APP_TOKEN`을 설정한다. SQLite 파일은 소유자 전용 디렉터리에 둔다. 새 도구의 기본 권한은 건별 승인이다. 인자의 TypeScript 타입은 도구 스키마로부터 결정된다. 호스트에 코드를 등록하는 주체는 앱 개발자다. [호스트 구현](../app/mac/host.mjs) · [도구 확장 통합 테스트](../test/host.test.mjs) · [클라이언트 단독 설치](../packages/chat-client/README.md)
+맥 호스트까지 포함한 패키지는 저장소에서 `npm ci`, `npm pack --pack-destination /tmp` 순서로 만든다. 사용할 프로젝트에서 `npm install /tmp/personal-assistant-chat-agent-0.4.0.tgz openai@7.65.0 zod@4.6.7`을 실행한다. 서버 예제는 맥에 `OPENAI_API_KEY`, 사용 가능한 `OPENAI_MODEL`, 32자 이상의 `CHAT_APP_TOKEN`을 설정한다. SQLite 파일은 소유자 전용 디렉터리에 둔다. 새 도구의 기본 권한은 건별 승인이다. 인자의 TypeScript 타입은 도구 스키마로부터 결정된다. 호스트에 코드를 등록하는 주체는 앱 개발자다. [호스트 구현](../app/mac/host.mjs) · [도구 확장 통합 테스트](../test/host.test.mjs) · [클라이언트 단독 설치](../packages/chat-client/README.md)
 
 ## 화면에서 지켜야 하는 대화 계약
 

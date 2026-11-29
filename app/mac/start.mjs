@@ -8,28 +8,23 @@ import { appleNotifier } from "./notifications.mjs";
 import { squareTools } from "./square-tools.mjs";
 import { hasChatGPTAccount } from "./chatgpt-account.mjs";
 import { personalPlanModel } from "./chatgpt-model.mjs";
-import OpenAI from "openai";
-import { OpenAIResponsesModel } from "@personal-assistant/chat-agent";
+import { selectHostModel } from "./api-model.mjs";
 
-const { OPENAI_API_KEY: apiKey, OPENAI_MODEL: modelName } = process.env;
 const directory = dataDirectory();
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const path = join(directory, "notes.sqlite");
 const token = pairingKey(directory);
-const usePlan =
-  process.env.JJOKJI_MODEL_AUTH === "chatgpt" ||
-  (!process.env.JJOKJI_MODEL_AUTH && hasChatGPTAccount());
-const model = usePlan
-  ? personalPlanModel(modelName || "gpt-6.2-sol")
-  : apiKey && modelName
-    ? new OpenAIResponsesModel(new OpenAI({ apiKey }), modelName)
-    : undefined;
+const { model, modelSource } = selectHostModel(
+  process.env,
+  hasChatGPTAccount,
+  personalPlanModel,
+);
 const sites = JSON.parse(process.env.JJOKJI_BROWSER_SITES || "[]");
 const server = createChatHost({
   model,
   token,
   database: path,
-  modelSource: model ? (usePlan ? "ChatGPT 구독" : "OpenAI API") : "연결 전",
+  modelSource,
   peers: JSON.parse(process.env.JJOKJI_PEERS || "[]"),
   notify: appleNotifier({
     team: process.env.JJOKJI_APNS_TEAM,

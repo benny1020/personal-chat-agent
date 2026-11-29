@@ -1,6 +1,7 @@
 import { createChat as createCoreChat, type ChatOptions } from '../packages/chat-core/dist/index.js';
 
 export * from '../packages/chat-core/dist/index.js';
+export { createAPIModel, type APIModelOptions, type APIFormat } from '../packages/chat-core/dist/openai.js';
 export { OpenAIResponsesModel } from '@openai/agents-openai';
 
 // Keep the original personal assistant defaults for existing integrations.

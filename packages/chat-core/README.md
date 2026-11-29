@@ -7,7 +7,7 @@
 비공개 저장소의 **Library packages** 워크플로에서 `library-packages` 아티팩트를 내려받고 필요한 파일을 프로젝트에 설치한다. 저장소에 접근할 수 있는 계정이 필요하다.
 
 ~~~sh
-npm install ./personal-assistant-chat-core-0.1.0.tgz zod@^4.6.7
+npm install ./personal-assistant-chat-core-0.2.0.tgz zod@^4.6.7
 ~~~
 
 저장소 체크아웃에서 직접 만들 때는 루트에서 `npm ci` 후 `npm run pack:libs -- --pack-destination /tmp`를 실행한다. 공개 npm 레지스트리에는 배포하지 않았다.
@@ -54,18 +54,31 @@ export function supportChat(model: Model, createTicket: (title: string) => Promi
 
 `await chat.send(text)`는 답변 또는 승인 요청 배열을 반환한다. `approval_required`이면 화면에 `request.tool`과 `request.arguments`를 표시하고, 사용자의 선택을 `await chat.decide(request.id, 'approve' | 'reject')`에 전달한다. 여러 건이면 반환된 나머지 요청도 같은 세션에서 처리한다. 스트리밍 출력은 `chat.send(text, signal, onEvent)`와 `chat.decide(id, decision, signal, onEvent)`에서 받는다.
 
-OpenAI Responses API를 사용하는 앱은 `npm install @openai/agents-openai@0.22.0 openai@7.65.0`으로 모델 어댑터를 추가한다. `OPENAI_API_KEY`와 사용할 `OPENAI_MODEL`을 앱 환경에 둔다. 아래는 도구를 추가하기 전 모델 연결을 확인하는 Node.js 예다.
+## 커스텀 API 연결
+
+모델 제공자의 주소와 Bearer API 키, 모델 ID를 서버에서 전달한다. 단독 엔진을 쓸 때는 어댑터 의존성을 추가한다.
+
+~~~sh
+npm install @openai/agents-openai@0.22.0 openai@7.65.0
+~~~
 
 ~~~js
-import OpenAI from 'openai';
-import { OpenAIResponsesModel } from '@openai/agents-openai';
 import { createChat } from '@personal-assistant/chat-core';
+import { createAPIModel } from '@personal-assistant/chat-core/openai';
 
-const model = new OpenAIResponsesModel(new OpenAI(), process.env.OPENAI_MODEL);
-const chat = createChat({ model, instructions: '한국어로 답해 주세요.' });
-const reply = await chat.send('안녕!');
-console.log(reply.text);
+const model = createAPIModel({
+  endpoint: 'https://gateway.example.com/v1/chat/completions',
+  apiKey: process.env.MY_MODEL_KEY,
+  model: 'my-model',
+});
+const chat = createChat({ model });
+console.log((await chat.send('안녕!')).text);
 ~~~
+
+- `endpoint`는 요청할 전체 URL이다. `/chat/completions`와 `/responses`는 주소로 요청 형식을 판별한다. 자체 경로에서는 `format: 'chat-completions'` 또는 `'responses'`로 지정한다.
+- API 기본 주소만 있다면 `baseURL: 'http://127.0.0.1:8000/v1', format: 'chat-completions'`를 쓴다. 경로와 쿼리를 보존하고 API 경로를 한 번 붙인다. 형식을 생략한 기본 주소는 Responses API를 사용한다.
+- 주소를 생략하면 OpenAI의 공식 Responses API를 호출한다. 인증은 `Authorization: Bearer` 방식이다. 도구를 사용하는 앱은 제공 모델의 함수 호출 지원이 필요하고, 실시간 출력을 받을 때는 공급자가 SSE 스트리밍을 지원해야 한다.
+- 호스트 패키지에는 어댑터가 포함돼 있다. `@personal-assistant/chat-agent/openai`에서 같은 함수를 가져오며, 웹·아이폰은 기존처럼 호스트에 연결한다.
 
 쪽지의 HTTP 호스트에는 같은 플러그인 인스턴스를 `createChatHost({ token, model, plugins: [plugin] })`으로 등록한다. 건별 승인, 도구 권한 변경과 실행 기록은 호스트가 처리한다. 웹·Electron 화면은 단독 패키지 `@personal-assistant/chat-client`로 그 호스트에 연결한다.
 
