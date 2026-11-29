@@ -10,7 +10,7 @@ struct Permission: Codable, Identifiable {
     let arguments: String
     var display: String? = nil
     var title: String {
-        ["browser_handoff":"맥에서 직접 조작할 차례예요", "browser_act":"작업 브라우저에서 이 동작을 실행할까요?", "browser_open":"작업 사이트를 열까요?", "browser_read":"작업 화면을 확인할까요?", "browser_receipt":"사이트의 확인 문구를 남길까요?", "save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
+        ["browser_handoff":"작업 화면을 넘겨드릴게요", "browser_act":"작업 브라우저에서 이 동작을 실행할까요?", "browser_open":"작업 사이트를 열까요?", "browser_read":"작업 화면을 확인할까요?", "browser_receipt":"사이트의 확인 문구를 남길까요?", "save_note":"이 내용을 보관함에 저장할까요?", "list_notes":"보관함에서 기억을 검색할까요?", "analyze_text":"이 글을 격리 환경에서 분석할까요?"][tool] ?? tool
     }
     var detail: String {
         if let display { return display }
@@ -48,6 +48,7 @@ private struct TurnFrame: Decodable {
     let state: NotebookState?
 }
 struct NotebookState: Codable {
+    var organizer: Organizer?
     var tools: [ManagedTool]?
     var activity: [ActivityItem]?
     var sandbox: SandboxInfo?
@@ -128,6 +129,17 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
               url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1","localhost","[::1]"].contains(host))
         else { return nil }
         return url
+    }
+    func control(_ approval: String, _ lease: String, _ action: String, _ fields: [String:String]) async throws -> OwnerFrame {
+        guard let endpoint else { throw LinkError("맥 연결을 확인해 주세요.") }
+        var request = URLRequest(url: endpoint.appendingPathComponent("control"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        request.httpMethod = "POST"
+        request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(fields.merging(["approval":approval,"lease":lease,"action":action]) { _, new in new })
+        let (data, response) = try await network.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw LinkError("직접 조작을 열 수 없어요. 현재 작업과 기기 연결을 확인해 주세요.") }
+        return try JSONDecoder().decode(OwnerFrame.self, from:data)
     }
     private func read(_ base: URL, _ secret: String, _ path: String, _ body: [String: String]? = nil) async throws -> NotebookState {
         var request = URLRequest(url: base.appendingPathComponent(path))
@@ -218,7 +230,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         guard !working, !state.busy, state.approvals.isEmpty, !text.isEmpty else { return false }
         guard text.count <= 8000 else { error = "메시지를 조금 줄여 주세요."; return false }
         if demo { demoSend(text); persistDemo(); return true }
-        return await change("messages", ["text": text])
+        var fields=["text":text]; fields["space"]=state.organizer?.active
+        return await change("messages", fields)
     }
     func decide(_ item: Permission, approve: Bool) async {
         guard !working, state.approvals.contains(where: { $0.id == item.id }) else { return }

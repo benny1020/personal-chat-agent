@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		0513B9DC81275813E7BE5C3A /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFC7267C0922748B3524F97 /* Design.swift */; };
+		A973F6C1FB3E49D19CA9A141 /* LibraryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E33953A42D04A47947B7BCF /* LibraryPanel.swift */; };
+		9A938CC268AD4B35BD0B9781 /* BrowserControlSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7E3731277E64B0C9CE05C50 /* BrowserControlSheet.swift */; };
 		25E3B3CBA3236888BC20360D /* NotebookUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4CEDD1C1A792C1C6D92E23 /* NotebookUITests.swift */; };
 		6179C149B1C031A01A933A1E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D944EF0357FAAB2FA868C0EC /* Assets.xcassets */; };
 		6A3EA90C479F0028BC49C65C /* Notebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2128CCDD7D236EFCB3FC03F9 /* Notebook.swift */; };
@@ -30,6 +32,8 @@
 		3A4CEDD1C1A792C1C6D92E23 /* NotebookUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookUITests.swift; sourceTree = "<group>"; };
 		3B247BC79B51DE8E9D92A153 /* JjokjiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JjokjiApp.swift; sourceTree = "<group>"; };
 		4DFC7267C0922748B3524F97 /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		9E33953A42D04A47947B7BCF /* LibraryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryPanel.swift; sourceTree = "<group>"; };
+		E7E3731277E64B0C9CE05C50 /* BrowserControlSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserControlSheet.swift; sourceTree = "<group>"; };
 		70DB87BD42C67518152ED353 /* Jjokji.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Jjokji.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B2EE36435B0510D470D34076 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B79D8B49C02E029CD545CF71 /* JjokjiUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = JjokjiUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -42,6 +46,8 @@
 			children = (
 				B2EE36435B0510D470D34076 /* ContentView.swift */,
 				4DFC7267C0922748B3524F97 /* Design.swift */,
+				9E33953A42D04A47947B7BCF /* LibraryPanel.swift */,
+				E7E3731277E64B0C9CE05C50 /* BrowserControlSheet.swift */,
 				3B247BC79B51DE8E9D92A153 /* JjokjiApp.swift */,
 				2128CCDD7D236EFCB3FC03F9 /* Notebook.swift */,
 			);
@@ -166,6 +172,8 @@
 			files = (
 				C82CB87EE8A75109C81AF26C /* ContentView.swift in Sources */,
 				0513B9DC81275813E7BE5C3A /* Design.swift in Sources */,
+				A973F6C1FB3E49D19CA9A141 /* LibraryPanel.swift in Sources */,
+				9A938CC268AD4B35BD0B9781 /* BrowserControlSheet.swift in Sources */,
 				758F0F62200BBAB5D9EA90EA /* JjokjiApp.swift in Sources */,
 				6A3EA90C479F0028BC49C65C /* Notebook.swift in Sources */,
 			);

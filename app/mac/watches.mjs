@@ -1,0 +1,45 @@
+import { createBrowserSandbox } from "./browser-sandbox.mjs";
+
+// Watches only read the owner's selected site. External writes never run during a retry.
+export function startWatches(store, options, changed, notify) {
+  let running, stopped = false, activeBrowser;
+  async function tick() {
+    if (running || stopped) return;
+    const job=store.organizer.due(Date.now());
+    if (!job) return;
+    async function execute() {
+      let status="done", message=job.title;
+      let next;
+      try {
+        if (job.url) {
+          if (Date.now() >= job.until_at) { status="expired"; message="감시 기간이 끝났어요."; }
+          else if (store.mode("browser_open")==="off" || store.mode("browser_read")==="off") {
+            status="blocked"; message="사이트 열람 권한이 꺼져 있어요.";
+          } else {
+            activeBrowser=createBrowserSandbox({...options,headless:true});
+            const snapshot=await activeBrowser.open(job.url,[job.url]);
+            if(snapshot.needsOwner) { status="blocked"; message="로그인이 필요해 감시를 멈췄어요."; }
+            else if(snapshot.page.includes(job.phrase)) { message=job.title+" · "+job.phrase; }
+            else { status="waiting"; next=Math.min(job.until_at,Date.now()+300000); message="아직 조건에 맞지 않아요."; }
+          }
+        }
+      } catch {
+        status="waiting"; next=Math.min(job.until_at,Date.now()+300000); message="사이트를 읽지 못해 다음 확인을 기다려요.";
+      } finally {
+        await activeBrowser?.close(); activeBrowser=undefined;
+      }
+      if (stopped) return;
+      const settled=store.transaction(()=>{
+        if (!store.organizer.settle(job,status,message,next)) return false;
+        if (status!=="waiting") store.entry("status",message,job.space);
+        return true;
+      });
+      if(settled){changed();if(status!=="waiting")await notify?.(job.title,message);}
+    }
+    running=execute();
+    try { await running; } finally { running=undefined; }
+  }
+  const timer=setInterval(()=>void tick().catch(()=>{}),2000);
+  timer.unref();
+  return async () => {stopped=true;clearInterval(timer);await activeBrowser?.close();await running?.catch(()=>{});};
+}

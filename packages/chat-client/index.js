@@ -66,7 +66,7 @@ export function createChatClient({
     send: (text, options = {}) =>
       request(
         "messages",
-        { id: options.id ?? crypto.randomUUID(), text },
+        { id: options.id ?? crypto.randomUUID(), text, space: options.space },
         options,
       ),
     decide: (approvalId, decision, options = {}) =>

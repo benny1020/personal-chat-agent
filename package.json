@@ -32,7 +32,10 @@
     "app/mac/stream.mjs",
     "app/mac/sandbox.mjs",
     "app/mac/browser-sandbox.mjs",
-    "app/mac/browser-network.mjs"
+    "app/mac/browser-network.mjs",
+    "app/mac/owner-control.mjs",
+    "app/mac/organizer.mjs",
+    "app/mac/watches.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

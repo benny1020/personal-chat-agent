@@ -1,3 +1,4 @@
+import { ownerControl } from "./owner-control.mjs";
 import { randomUUID, createHash } from "node:crypto";
 import { chromium } from "playwright-core";
 import { z } from "zod";
@@ -68,7 +69,9 @@ export function createBrowserSandbox({
     timer = setTimeout(() => void close(), ttl);
     timer.unref();
   }
+  const control = ownerControl(enabled, pageAllowed, touch);
   async function close() {
+    control.release();
     epoch++;
     clearTimeout(timer);
     const prior = session;
@@ -114,7 +117,7 @@ export function createBrowserSandbox({
         url,
         privateForm: true,
         controls: [],
-        text: "인증·결제 입력 화면이에요. 맥의 작업 창에서 직접 입력한 뒤 계속해 주세요.",
+        text: "인증·결제 입력 화면이에요. 사용자에게 작업 브라우저를 넘겨 주세요.",
       };
     const tree = await s.page.ariaSnapshot({ mode: "ai", timeout: 5000 });
     // Bind the actual document and the entire accessibility tree to the action,
@@ -312,6 +315,8 @@ export function createBrowserSandbox({
       await context.routeWebSocket("**/*", (ws) => ws.close());
       function activate(page) {
         s.page = page;
+        s.documentVersion = randomUUID();
+        page.on("framenavigated", () => { if (s.page === page) s.documentVersion = randomUUID(); });
         latest = undefined;
         page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
         page.once("close", () => {
@@ -459,6 +464,8 @@ export function createBrowserSandbox({
   return {
     open: exclusive(open),
     read: exclusive(read),
+    control: exclusive(control.command),
+    controlled: control.held,
     handoff() {
       enabled().handoff = true;
       touch();

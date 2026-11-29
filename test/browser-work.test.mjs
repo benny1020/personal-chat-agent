@@ -261,6 +261,21 @@ test(
       assert.ok(pending.browser.active);
       const refreshed = await client.manage({ action: 'browserRead' });
       assert.equal(refreshed.browser.stamp, pending.browser.stamp);
+      const lease = crypto.randomUUID();
+      const owner = (fields) => fetch('http://127.0.0.1:' + server.address().port + '/control', {
+        method:'POST', headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+        body:JSON.stringify({lease,approval:pending.approvals[0].id,...fields})
+      });
+      const frame = await (await owner({action:'acquire'})).json();
+      assert.ok(frame.image && frame.stamp);
+      await assert.rejects(client.decide(pending.approvals[0].id,'approve'), /직접 조작/);
+      assert.equal((await owner({action:'acquire',lease:crypto.randomUUID()})).status,409);
+      const focus = await (await owner({action:'key', key:'Tab', stamp:frame.stamp})).json();
+      const typed = await owner({action:'type',text:'synthetic owner input', stamp:focus.stamp});
+      assert.equal(typed.status,200);
+      assert.equal((await owner({action:'type',text:'duplicate',stamp:focus.stamp})).status,409);
+      assert.equal(JSON.stringify(await client.state()).includes('synthetic owner input'),false);
+      assert.equal((await owner({action:'release'})).status,200);
       const final = await client.decide(pending.approvals[0].id, 'approve');
       assert.equal(
         final.messages.at(-1).text,

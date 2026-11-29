@@ -1,7 +1,9 @@
+import { openOrganizer, organizeTool } from "./organizer.mjs";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export const catalog = [
+  ...organizeTool.map(t=>({id:t.name,title:t.title,scope:t.description,initial:t.initial})),
   {
     id: "list_notes",
     title: "기억 검색",
@@ -89,6 +91,7 @@ export function openStore(path = ":memory:", extensions = []) {
     if (!columns.has("source"))
       db.exec("ALTER TABLE notes ADD COLUMN source TEXT DEFAULT 'legacy'");
   });
+  const organizer = openOrganizer(db);
   const mode = (name) =>
     sql("SELECT mode FROM policies WHERE id=?").get(name)?.mode ??
     registered.find((x) => x.id === name)?.initial ??
@@ -104,11 +107,9 @@ export function openStore(path = ":memory:", extensions = []) {
       "DELETE FROM audit WHERE rowid NOT IN (SELECT rowid FROM audit ORDER BY rowid DESC LIMIT 500)",
     );
   }
-  function entry(role, text) {
-    sql("INSERT INTO entries VALUES(?,?,?)").run(randomUUID(), role, text);
-    db.exec(
-      "DELETE FROM entries WHERE rowid NOT IN (SELECT rowid FROM entries ORDER BY rowid DESC LIMIT 200)",
-    );
+  function entry(role, text, space=organizer.active()) {
+    sql("INSERT INTO entries(id,role,text,space) VALUES(?,?,?,?)").run(randomUUID(),role,text,space);
+    sql("DELETE FROM entries WHERE space=? AND rowid NOT IN (SELECT rowid FROM entries WHERE space=? ORDER BY rowid DESC LIMIT 200)").run(space,space);
   }
   if (sql("SELECT phase FROM runtime").get())
     transaction(() => {
@@ -121,6 +122,7 @@ export function openStore(path = ":memory:", extensions = []) {
     });
   return {
     close: () => db.close(),
+    organizer,
     transaction,
     mode,
     event,
@@ -132,6 +134,16 @@ export function openStore(path = ":memory:", extensions = []) {
         scope,
         mode: mode(id),
       })),
+    preset(level) {
+      for (const item of registered) {
+        const current=mode(item.id);
+        if(current==="off") continue;
+        const next=level==="low" ? "ask" : level==="high" && item.id==="browser_act" ? "auto" : item.initial;
+        sql("INSERT OR REPLACE INTO policies VALUES(?,?)").run(item.id,next);
+      }
+      organizer.set("preset",level);
+      event("runtime","autonomy_"+level);
+    },
     policy(name, value) {
       if (name === "browser_handoff" && value === "auto")
         throw Error("사용자가 입력을 마친 뒤에 재개할 수 있어요.");
@@ -143,28 +155,27 @@ export function openStore(path = ":memory:", extensions = []) {
       sql("INSERT OR REPLACE INTO policies VALUES(?,?)").run(name, value);
       if (name === "list_notes" && value !== "auto")
         db.exec("DELETE FROM turns");
+      organizer.set("preset","custom");
       event(name, "policy_" + value);
     },
     messages: () =>
-      sql("SELECT id,role,text FROM entries ORDER BY rowid").all(),
+      sql("SELECT id,role,text FROM entries WHERE space=? ORDER BY rowid").all(organizer.active()),
     history: () =>
-      sql("SELECT question,answer FROM turns ORDER BY rowid")
-        .all()
+      sql("SELECT question,answer FROM turns WHERE space=? ORDER BY rowid")
+        .all(organizer.active())
         .flatMap(({ question, answer }) => [
           { role: "user", content: question },
           { role: "assistant", content: answer },
         ]),
     finish(question, answer) {
-      sql("INSERT INTO turns VALUES(?,?)").run(
+      sql("INSERT INTO turns(question,answer,space) VALUES(?,?,?)").run(
         question.slice(0, 2000),
-        answer.slice(0, 2000),
+        answer.slice(0, 2000),organizer.active(),
       );
-      db.exec(
-        "DELETE FROM turns WHERE rowid NOT IN (SELECT rowid FROM turns ORDER BY rowid DESC LIMIT 12)",
-      );
+      sql("DELETE FROM turns WHERE space=? AND rowid NOT IN (SELECT rowid FROM turns WHERE space=? ORDER BY rowid DESC LIMIT 12)").run(organizer.active(),organizer.active());
     },
     clearChat() {
-      db.exec("DELETE FROM entries; DELETE FROM turns");
+      for (const table of ["entries","turns"]) sql("DELETE FROM "+table+" WHERE space=?").run(organizer.active());
       event("memory", "cleared");
     },
     phase(value) {

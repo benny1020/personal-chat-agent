@@ -30,6 +30,7 @@ export interface ChatState {
   busy: boolean;
 }
 export interface TurnOptions {
+  space?: string;
   /** Reuse only when retrying this exact request. */
   id?: string;
   signal?: AbortSignal;

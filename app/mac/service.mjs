@@ -1,3 +1,5 @@
+import { organizeTool } from "./organizer.mjs";
+import { startWatches } from "./watches.mjs";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { z } from "zod";
@@ -7,6 +9,7 @@ import {
   tool,
 } from "@personal-assistant/chat-agent";
 
+import { controlRequest } from "./owner-control.mjs";
 import { openTurnStream } from "./stream.mjs";
 import {
   createBrowserSandbox,
@@ -31,6 +34,11 @@ const receiptFields = z.object({
   evidence: z.string().trim().min(3).max(450),
 });
 const manage = z.discriminatedUnion("action", [
+  z.object({id:z.uuid(),action:z.literal("spaceCreate"),title:z.string().trim().min(1).max(100)}),
+  z.object({id:z.uuid(),action:z.literal("spaceOpen"),space:z.string().max(64)}),
+  z.object({id:z.uuid(),action:z.literal("jobCancel"),job:z.uuid()}),
+  z.object({id:z.uuid(),action:z.literal("preset"),level:z.enum(["low","balanced","high"])}),
+  z.object({id:z.uuid(),action:z.literal("itemUpdate"),item:z.uuid(),expected:z.string().max(40),body:z.string().max(12000),status:z.enum(["open","done"])}),
   receiptFields.extend({ id: z.uuid(), action: z.literal("browserReceipt") }),
   browserOpen.extend({ id: z.uuid(), action: z.literal("browserOpen") }),
   z.object({ id: z.uuid(), action: z.literal("browserRead") }),
@@ -67,6 +75,7 @@ export function createService({
   analyze = analyzeText,
   extensions = [],
   browserOptions,
+  notify,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("연결 키는 32자 이상이어야 합니다.");
@@ -93,6 +102,8 @@ export function createService({
           .some((message) => message.role === "status" && message.text === text)
       )
         store.entry("status", text);
+      const existing=store.organizer.find({query:result.reference}).some(i=>i.kind==="receipt" && i.body===text);
+      if(!existing) store.organizer.addItem({kind:"receipt",title:result.reference,body:text});
       return result;
     },
     browser_open: (args, owner) =>
@@ -176,6 +187,11 @@ export function createService({
       parameters: z.object({ text: analyzeInput }),
       run: ({ text }) => analyze(text),
     },
+    ...organizeTool.map(def=>({...def,run:args=>{
+      if(def.name==="schedule_task" && args.url && ![...userLinks,...browser.sites].includes(args.url))
+        throw Error("감시할 주소를 대화에 넣어 주세요.");
+      return store.organizer[def.method](args);
+    }})),
     ...extensions,
   ];
   async function runTool(def, args, owner = false) {
@@ -224,6 +240,7 @@ export function createService({
   let busy = false;
   const instance = randomUUID();
   const state = () => ({
+    organizer: store.organizer.list(),
     messages: store.messages(),
     approvals,
     notes: notes.list(),
@@ -244,6 +261,7 @@ export function createService({
   const send = z.object({
     id: z.uuid(),
     text: z.string().trim().min(1).max(8000),
+    space:z.string().max(64).optional(),
   });
   const decision = z.object({
     id: z.uuid(),
@@ -272,7 +290,7 @@ export function createService({
     }
     if (
       req.method !== "POST" ||
-      !["/messages", "/decisions", "/manage"].includes(req.url)
+      !["/messages", "/decisions", "/manage", "/control"].includes(req.url)
     )
       return respond(res, 404, { error: "지원하지 않는 경로입니다." });
 
@@ -287,7 +305,7 @@ export function createService({
         chunks.push(chunk);
       }
       const schema =
-        req.url === "/messages"
+        req.url === "/control" ? controlRequest : req.url === "/messages"
           ? send
           : req.url === "/manage"
             ? manage
@@ -297,6 +315,16 @@ export function createService({
       return respond(res, 400, { error: "입력 내용을 확인해 주세요." });
     }
 
+    if (req.url === "/control") {
+      if (busy || !approvals.some(a => a.id === body.approval && a.tool === "browser_handoff") || store.mode("browser_handoff") === "off")
+        return respond(res, 409, { error: "지금은 직접 조작할 수 없어요." });
+      busy = true;
+      try { return respond(res, 200, await browser.control(body)); }
+      catch { return respond(res, 409, { error: "직접 조작할 수 없어요. 새 화면을 확인하거나 잠시 후 다시 열어 주세요." }); }
+      finally { busy = false; }
+    }
+    if (browser.controlled() && (req.url === "/decisions" || body.action === "browserRead"))
+      return respond(res, 409, { error: "직접 조작 중인 기기에서 창을 닫은 뒤 계속해 주세요." });
     const hash = createHash("sha256")
       .update(req.url + JSON.stringify(body))
       .digest("hex");
@@ -307,6 +335,8 @@ export function createService({
       if (previous.error) return respond(res, 409, { error: previous.error });
       return respond(res, 200, state());
     }
+    if (req.url === "/messages" && body.space && body.space !== store.organizer.active())
+      return respond(res,409,{error:"열려 있는 대화가 바뀌었어요. 새로고침해 주세요."});
     if (busy)
       return respond(res, 409, { error: "앞선 요청을 처리하고 있어요." });
     if (req.url === "/messages" && !model)
@@ -405,7 +435,9 @@ export function createService({
           });
         } else
           store.transaction(() => {
-            if (body.action === "policy") store.policy(body.tool, body.mode);
+            if (body.action === "preset") store.preset(body.level);
+            else if (["spaceOpen","spaceCreate","jobCancel","itemUpdate"].includes(body.action)) store.organizer.manage(body);
+            else if (body.action === "policy") store.policy(body.tool, body.mode);
             else if (body.action === "clearChat") store.clearChat();
             else
               store.revise(
@@ -468,8 +500,12 @@ export function createService({
                     ...item,
                     display:
                       (browser.state().origin ?? "") +
-                      "\n맥에 열린 Chrome에서 필요한 단계를 마친 뒤 계속해 주세요.",
+                      "\n아이폰에서 브라우저를 열거나 맥의 Chrome에서 입력한 뒤 계속해 주세요.",
                   };
+                }
+                const definition = definitions.find(d=>d.name===item.tool);
+                if (definition?.summary) {
+                  try {return {...item,display:definition.summary(JSON.parse(item.arguments))};} catch {return item;}
                 }
                 if (item.tool !== "browser_act") return item;
                 let display;
@@ -525,7 +561,8 @@ export function createService({
     if (stream) stream.finish(state());
     else respond(res, 200, state());
   });
-  server.once("close", () => void browser.close());
+  const stopWatches=startWatches(store,browserOptions,()=>revision++,notify);
+  server.once("close", () => { void stopWatches(); void browser.close(); });
   if (!suppliedStore) server.once("close", () => store.close());
   return server;
 }

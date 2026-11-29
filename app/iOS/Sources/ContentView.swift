@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var shelf: Shelf = .chat
     @State private var panel: Panel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var handoff: Permission?
     @State private var editNote: Note?
     @State private var showTools = false
     @State private var showBrowser = false
@@ -75,6 +76,7 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { panel == .connection }, set: { if !$0 { panel = nil } })) {
             ConnectionSheet(book: book)
         }
+        .sheet(item: $handoff) { BrowserControlSheet(book: book, permission: $0) }
         .sheet(item: $editNote) { note in MemoryEditor(book:book, note:note) }
         .confirmationDialog("대화 기록을 지울까요?", isPresented:$clearChat, titleVisibility:.visible) {
             Button("대화 지우기", role:.destructive) { Task { _ = await book.manage(["action":"clearChat"]) } }
@@ -263,6 +265,7 @@ struct ContentView: View {
                     Text(item.title).font(.headline)
                     Text(item.detail).font(.subheadline).textSelection(.enabled)
                 }
+                if item.tool == "browser_handoff" { Button("브라우저 열기") { handoff = item }.buttonStyle(PillAction(prominent: true)) }
                 HStack(spacing: 14) {
                     Button(item.tool == "browser_handoff" ? "입력 완료 · 계속" : "승인하기") {
                         Task { await book.decide(item, approve: true) }
@@ -306,7 +309,8 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 pageTitle("보관함", "승인해서 저장한 메모 \(book.state.notes.count)개")
-                if book.state.notes.isEmpty {
+                if let organizer = book.state.organizer { LibraryPanel(book:book,data:organizer) }
+                if book.state.notes.isEmpty && book.state.organizer?.items.isEmpty != false && book.state.organizer?.jobs.isEmpty != false {
                     SoftCard {
                         VStack(alignment: .leading, spacing: 12) {
                             Image(systemName: "tray").font(.title2).foregroundStyle(Ink.text)
@@ -355,6 +359,12 @@ struct ContentView: View {
         if let tools = book.state.tools {
             DisclosureGroup("도구 권한", isExpanded: $showTools) {
                 VStack(alignment: .leading, spacing: 12) {
+                    if let data=book.state.organizer {
+                        Picker("자율성",selection:Binding(get:{data.preset},set:{ value in Task { _ = await book.manage(["action":"preset","level":value]) } })) {
+                            Text("사용자 설정").tag("custom"); Text("최소").tag("low"); Text("기본").tag("balanced"); Text("높음").tag("high")
+                        }.pickerStyle(.menu)
+                    }
+
                     ForEach(tools) { tool in
                         Divider()
                         VStack(alignment:.leading,spacing:4) {
@@ -407,6 +417,7 @@ struct ContentView: View {
     private var history: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack { Text("활동 기록").font(.title.bold()); Spacer(); Button("닫기") { panel = nil }.buttonStyle(PillAction()) }
+            if let data=book.state.organizer { SpacesMenu(book:book,data:data) }
             ForEach(Shelf.allCases) { item in
                 Button {
                     panel = nil
