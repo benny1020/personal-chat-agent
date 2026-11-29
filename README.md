@@ -16,6 +16,14 @@ Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron�
 npm install ./personal-assistant-chat-core-0.1.0.tgz zod@^4.6.7
 ~~~
 
+브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 GitHub 읽기 권한으로 특정 커밋을 직접 설치할 수도 있다. 아래 버전으로 외부 프로젝트 설치를 확인했다.
+
+~~~sh
+npm install 'git+https://github.com/benny1020/personal-chat-agent.git#b4da77cc5cbc2cacd54e177cebb61de1dadecb2d'
+~~~
+
+이 방식은 엔진을 `@personal-assistant/chat-agent/core`, 호스트를 `@personal-assistant/chat-agent/host`에서 가져온다.
+
 도구는 한 번 정의한다. 같은 플러그인을 봇에서는 `createChat({ model, plugins: [plugin] })`, 쪽지 서버에서는 `createChatHost({ token, model, plugins: [plugin] })`에 전달한다. [공통 라이브러리 사용법](packages/chat-core/README.md) · [타입이 있는 플러그인 예제](examples/ticket-plugin.ts) · [화면용 클라이언트](packages/chat-client/README.md)
 
 ## 쪽지 앱

@@ -54,6 +54,19 @@ export function supportChat(model: Model, createTicket: (title: string) => Promi
 
 `await chat.send(text)`는 답변 또는 승인 요청 배열을 반환한다. `approval_required`이면 화면에 `request.tool`과 `request.arguments`를 표시하고, 사용자의 선택을 `await chat.decide(request.id, 'approve' | 'reject')`에 전달한다. 여러 건이면 반환된 나머지 요청도 같은 세션에서 처리한다. 스트리밍 출력은 `chat.send(text, signal, onEvent)`와 `chat.decide(id, decision, signal, onEvent)`에서 받는다.
 
+OpenAI Responses API를 사용하는 앱은 `npm install @openai/agents-openai@0.22.0 openai@7.65.0`으로 모델 어댑터를 추가한다. `OPENAI_API_KEY`와 사용할 `OPENAI_MODEL`을 앱 환경에 둔다. 아래는 도구를 추가하기 전 모델 연결을 확인하는 Node.js 예다.
+
+~~~js
+import OpenAI from 'openai';
+import { OpenAIResponsesModel } from '@openai/agents-openai';
+import { createChat } from '@personal-assistant/chat-core';
+
+const model = new OpenAIResponsesModel(new OpenAI(), process.env.OPENAI_MODEL);
+const chat = createChat({ model, instructions: '한국어로 답해 주세요.' });
+const reply = await chat.send('안녕!');
+console.log(reply.text);
+~~~
+
 쪽지의 HTTP 호스트에는 같은 플러그인 인스턴스를 `createChatHost({ token, model, plugins: [plugin] })`으로 등록한다. 건별 승인, 도구 권한 변경과 실행 기록은 호스트가 처리한다. 웹·Electron 화면은 단독 패키지 `@personal-assistant/chat-client`로 그 호스트에 연결한다.
 
 ## 확장 규약
