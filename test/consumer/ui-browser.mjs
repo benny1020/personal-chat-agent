@@ -224,6 +224,12 @@ try {
     fixture.emit({type:"reset"});
     fixture.emit({type:"text", delta:"첫 줄\n"});
     const reply = feed.querySelector('[data-key="partial"]');
+    const history = new Set(feed.querySelectorAll('[data-key^="msg-history-"]'));
+    function touchesHistory({target, addedNodes, removedNodes}) {
+      if (target === feed) return [...addedNodes, ...removedNodes].some(node => history.has(node));
+      const element = target.nodeType === Node.ELEMENT_NODE ? target : target.parentElement;
+      return history.has(element?.closest("[data-key]"));
+    }
     const mutations = [];
     const observer = new MutationObserver(records => mutations.push(...records));
     observer.observe(feed, {subtree:true, characterData:true, childList:true});
@@ -236,11 +242,12 @@ try {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     observer.disconnect();
     return {text:reply.textContent, edits:mutations.filter(r => reply.contains(r.target)).length,
-      historyEdits:mutations.filter(r => row.contains(r.target)).length};
+      historyCount:history.size, historyEdits:mutations.filter(touchesHistory).length};
   });
   assert.ok(measured.text.startsWith("첫 줄\n응답 0\n") && measured.text.endsWith("응답 119\n"));
   assert.ok(!measured.text.includes("버릴 조각"));
   console.log("120 same-task deltas:", measured.edits, "reply mutations,", measured.historyEdits, "historical mutations");
+  assert.equal(measured.historyCount, 180);
   assert.ok(measured.edits <= 2);
   assert.equal(measured.historyEdits, 0);
   assert.ok(await atEnd());
