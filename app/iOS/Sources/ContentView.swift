@@ -242,31 +242,22 @@ struct ContentView: View {
         outgoing == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !book.working && !book.state.busy && book.state.approvals.isEmpty
     }
     private func approval(_ item: Permission) -> some View {
-        SoftCard {
-            VStack(alignment: .leading, spacing: 10) {
-                if item.tool == "browser_act", item.display != nil {
-                    let lines = item.detail.split(separator: "\n", maxSplits: 1)
-                    Text(String(lines.first ?? "")).font(.headline)
-                    if lines.count > 1 {
-                        Text(String(lines[1])).font(.subheadline).foregroundStyle(Ink.muted).textSelection(.enabled)
-                    }
-                    if let encoded = book.state.browser?.image {
-                        BrowserPhoto(encoded: encoded, compact: true).equatable()
-                    }
-                } else {
-                    Text(book.state.tools?.first(where:{$0.id==item.tool && item.display != nil && !item.tool.hasPrefix("browser_")})?.title ?? item.title).font(.headline)
-                    Text(item.detail).font(.subheadline).textSelection(.enabled)
-                }
-                if item.tool == "browser_handoff" { Button("브라우저 열기") { handoff = item }.buttonStyle(PillAction(prominent: true)) }
-                HStack(spacing: 14) {
-                    Button(item.tool == "browser_handoff" ? "입력 완료 · 계속" : "승인하기") {
-                        Task { await book.decide(item, approve: true) }
-                    }.buttonStyle(PillAction(prominent: true))
-                    Button("거절") { Task { await book.decide(item, approve: false) } }
-                        .font(.subheadline).frame(minHeight: 44)
-                }.disabled(book.working)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }
+        let isBrowserAction = item.tool == "browser_act" && item.display != nil
+        let lines = isBrowserAction ? item.detail.split(separator: "\n", maxSplits: 1) : []
+        let toolTitle = book.state.tools?.first { $0.id == item.tool && item.display != nil && !item.tool.hasPrefix("browser_") }?.title
+        let title = lines.first.map(String.init) ?? toolTitle ?? item.title
+        let detail = isBrowserAction ? lines.dropFirst().joined(separator: "\n") : item.detail
+        let handoffNeeded = item.tool == "browser_handoff"
+        return AgentChatApprovalCard(
+            title: title, detail: detail, approveLabel: handoffNeeded ? "입력 완료 · 계속" : "승인하기",
+            approve: { Task { await book.decide(item, approve: true) } },
+            reject: { Task { await book.decide(item, approve: false) } },
+            openBrowser: handoffNeeded ? { handoff = item } : nil
+        ) {
+            if isBrowserAction, let encoded = book.state.browser?.image {
+                BrowserPhoto(encoded: encoded, compact: true).equatable()
+            }
+        }.disabled(book.working)
     }
 
     private func pageTitle(_ title: String, _ subtitle: String) -> some View {

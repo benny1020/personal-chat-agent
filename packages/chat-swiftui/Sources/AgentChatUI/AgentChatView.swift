@@ -111,14 +111,11 @@ private struct Command {
     }
 
     private func approval(_ item: ChatSnapshot.Approval) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(item.title ?? item.tool).font(.headline)
-            Text(item.display ?? item.arguments).font(.callout).textSelection(.enabled)
-            HStack {
-                Button("승인하기") { start("decisions", ["approvalId": item.id, "decision": "approve"]) }
-                Button("거절") { start("decisions", ["approvalId": item.id, "decision": "reject"]) }
-            }.buttonStyle(.bordered)
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        AgentChatApprovalCard(
+            title: item.title ?? item.tool, detail: item.display ?? item.arguments,
+            approve: { start("decisions", ["approvalId": item.id, "decision": "approve"]) },
+            reject: { start("decisions", ["approvalId": item.id, "decision": "reject"]) }
+        )
     }
 
     private func start(_ path: String, _ fields: [String: String]) {
