@@ -20,7 +20,7 @@
 
 ## ChatGPT 구독으로 시작하기
 
-OpenAI는 로컬 호스팅용 로그인 절차를 공개하며, 비공개 클라이언트의 구독 사용은 일부에 제공한다고 안내한다. 쪽지에는 로그인과 모델 호출을 구현했다. 이 비공개 저장소와 본인 계정 조합의 사용 가능 여부는 동의 후 첫 모델 응답이 완료되어야 확인된다. [OpenAI 적용 대상](https://developers.openai.com/siwc/quickstart) · [로컬 호스팅 안내](https://developers.openai.com/siwc/token-sharing-open-source)
+OpenAI는 로컬 호스팅용 로그인 절차를 공개하며, 비공개 클라이언트의 구독 사용은 일부에 제공한다고 안내한다. 쪽지에는 로그인과 모델 호출을 구현했다. 쪽지와 본인 계정 조합의 사용 가능 여부는 동의 후 첫 모델 응답이 완료되어야 확인된다. [OpenAI 적용 대상](https://developers.openai.com/siwc/quickstart) · [로컬 호스팅 안내](https://developers.openai.com/siwc/token-sharing-open-source)
 
 맥에 Node.js 24 이상과 Chrome을 준비한다. 명령은 저장소 루트에서 실행한다.
 

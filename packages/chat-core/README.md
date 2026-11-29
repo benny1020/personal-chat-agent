@@ -4,7 +4,7 @@
 
 ## 설치
 
-비공개 저장소의 **Library packages** 워크플로에서 `library-packages` 아티팩트를 내려받고 필요한 파일을 프로젝트에 설치한다. 저장소에 접근할 수 있는 계정이 필요하다.
+GitHub에 로그인한 뒤 **Library packages** 워크플로에서 `library-packages` 아티팩트를 내려받고 필요한 파일을 프로젝트에 설치한다.
 
 ~~~sh
 npm install ./personal-assistant-chat-core-0.3.0.tgz zod@^4.6.7

@@ -19,7 +19,7 @@ Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron�
 npm install ./personal-assistant-chat-core-0.3.0.tgz zod@^4.6.7
 ~~~
 
-브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 GitHub 읽기 권한으로 직접 설치할 수 있다. npm은 설치한 커밋을 프로젝트의 lockfile에 기록한다.
+브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 공개 GitHub URL에서 직접 설치할 수 있다. npm은 설치한 커밋을 프로젝트의 lockfile에 기록한다.
 
 ~~~sh
 npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'

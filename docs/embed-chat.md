@@ -16,7 +16,7 @@
 npm install /path/to/personal-chat-agent/packages/chat-client
 ```
 
-다른 기기나 CI에 고정 버전을 설치할 때는 [패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 **library-packages**를 내려받아 압축을 푼다. 앱 디렉터리에서 다음 명령으로 클라이언트 하나를 설치한다. 비공개 저장소의 배포 파일이다.
+다른 기기나 CI에 고정 버전을 설치할 때는 GitHub에 로그인한 뒤 [패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 **library-packages**를 내려받아 압축을 푼다. 앱 디렉터리에서 다음 명령으로 클라이언트 하나를 설치한다.
 
 ```sh
 npm install /path/to/personal-assistant-chat-client-0.4.1.tgz
@@ -76,7 +76,7 @@ export function AssistantChat({ endpoint }) {
 
 ## 아이폰·맥 앱에 붙이기
 
-Xcode의 **File → Add Package Dependencies**에 이 저장소 URL을 입력한다. 브랜치 `main` 또는 검증한 커밋을 선택하고 앱 타깃에 **AgentChatUI**를 추가한다. iOS 17 이상, macOS 14 이상을 지원한다. 비공개 저장소를 읽을 수 있는 GitHub 계정이 필요하다.
+Xcode의 **File → Add Package Dependencies**에 이 저장소 URL을 입력한다. 브랜치 `main` 또는 검증한 커밋을 선택하고 앱 타깃에 **AgentChatUI**를 추가한다. iOS 17 이상, macOS 14 이상을 지원한다.
 
 ```text
 https://github.com/benny1020/personal-chat-agent.git
