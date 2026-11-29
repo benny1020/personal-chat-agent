@@ -42,11 +42,11 @@ export function createChatClient({
         detail?.error || "서버가 요청을 처리하지 못했어요.",
       );
     }
-    const value =
+    const { state: value, stateETag } =
       response.headers.get("content-type")?.split(";")[0] ===
       "application/x-ndjson"
         ? await consume(response, onEvent, onActivity)
-        : await response.json();
+        : { state: await response.json(), stateETag: response.headers.get(reading ? "etag" : "x-state-etag") };
     if (
       !value ||
       typeof value.busy !== "boolean" ||
@@ -55,9 +55,9 @@ export function createChatClient({
     ) {
       throw new Error("서버의 대화 상태 형식을 확인해 주세요.");
     }
-    if (reading && version === generation) {
+    if (version === generation) {
       cached = value;
-      tag = response.headers.get("etag");
+      tag = typeof stateETag === "string" ? stateETag : undefined;
     }
     return value;
   }
@@ -184,7 +184,7 @@ async function consume(response, onEvent, onActivity) {
         start = end + 1;
         if (!line.trim()) continue;
         const event = JSON.parse(line);
-        if (event.type === "state") return event.state;
+        if (event.type === "state") return event;
         if (event.type === "activity" && typeof event.label === "string")
           onActivity?.(event.label);
         if (

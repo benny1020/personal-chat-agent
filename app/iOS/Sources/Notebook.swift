@@ -46,6 +46,7 @@ private struct TurnFrame: Decodable {
     let label: String?
     let delta: String?
     let state: NotebookState?
+    let stateETag: String?
 }
 struct RoomGuest: Codable {let contact:String;let avatar:AssistantProfile}
 struct RoomReply: Codable {let avatar:AssistantProfile}
@@ -213,6 +214,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     case "reset": partial = ""
                     case "state":
                         guard let final = frame.state else { throw LinkError("서버 응답을 확인해 주세요.") }
+                        if generation == readGeneration, let tag = frame.stateETag { cachedRead = (base, secret, tag, final) }
                         return final
                     default: continue
                     }
@@ -221,7 +223,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             }
             var data = Data()
             for try await byte in bytes { data.append(byte) }
-            return try decodeState(data, response)
+            let value = try decodeState(data, response)
+            if generation == readGeneration, let tag = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-State-ETag") { cachedRead = (base, secret, tag, value) }
+            return value
         }
         let (data, response) = try await network.data(for: request)
         let http = response as? HTTPURLResponse
@@ -230,7 +234,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
         let value = try decodeState(data, response)
         if generation != readGeneration {return value}
-        if path == "state", let tag = http?.value(forHTTPHeaderField: "ETag") {
+        if let tag = http?.value(forHTTPHeaderField: path == "state" ? "ETag" : "X-State-ETag") {
             cachedRead = (base, secret, tag, value)
         } else { cachedRead = nil }
         return value

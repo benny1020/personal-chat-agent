@@ -197,10 +197,13 @@ test(
       await page.getByRole("button", { name: "대화", exact: true }).click();
       await page.locator("#draft").fill("일정을 알려 줘");
       await page.locator("#draft").press("Enter");
+      let sentBubble, replyBubble;
       try {
         await page
           .getByText(chunks[0], { exact: true })
           .waitFor({ timeout: 6000 });
+        sentBubble = await page.locator('[data-key="pending"]').elementHandle();
+        replyBubble = await page.locator('[data-key="partial"]').elementHandle();
         const overflow = await page.locator("#scroll").evaluate((el) => {
           el.scrollTo({ top: 0, behavior: "instant" });
           return el.scrollHeight - el.clientHeight;
@@ -210,6 +213,11 @@ test(
         release.resolve();
       }
       await page.getByText(chunks.join(""), { exact: true }).waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-key="partial"]'));
+      for (const bubble of [sentBubble, replyBubble]) {
+        assert.equal(await bubble.evaluate((el) => el.isConnected), true);
+        await bubble.dispose();
+      }
       assert.ok(
         await page.locator("#scroll").evaluate((el) => el.scrollTop < 8),
         "finishing the answer preserves the reader’s position",

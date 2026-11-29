@@ -24,7 +24,15 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 try {
   const baseURL = 'http://127.0.0.1:' + server.address().port;
-  const client = createChatClient({ baseURL, token });
+  let nextRead;
+  const client = createChatClient({ baseURL, token, fetch: async (url, init) => {
+    const response = await fetch(url, init);
+    if (init.method === 'GET') nextRead = {
+      status: response.status,
+      bytes: (await response.clone().arrayBuffer()).byteLength,
+    };
+    return response;
+  } });
   async function sample() {
     let frames = 0,
       text = '',
@@ -52,6 +60,7 @@ try {
       .toFixed(1);
   }
 
+  await client.state();
   const headers = { Authorization: 'Bearer ' + token };
   const full = await fetch(baseURL + '/state', { headers });
   const tag = full.headers.get('etag');
@@ -76,6 +85,7 @@ try {
         medianFrames: median('frames'),
         medianFirstMs: median('firstMs'),
         medianCompleteMs: median('totalMs'),
+        firstReadAfterTurn: nextRead,
         snapshotBytes,
         idleReads: 20,
         unconditionalBytes: await bodyBytes(false),

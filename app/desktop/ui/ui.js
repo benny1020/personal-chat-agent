@@ -201,6 +201,21 @@ function showChat() {
     scrollToLatest = false;
   }
 }
+// Keep the bubbles already on screen when the host supplies their durable IDs.
+function settleChatRows(previous, next) {
+  if (!pending && !partial) return;
+  const seen = new Set(previous.messages.map((message) => message.id));
+  const added = next.messages.filter((message) => !seen.has(message.id));
+  const sent = added.find((message) => message.role === "user");
+  const reply = added.findLast((message) => message.role === "assistant");
+  for (const [key, text, message] of [
+    ["pending", pending, sent],
+    ["partial", partial, reply],
+  ]) {
+    const node = content.querySelector(`[data-key="${key}"]`);
+    if (node && message && text === message.text) node.dataset.key = message.id;
+  }
+}
 const nearEnd = () =>
   scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
 window.notebook.onProgress((event) => {
@@ -1106,6 +1121,7 @@ async function perform(action, ...args) {
   try {
     const result = await window.notebook[action](...args);
     if (result.error) throw new Error(result.error);
+    if (tab === "chat") settleChatRows(old, result.state);
     state = result.state;
     spaceChoices();
     notice();

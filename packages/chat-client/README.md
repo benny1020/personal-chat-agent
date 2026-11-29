@@ -35,7 +35,7 @@ const state = await chat.send('기차 좌석은 창가로 기억해 줘', {
 console.log(state.messages, state.approvals);
 ```
 
-- `state()`는 현재 상태를 읽는다. 같은 클라이언트를 재사용하면 변경 없는 조회에서 캐시한 객체를 돌려준다. 상태는 읽기 전용으로 취급한다.
+- `state()`는 현재 상태를 읽는다. 같은 클라이언트를 재사용하면 변경 없는 조회에서 캐시한 객체를 돌려준다. 전송·승인·관리 직후에도 맥이 같은 상태임을 확인하면 방금 받은 객체를 그대로 돌려준다. 상태는 읽기 전용으로 취급한다.
 - `send(text, options)`와 `decide(approvalId, 'approve' | 'reject', options)`는 맥이 확정한 상태를 반환한다. 승인 카드에는 서버가 반환한 도구명과 인자를 표시하고, 사용자가 누른 카드의 ID를 넘긴다.
 - `manage(fields, options)`로 맥 서비스에 등록한 관리 작업을 호출한다. 예를 들어 `{ action: 'policy', tool: 'save_note', mode: 'ask' }`는 기억 저장을 건별 승인으로 바꾼다.
 - `options.signal`은 요청 수신을 중단한다. 이미 맥이 수락한 실행은 계속될 수 있다. 연결이 끊겼다면 상태와 실행 기록을 먼저 읽는다. 동일한 요청을 재시도할 때는 최초에 정한 `options.id` UUID와 동일한 본문을 사용한다.
@@ -56,4 +56,4 @@ console.log(state.messages, state.approvals);
 
 `state().organizer`에서 현재 공간, 보관한 파일·목표, 예약 작업을 읽는다. 전송 시 `send(text, {space})`에 현재 공간 ID를 넣으면 다른 기기에서 공간을 바꿨을 때 메시지가 엉뚱한 대화에 들어가는 일을 막는다. `importFile(title, bytes, space, mime)`과 `downloadFile(id)`는 인증된 호스트를 통해 PDF·JPEG·PNG를 전송한다.
 
-`browser_handoff` 승인이 대기 중일 때 기기별로 UUID를 하나 생성한다. `client.control({approval,lease,action:"acquire"})`가 반환한 JPEG를 표시한다. 화면을 누르면 같은 제어권과 최신 `stamp`, 0~1 사이 좌표로 `tap`을 보낸다. 정상 반환 시 `release`를 기다린 다음 `decide(approval,"approve")`를 호출한다. 사용자가 잠시 닫으면 `release`만 보낸다. 개인 화면이나 입력값을 앱의 분석 로그에 저장하지 않는다. [기능별 권한과 실행 범위](../../docs/personal-assistant.md)
+`browser_handoff` 승인이 대기 중일 때 기기별로 UUID를 하나 생성한다. `client.control({approval,lease,action:"acquire"})`가 반환한 JPEG를 표시한다. 정기 조회 시 표시 중인 이미지의 식별자를 `{action:"frame", knownStamp}`로 보내면 그대로일 때 `unchanged: true`를 받는다. 이때는 기존 이미지를 계속 표시한다. 현재 이미지를 잃어버리면 `knownStamp` 없이 전체 화면을 받는다. 화면을 누르면 같은 제어권과 최신 `stamp`, 0~1 사이 좌표로 `tap`을 보낸다. 정상 반환 시 `release`를 기다린 다음 `decide(approval,"approve")`를 호출한다. 사용자가 잠시 닫으면 `release`만 보낸다. 개인 화면이나 입력값을 앱의 분석 로그에 저장하지 않는다. [기능별 권한과 실행 범위](../../docs/personal-assistant.md)

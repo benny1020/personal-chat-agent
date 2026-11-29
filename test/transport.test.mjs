@@ -68,6 +68,7 @@ test(
       2,
     );
     assert.equal((await client.state()).messages.length, 2);
+    assert.equal(responses.at(-1), 304);
     await client.state();
     assert.equal(responses.at(-1), 304);
   },
@@ -106,6 +107,14 @@ test('streamed tool approval executes once and resumes on the same handle', asyn
   });
   assert.deepEqual(frames, [{ type: 'text', delta: '저장했어요.' }]);
   assert.equal(final.notes[0].text, '창가');
+  assert.equal(await client.state(), final);
+  const managed = await client.manage({action: 'policy', tool: 'save_note', mode: 'ask'});
+  assert.equal(await client.state(), managed);
+  const other = createChatClient({ baseURL: 'http://127.0.0.1:' + server.address().port, token });
+  await other.send('새 대화');
+  const updated = await client.state();
+  assert.notEqual(updated, managed);
+  assert.equal(updated.messages.length, managed.messages.length + 2);
 });
 
 test('portable client preserves split UTF-8, accepts JSON servers, and rejects incomplete streams', async () => {

@@ -4,6 +4,7 @@ struct OwnerFrame: Decodable {
   var origin: String?
   var stamp: String?
   var image: String?
+  var unchanged: Bool?
 }
 
 struct BrowserControlSheet: View {
@@ -12,7 +13,9 @@ struct BrowserControlSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scene
   @State private var lease = UUID().uuidString
-  @State private var frame = OwnerFrame()
+  @State private var origin: String?
+  @State private var stamp: String?
+  @State private var pollDelay = 750
   @State private var photo: UIImage?
   @State private var input = ""
   @State private var issue: String?
@@ -25,54 +28,54 @@ struct BrowserControlSheet: View {
   var body: some View {
     NavigationStack {
       VStack(alignment: .leading, spacing: 12) {
-        if let origin = frame.origin {
-          Text(origin).font(.footnote).foregroundStyle(.secondary)
-          if origin.hasPrefix("https://") {
-            Toggle("이 사이트 로그인 기억", isOn: $rememberLogin).font(.footnote)
-          }
+        if let origin {
+          Label(URL(string: origin)?.host ?? origin, systemImage: origin.hasPrefix("https://") ? "lock" : "globe")
+            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            .accessibilityLabel(origin)
         }
-        if let photo, scene == .active {
+        if let photo, let visibleStamp = stamp, scene == .active {
           GeometryReader { bounds in
             let width = bounds.size.width * (zoom ? 2 : 1)
+            let height = width * photo.size.height / photo.size.width
             ScrollView([.horizontal, .vertical]) {
               Image(uiImage: photo).resizable()
-                .frame(width: width, height: width * photo.size.height / photo.size.width)
+                .frame(width: width, height: height)
                 .accessibilityLabel("브라우저 화면")
                 .onTapGesture(coordinateSpace: .local) { point in
                   Task {
-                    await send(
-                      "tap",
-                      [
-                        "x": String(Double(point.x / width)),
-                        "y": String(
-                          Double(point.y / (width * photo.size.height / photo.size.width))),
-                      ])
+                    await send("tap", [
+                      "stamp": visibleStamp,
+                      "x": String(Double(point.x / width)),
+                      "y": String(Double(point.y / height)),
+                    ])
                   }
                 }
             }
           }
-          HStack {
-            Button(zoom ? "축소" : "확대") { zoom.toggle() }
-            Spacer()
-            Button("위로") { Task { await send("scroll", ["dy": "-450"]) } }
-            Button("아래로") { Task { await send("scroll", ["dy": "450"]) } }
-          }
-          HStack {
+          HStack(spacing: 8) {
             SecureField("선택한 칸에 입력", text: $input)
-              .textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(
-                .roundedBorder)
-            Button("입력") {
-              let value = input
-              input = ""
-              Task { await send("type", ["text": value]) }
-            }.disabled(input.isEmpty)
+              .textInputAutocapitalization(.never).autocorrectionDisabled()
+              .submitLabel(.send).onSubmit { submitInput() }
+              .padding(.horizontal, 12).frame(minHeight: 44)
+              .background(Ink.surface, in: RoundedRectangle(cornerRadius: 14))
+            Button("입력") { submitInput() }.disabled(input.isEmpty)
+              .frame(minWidth: 44, minHeight: 44)
+            Menu {
+              Button(zoom ? "축소" : "확대", systemImage: zoom ? "minus.magnifyingglass" : "plus.magnifyingglass") { zoom.toggle() }
+              Button("위로", systemImage: "arrow.up") { Task { await send("scroll", ["dy": "-450"]) } }
+              Button("아래로", systemImage: "arrow.down") { Task { await send("scroll", ["dy": "450"]) } }
+              Divider()
+              Button("다음 칸", systemImage: "arrow.right.to.line") { Task { await send("key", ["key": "Tab"]) } }
+              Button("이전 글자 지우기", systemImage: "delete.left") { Task { await send("key", ["key": "Backspace"]) } }
+              Button("Enter", systemImage: "return") { Task { await send("key", ["key": "Enter"]) } }
+              if origin?.hasPrefix("https://") == true {
+                Divider()
+                Toggle("이 사이트 로그인 기억", isOn: $rememberLogin)
+              }
+            } label: {
+              Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
+            }.accessibilityLabel("브라우저 도구")
           }
-          HStack {
-            Button("이전 글자 지우기") { Task { await send("key", ["key": "Backspace"]) } }
-            Spacer()
-            Button("다음 칸") { Task { await send("key", ["key": "Tab"]) } }
-            Button("Enter") { Task { await send("key", ["key": "Enter"]) } }
-          }.font(.subheadline)
         } else if issue == nil {
           ProgressView("작업 브라우저 여는 중")
         }
@@ -80,7 +83,7 @@ struct BrowserControlSheet: View {
           Text(issue).font(.footnote)
           Button("새로고침") { Task { await send(acquired ? "frame" : "acquire") } }
         }
-        Spacer(minLength: 0)
+        if photo == nil { Spacer(minLength: 0) }
       }.padding().disabled(closing)
         .navigationTitle("직접 조작").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -95,31 +98,54 @@ struct BrowserControlSheet: View {
       .task(id: scene) {
         guard scene == .active else {
           photo = nil
+          stamp = nil
           input = ""
           return
         }
         await send("acquire")
         while !Task.isCancelled && !closing {
-          do { try await Task.sleep(for: .seconds(2)) } catch { return }
+          do { try await Task.sleep(for: .milliseconds(pollDelay)) } catch { return }
           if !sending && acquired && issue == nil { await send("frame") }
         }
       }
   }
+  private func submitInput() {
+    guard !input.isEmpty else { return }
+    let value = input
+    input = ""
+    Task { await send("type", ["text": value]) }
+  }
   @MainActor private func send(_ action: String, _ fields: [String: String] = [:]) async {
     if action == "frame", sending { return }
-    while sending && !closing { try? await Task.sleep(for: .milliseconds(30)) }
-    guard !closing else { return }
+    let seenStamp = fields["stamp"] ?? stamp
+    while sending && !closing {
+      do { try await Task.sleep(for: .milliseconds(30)) } catch { return }
+    }
+    guard !closing && !Task.isCancelled else { return }
     sending = true
     defer { sending = false }
     do {
       var payload = fields
-      payload["stamp"] = frame.stamp
+      if action == "frame", photo != nil { payload["knownStamp"] = stamp }
+      if action != "acquire" && action != "frame" { payload["stamp"] = seenStamp }
       let next = try await book.control(permission.id, lease, action, payload)
       guard !Task.isCancelled && scene == .active else { return }
-      frame = next
+      guard let nextOrigin = next.origin, let nextStamp = next.stamp else {
+        throw LinkError("작업 화면을 다시 열어 주세요.")
+      }
+      if next.unchanged == true, nextStamp == stamp, photo != nil {
+        pollDelay = min(pollDelay * 2, 4000)
+      } else {
+        guard let image = next.image, let data = Data(base64Encoded: image),
+          let decoded = UIImage(data: data) else { throw LinkError("새 화면을 불러오지 못했어요.") }
+        if nextOrigin != origin { rememberLogin = false }
+        origin = nextOrigin
+        stamp = nextStamp
+        photo = decoded
+        pollDelay = 750
+      }
       acquired = true
       issue = nil
-      photo = next.image.flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0) }
     } catch {
       if Task.isCancelled { return }
       issue = error.localizedDescription
@@ -146,7 +172,7 @@ struct BrowserControlSheet: View {
     input = ""
     if resume {
       while book.working { try? await Task.sleep(for: .milliseconds(40)) }
-      if rememberLogin, let origin = frame.origin,
+      if rememberLogin, let origin,
         !(await book.manage(["action": "sessionSave", "origin": origin]))
       {
         acquired = false

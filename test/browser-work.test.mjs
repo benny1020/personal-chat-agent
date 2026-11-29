@@ -268,9 +268,18 @@ test(
       });
       const frame = await (await owner({action:'acquire'})).json();
       assert.ok(frame.image && frame.stamp);
+      // An older iPhone sends stamp on every command and expects a full image.
+      assert.equal((await (await owner({action:'frame',stamp:frame.stamp})).json()).image, frame.image);
+      const idle = await (await owner({action:'frame',knownStamp:frame.stamp})).json();
+      assert.equal(idle.stamp, frame.stamp);
+      assert.equal(idle.unchanged, true);
+      assert.equal(idle.image, undefined);
+      assert.ok((await (await owner({action:'frame',knownStamp:crypto.randomUUID()})).json()).image);
       await assert.rejects(client.decide(pending.approvals[0].id,'approve'), /직접 조작/);
       assert.equal((await owner({action:'acquire',lease:crypto.randomUUID()})).status,409);
       const focus = await (await owner({action:'key', key:'Tab', stamp:frame.stamp})).json();
+      assert.ok(focus.image);
+      assert.notEqual(focus.stamp, frame.stamp);
       const typed = await owner({action:'type',text:'synthetic owner input', stamp:focus.stamp});
       assert.equal(typed.status,200);
       assert.equal((await owner({action:'type',text:'duplicate',stamp:focus.stamp})).status,409);

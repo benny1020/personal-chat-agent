@@ -490,7 +490,7 @@ export function createService({
   let approvals = [];
   let busy = false;
   const instance = randomUUID();
-  const state = () => ({
+  const state = (guests) => ({
     savedSites: store.siteSessions.origins(),
     connections: {
       model: modelSource || (model ? "사용자 모델" : "연결 전"),
@@ -509,7 +509,7 @@ export function createService({
     pushAvailable: Boolean(notify),
     phoneAlertsEnabled: Boolean(store.organizer.device()),
     contacts: directory.list(),
-    guests: directory.room.guests(),
+    guests,
     messages: store.messages(),
     approvals,
     notes: notes.list(),
@@ -535,6 +535,18 @@ export function createService({
     });
     res.end(JSON.stringify(body));
   };
+  function respondState(res, { read = false, knownTag, stream } = {}) {
+    const guests = directory.room.guests();
+    const tag = busy ? undefined : `"${instance}-${revision}-${guests.length}"`;
+    if (read && tag && knownTag === tag) {
+      res.writeHead(304, { ETag: tag, "Cache-Control": "no-store" });
+      return res.end();
+    }
+    const snapshot = state(guests);
+    if (stream) return stream.finish(snapshot, tag);
+    if (tag) res.setHeader(read ? "ETag" : "X-State-ETag", tag);
+    return respond(res, 200, snapshot);
+  }
   const send = z.object({
     id: z.uuid(),
     text: z.string().trim().min(1).max(8000),
@@ -647,23 +659,7 @@ export function createService({
       }
     }
     if (req.method === "GET" && req.url === "/state") {
-      if (!busy) {
-        const tag =
-          '"' +
-          instance +
-          "-" +
-          revision +
-          "-" +
-          directory.room.guests().length +
-          '"';
-        res.setHeader("ETag", tag);
-        if (req.headers["if-none-match"] === tag) {
-          res.writeHead(304, { "Cache-Control": "no-store" });
-          res.end();
-          return;
-        }
-      }
-      return respond(res, 200, state());
+      return respondState(res, { read: true, knownTag: req.headers["if-none-match"] });
     }
     if (
       req.method !== "POST" ||
@@ -727,7 +723,7 @@ export function createService({
       body.action === "browserRead" &&
       approvals.some((a) => a.tool === "browser_handoff")
     )
-      return respond(res, 200, state());
+      return respondState(res);
     const hash = createHash("sha256")
       .update(req.url + JSON.stringify(body))
       .digest("hex");
@@ -736,7 +732,7 @@ export function createService({
       if (previous.hash !== hash || busy)
         return respond(res, 409, { error: "요청 상태를 다시 확인해 주세요." });
       if (previous.error) return respond(res, 409, { error: previous.error });
-      return respond(res, 200, state());
+      return respondState(res);
     }
     if (
       req.url === "/messages" &&
@@ -1047,8 +1043,7 @@ export function createService({
       activeStream = undefined;
       busy = false;
     }
-    if (stream) stream.finish(state());
-    else respond(res, 200, state());
+    respondState(res, { stream });
   });
   const sendNotice = async (title, message) => {
     try {

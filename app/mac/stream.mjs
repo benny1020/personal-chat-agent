@@ -58,9 +58,9 @@ export function openTurnStream(res) {
       if (delay <= 0 || queued.length >= 8192) flush();
       else timer ??= setTimeout(flush, delay);
     },
-    finish(state) {
+    finish(state, stateETag) {
       flush();
-      if (!res.destroyed) res.end(encodeFrame({ type: "state", state }));
+      if (!res.destroyed) res.end(encodeFrame({ type: "state", state, stateETag }));
     },
   };
 }

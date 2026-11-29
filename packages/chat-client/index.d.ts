@@ -109,7 +109,8 @@ export class ChatHttpError extends Error {
   constructor(status: number, message: string);
 }
 export type OwnerControlCommand = { approval: string; lease: string } & (
-  | { action: "acquire" | "frame" | "release" }
+  | { action: "acquire" | "release" }
+  | { action: "frame"; knownStamp?: string }
   | { action: "tap"; stamp: string; x: number; y: number }
   | { action: "scroll"; stamp: string; dy: number }
   | { action: "type"; stamp: string; text: string }
@@ -131,6 +132,7 @@ export interface ChatClient<State extends ChatState> {
     origin?: string;
     stamp?: string;
     image?: string;
+    unchanged?: true;
     width?: number;
     height?: number;
   }>;

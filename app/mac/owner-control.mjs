@@ -1,12 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 
 const base = z.object({ approval: z.uuid(), lease: z.uuid() });
 const point = z.coerce.number().min(0).max(1);
 export const controlRequest = z.discriminatedUnion("action", [
-  ...["acquire", "frame", "release"].map((action) =>
+  ...["acquire", "release"].map((action) =>
     base.extend({ action: z.literal(action) }),
   ),
+  base.extend({ action: z.literal("frame"), knownStamp: z.uuid().optional() }),
   base.extend({
     action: z.literal("tap"),
     stamp: z.uuid(),
@@ -35,10 +36,11 @@ export function ownerControl(session, allowed, touch) {
   let owner,
     expires = 0,
     stamp,
+    digest,
     documentVersion,
     pageAtCapture;
   function release() {
-    owner = stamp = documentVersion = pageAtCapture = undefined;
+    owner = stamp = digest = documentVersion = pageAtCapture = undefined;
     expires = 0;
   }
   function held() {
@@ -90,20 +92,27 @@ export function ownerControl(session, allowed, touch) {
         timeout: 5000,
       });
       if (
+        !held() || owner !== input.lease ||
         s.page !== page ||
         version !== s.documentVersion ||
         allowed(s).origin !== origin
       )
         throw Error("화면이 바뀌고 있어요. 새로고침해 주세요.");
+      const nextDigest = createHash("sha256").update(jpeg).digest("hex");
+      const same = input.action === "frame" && stamp && pageAtCapture === page &&
+        documentVersion === version && digest === nextDigest;
+      if (!same) stamp = randomUUID();
+      digest = nextDigest;
       pageAtCapture = page;
       documentVersion = version;
-      stamp = randomUUID();
       return {
         origin,
         stamp,
         width: size.width,
         height: size.height,
-        image: jpeg.toString("base64"),
+        ...(same && input.knownStamp === stamp
+          ? { unchanged: true }
+          : { image: jpeg.toString("base64") }),
       };
     },
   };
