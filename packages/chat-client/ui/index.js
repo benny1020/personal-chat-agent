@@ -1,3 +1,5 @@
+import { icon } from "./presentation.js";
+import { ArrowUp } from "./visual-vendor.js";
 import { createChatClient } from "../index.js";
 import {
   applyProgress,
@@ -37,7 +39,10 @@ export function mountChat(container, options) {
   input.rows = 1;
   input.placeholder = labels.input;
   input.setAttribute("aria-label", labels.input);
-  const send = node(doc, "button", "", labels.send);
+  const send = node(doc, "button", "agent-send");
+  send.setAttribute("aria-label", labels.send);
+  send.title = labels.send;
+  send.append(icon(ArrowUp));
   send.type = "submit";
   form.append(input, send);
   root.append(feed, notice, form);
@@ -72,15 +77,17 @@ export function mountChat(container, options) {
       card.append(node(doc, "strong", "", item.title || item.tool));
       if (item.display || item.arguments)
         card.append(node(doc, "p", "", item.display || item.arguments));
+      const actions = node(doc, "div", "agent-approval-actions");
       for (const [value, title] of [
         ["approve", labels.approve],
         ["reject", labels.reject],
       ]) {
-        const button = node(doc, "button", "", title);
+        const button = node(doc, "button", "agent-" + value, title);
         button.type = "button";
         button.onclick = () => decide(value);
-        card.append(button);
+        actions.append(button);
       }
+      card.append(actions);
     }
     return card;
   }

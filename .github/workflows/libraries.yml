@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/**'
       - 'packages/**'
+      - 'scripts/build-chat-visuals.mjs'
       - 'app/mac/**'
       - 'examples/ticket-plugin.ts'
       - 'test/**'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'src/**'
       - 'packages/**'
+      - 'scripts/build-chat-visuals.mjs'
       - 'app/mac/**'
       - 'examples/ticket-plugin.ts'
       - 'test/**'
@@ -37,6 +39,7 @@ jobs:
           node-version: '24'
           cache: 'npm'
       - run: npm ci
+      - run: npm run build:chat-visuals -- --check
       - run: node --test test/api-endpoint.test.mjs
       - name: Locate the runner's Chrome for the installed UI test
         if: runner.os == 'Linux'

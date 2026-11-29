@@ -1,3 +1,5 @@
+import { reveal } from "./presentation.js";
+
 export const koreanLabels = Object.freeze({
   sending: "전송 중",
   received: "전송됨",
@@ -46,6 +48,9 @@ export function renderTranscript(
   const existing = new Map(
     Array.from(feed.children, (el) => [el.dataset.key, el]),
   );
+  const space = state.organizer?.active ?? "";
+  const continuing = feed.dataset.space === space;
+  feed.dataset.space = space;
   let index = 0;
   function row(key, make, text) {
     let el = existing.get(key);
@@ -53,21 +58,15 @@ export function renderTranscript(
     if (el) existing.delete(key);
     else {
       el = make();
-      el.classList.add("fresh");
       el.dataset.key = key;
     }
     if (text !== undefined && el.textContent !== text) {
       el.textContent = text;
-      if (
-        mounted &&
-        el.classList.contains("delivery") &&
-        doc.defaultView?.matchMedia("(prefers-reduced-motion: no-preference)")
-          .matches
-      )
-        el.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 140 });
+      if (mounted && el.classList.contains("delivery")) reveal(el, { fadeOnly: true });
     }
     if (feed.children[index] !== el)
       feed.insertBefore(el, feed.children[index] ?? null);
+    if (!mounted && (continuing || key === "pending")) reveal(el);
     index++;
   }
   function message(key, role, text) {

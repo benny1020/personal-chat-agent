@@ -1,5 +1,15 @@
 import { applyProgress, bindEnter, makeTurn, renderTranscript, settleTranscript } from "../node_modules/@personal-assistant/chat-client/ui/transcript.js";
 
+import { icon, reveal } from "../node_modules/@personal-assistant/chat-client/ui/presentation.js";
+import { Archive, ArrowUp, Compass, Menu, MessageCircle, Plus, SlidersHorizontal, UserRound } from "../node_modules/@personal-assistant/chat-client/ui/visual-vendor.js";
+
+const symbols = {
+  chat: MessageCircle, discover: Compass, archive: Archive, settings: UserRound,
+  controls: SlidersHorizontal, menu: Menu, plus: Plus, "send-icon": ArrowUp,
+};
+for (const slot of document.querySelectorAll("[data-icon]"))
+  slot.replaceWith(icon(symbols[slot.dataset.icon]));
+
 const $ = (selector) => document.querySelector(selector);
 const labels = {
   chat: "대화",
@@ -136,7 +146,7 @@ function approval(item) {
   actions.append(
     button(
       item.tool === "browser_handoff" ? "입력 완료 · 계속" : "승인하기",
-      "primary",
+      "primary agent-approve",
       () => perform("decide", item.id, "approve"),
     ),
     button("거절", "secondary", () => perform("decide", item.id, "reject")),
@@ -1018,6 +1028,7 @@ function showOther() {
     managePanel();
   }
 }
+let tabTransition;
 function navigate(next) {
   if (!(next in labels)) return;
   const changed = next !== tab;
@@ -1036,16 +1047,10 @@ function navigate(next) {
   }
   if (tab === "chat") showChat();
   else showOther();
-  if (changed)
-    content.getAnimations().forEach((animation) => animation.cancel());
-  if (changed && !reduced.matches)
-    content.animate(
-      [
-        { opacity: 0.45, transform: "translateY(3px)" },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 185, easing: "ease-out" },
-    );
+  if (changed) {
+    tabTransition?.cancel();
+    tabTransition = reveal(content, { fadeOnly: true });
+  }
   controls();
 }
 async function perform(action, ...args) {

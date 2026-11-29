@@ -20,20 +20,20 @@
           title="대화  ⌘1"
           aria-current="page"
         >
-          <i class="glyph chat"></i>
+          <span data-icon="chat" aria-hidden="true"></span>
         </button>
         <button data-tab="discover" aria-label="둘러보기" title="둘러보기  ⌘2">
-          <i class="glyph discover"></i>
+          <span data-icon="discover" aria-hidden="true"></span>
         </button>
         <button data-tab="archive" aria-label="보관함" title="보관함  ⌘3">
-          <i class="glyph archive"></i>
+          <span data-icon="archive" aria-hidden="true"></span>
         </button>
         <button data-tab="settings" aria-label="내 비서" title="내 비서  ⌘4">
-          <i class="glyph settings"></i>
+          <span data-icon="settings" aria-hidden="true"></span>
         </button>
       </nav>
       <button id="mode" title="맥 연결 설정" aria-label="맥 연결 설정">
-        <i class="glyph controls"></i>
+        <span data-icon="controls" aria-hidden="true"></span>
       </button>
     </aside>
     <main>
@@ -44,7 +44,7 @@
           popovertarget="chat-menu"
           aria-label="채팅 메뉴"
         >
-          <i class="glyph menu"></i><span id="title">대화</span>
+          <span data-icon="menu" aria-hidden="true"></span><span id="title">대화</span>
         </button>
         <button id="profile" aria-label="쪽지 프로필">
           <img src="avatar.png" alt="" /><span>쪽지</span>
@@ -70,7 +70,7 @@
             aria-label="대화 도구"
             title="대화 도구"
           >
-            <i class="glyph plus"></i>
+            <span data-icon="plus" aria-hidden="true"></span>
           </button>
           <textarea
             id="draft" class="agent-chat-input"
@@ -86,7 +86,7 @@
             aria-label="메시지 보내기"
             disabled
           >
-            <i class="glyph send-icon"></i>
+            <span data-icon="send-icon" aria-hidden="true"></span>
           </button>
         </form>
         <div id="tools-menu" popover class="menu-popup">

@@ -9,7 +9,7 @@
 ```sh
 npm pack ./packages/chat-client --pack-destination /tmp
 cd /path/to/your-app
-npm install /tmp/personal-assistant-chat-client-0.4.0.tgz
+npm install /tmp/personal-assistant-chat-client-0.4.1.tgz
 ```
 
 엔진 패키지를 이미 사용하는 앱은 같은 함수를 `@personal-assistant/chat-agent/client`에서 가져올 수 있다. 단독 패키지는 모델 SDK까지 설치할 필요가 없다.

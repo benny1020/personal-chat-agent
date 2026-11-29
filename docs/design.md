@@ -15,7 +15,7 @@
 | 관리 | 내 비서에 연결 상태를 먼저 표시한다. 도구 권한·샌드박스·실행 기록과 직접 조작은 필요할 때 펼친다. | 연결 정보 아래에 기능별로 접힌 행이 있다. 권한을 바꾸거나 실행 기록이 바뀌어도 펼쳐 보던 행을 유지한다. |
 | 빠른 이동 | 하단의 대화·둘러보기·보관함·내 비서, 또는 왼쪽 위의 활동 기록을 연다. | 아이콘 바, 채팅 메뉴, ⌘1부터 ⌘4까지의 단축키를 쓴다. |
 
-모션은 기기의 동작 줄이기 설정을 따른다. 쪽지의 캐릭터와 아이콘은 자체 제작했다. [피클 앱 화면 안내](https://pickle.com/help/start/app-layout) · [뮤즈 맥 공개 화면](https://ai.meta.com/muse/download/)
+모션은 기기의 동작 줄이기 설정을 따른다. 쪽지의 캐릭터와 앱 아이콘은 자체 제작했다. 아이폰의 조작 버튼은 SF Symbols, 웹과 맥 앱의 조작 버튼은 Lucide를 쓴다. [피클 앱 화면 안내](https://pickle.com/help/start/app-layout) · [뮤즈 맥 공개 화면](https://ai.meta.com/muse/download/)
 
 ## 승인 버튼으로 가능한 일
 
@@ -42,6 +42,21 @@
 | [맥 서비스](../app/mac/) | 기기 연결, 대화 상태, 승인 처리, SQLite 메모 저장 |
 
 기능을 추가할 때는 모델이 제안한 작업을 맥 서비스가 보관하고, 두 앱은 같은 작업 내용을 표시한다. 예를 들어 예약 실행기는 예약 후보·확정 조건·최종 결과를 반환해야 한다. 그래야 아이폰에서 승인한 후 맥에서 같은 예약 결과를 확인할 수 있다.
+
+## 웹과 Electron에 적용한 오픈소스
+
+2026년 11월 29일에 GitHub의 별 수와 최근 푸시, 각 프로젝트의 공식 사용법을 확인했다. 이 프로젝트의 웹 UI는 일반 DOM에 붙이며 Electron은 오프라인에서도 실행된다.
+
+| 후보 | GitHub 별 | 적용 판단 |
+| --- | ---: | --- |
+| [Lucide](https://github.com/lucide-icons/lucide) | 26,082 | 사이드바, 메뉴와 입력창에 쓰는 벡터 아이콘 8개를 선택했다. 작은 창과 고배율 디스플레이에서도 같은 선 굵기를 유지한다. |
+| [Motion](https://github.com/motiondivision/motion) | 35,791 | 프레임워크 독립형 `motion/mini`를 사용한다. 새 말풍선·승인 카드·읽음·탭 전환에만 짧게 적용한다. |
+| [AutoAnimate](https://github.com/formkit/auto-animate) | 13,982 | 자식 요소 추가·삭제·이동을 관찰하는 방식이다. 이 채팅은 저장된 기록 복원과 실제 새 답변에 서로 다른 동작이 필요해 표시 시점을 직접 제어했다. |
+| [Radix Primitives](https://github.com/radix-ui/primitives) | 19,645 | React용 접근성 컴포넌트다. 공통 위젯은 일반 웹·Electron·React에서 같은 DOM 모듈을 사용한다. |
+
+Lucide 1.84.0은 11월 29일, Motion 14.14.0은 11월 13일 npm에 게시된 버전이다. 두 패키지에서 실제 쓰는 코드만 묶은 ES 모듈은 10,177바이트, gzip 4,032바이트다. 브라우저는 배포 파일을 그대로 읽으며 CDN이나 아이콘 폰트를 요청하지 않는다. 버전을 올린 뒤 저장소에서 `npm run build:chat-visuals`를 실행하면 모듈과 라이선스가 함께 갱신된다. CI가 배포 파일의 재현성을 검사한다. [Lucide 사용법](https://github.com/lucide-icons/lucide/blob/main/docs/guide/lucide/getting-started.md) · [Motion mini 사용법](https://motion.dev/docs/animate) · [선택한 코드와 빌드 설정](../scripts/build-chat-visuals.mjs)
+
+짧은 승인 카드는 내용 폭에 맞춘다. 승인과 거절은 각각 최소 44px(웹·맥) 또는 44pt(아이폰) 높이로 누를 수 있고, 아이폰에서 글자를 키우면 버튼이 다음 줄에 들어간다. 브라우저 인계에서는 먼저 누를 ‘브라우저 열기’를 강조한다. [맥 승인 화면](desktop-approval.png) · [아이폰 승인 화면](approval-preview.png) · [시뮬레이터 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46260304601)
 
 ## 읽음과 답장 모션
 

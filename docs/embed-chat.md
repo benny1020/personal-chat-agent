@@ -19,7 +19,7 @@ npm install /path/to/personal-chat-agent/packages/chat-client
 다른 기기나 CI에 고정 버전을 설치할 때는 [패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 **library-packages**를 내려받아 압축을 푼다. 앱 디렉터리에서 다음 명령으로 클라이언트 하나를 설치한다. 비공개 저장소의 배포 파일이다.
 
 ```sh
-npm install /path/to/personal-assistant-chat-client-0.4.0.tgz
+npm install /path/to/personal-assistant-chat-client-0.4.1.tgz
 ```
 
 이미 `@personal-assistant/chat-agent`를 설치했다면 추가 설치 없이 `@personal-assistant/chat-agent/ui`와 `@personal-assistant/chat-agent/ui.css`에서 같은 화면을 가져올 수 있다.

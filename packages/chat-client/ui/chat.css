@@ -116,7 +116,14 @@
   padding-inline: 0.8rem;
   cursor: pointer;
 }
-.agent-chat .agent-composer button {
+.agent-icon { display: block; flex: none; }
+.agent-chat .agent-send {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  flex: none;
   background: var(--chat-ink, CanvasText);
   color: var(--chat-paper, Canvas);
 }
@@ -132,13 +139,33 @@
   min-inline-size: 0;
   margin: 0;
   align-self: flex-start;
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--chat-line, light-dark(#ddd, #555));
-  border-radius: 1rem;
+  max-width: min(100%, 28rem);
+  inline-size: fit-content;
+  padding: .75rem .875rem .4rem;
+  border: 0;
+  background: var(--chat-surface, light-dark(#f2f2f2, #2a2a2a));
+  border-radius: 1.125rem;
 }
-.agent-approval p {
-  margin: 0.4rem 0;
+.agent-approval > strong { font-weight: 600; }
+.agent-approval > p {
+  margin: .3rem 0;
+  font-size: .9375em;
+  color: var(--chat-muted, light-dark(#595959, #b8b8b8));
 }
+.agent-approval-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin-top: .35rem; }
+.agent-chat .agent-approval-actions button {
+  font-size: .875em; min-width: 2.75rem; min-height: 2.75rem; max-width: 100%;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.agent-feed .agent-approve {
+  border-block: 5px solid transparent;
+  border-radius: 999px;
+  background: var(--chat-ink, CanvasText) padding-box;
+  color: var(--chat-paper, Canvas);
+  font-weight: 600;
+}
+.agent-chat .agent-reject { color: var(--chat-muted, light-dark(#595959, #b8b8b8)); }
+.agent-chat > .agent-feed > :first-child { margin-block-start: auto; }
 .agent-chat .agent-notice {
   font-size: var(--chat-caption-size, 0.75rem);
 }
@@ -146,9 +173,6 @@
   text-decoration: underline;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .agent-feed .fresh {
-    animation: agent-chat-arrive 0.16s ease-out;
-  }
   .agent-feed .typing-dot {
     animation: agent-chat-pulse 1.08s ease-in-out infinite;
   }
@@ -169,15 +193,5 @@
   20% {
     opacity: 1;
     transform: translateY(-0.3rem);
-  }
-}
-@keyframes agent-chat-arrive {
-  from {
-    opacity: 0.35;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
   }
 }

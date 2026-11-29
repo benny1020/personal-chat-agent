@@ -11,6 +11,8 @@ const ui = import.meta.resolve("@personal-assistant/chat-client/ui");
 const sources = new Map([
   ["/index.js", import.meta.resolve("@personal-assistant/chat-client")],
   ["/ui/index.js", ui],
+  ["/ui/presentation.js", new URL("presentation.js", ui)],
+  ["/ui/visual-vendor.js", new URL("visual-vendor.js", ui)],
   ["/ui/transcript.js", new URL("transcript.js", ui)],
   ["/ui.css", import.meta.resolve("@personal-assistant/chat-client/ui.css")],
 ]);
@@ -102,6 +104,15 @@ try {
     headless: true,
   });
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.addInitScript(() => {
+    window.animatedRows = [];
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      if (this.closest(".agent-feed")) window.animatedRows.push(this.dataset.key);
+      return original.apply(this, args);
+    };
+  });
   await page.goto("http://127.0.0.1:" + server.address().port);
   await page.evaluate(() => Promise.all([chat.ready, second.ready]));
   const app = page.locator("main"),
@@ -127,7 +138,15 @@ try {
   );
   assert.equal(await dots.count(), 0);
   finish.resolve();
-  await app.getByRole("button", { name: "승인하기" }).click();
+  const approve = app.getByRole("button", { name: "승인하기" });
+  await approve.waitFor();
+  const card = await app.locator(".agent-approval").boundingBox();
+  assert.ok(card.width < 304 && card.x >= 0 && card.x + card.width <= 320);
+  assert.ok((await approve.boundingBox()).height >= 44);
+  assert.ok(await app.getByRole("button", { name: "보내기" }).locator("svg[aria-hidden=true]").count());
+  assert.deepEqual(await page.evaluate(() => animatedRows), []);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await approve.click();
   await app.getByText("완료", { exact: true }).waitFor();
   assert.ok(await bubble.evaluate((el) => el.isConnected));
   await input.fill("연결 오류 확인");
@@ -141,6 +160,7 @@ try {
   await app.getByText("완료", { exact: true }).waitFor();
   assert.equal(sends, 2);
   assert.equal(decisions, 1);
+  await page.waitForFunction(() => animatedRows.includes("msg-three"));
   await page.evaluate(() => chat.destroy());
   assert.equal(await app.locator(".agent-chat").count(), 0);
   await page.evaluate(async () => {
@@ -148,6 +168,12 @@ try {
   });
   await page.locator("aside").getByText("완료", { exact: true }).waitFor();
   await page.evaluate(() => second.destroy());
+  // A fresh mount restores history immediately, including when motion is enabled.
+  await page.reload();
+  await page.evaluate(() => Promise.all([chat.ready, second.ready]));
+  await page.locator("main").getByText("완료", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => animatedRows), []);
+  await page.evaluate(() => { chat.destroy(); second.destroy(); });
   console.log("Verified installed chat UI in Chromium");
 } finally {
   gate.resolve();
