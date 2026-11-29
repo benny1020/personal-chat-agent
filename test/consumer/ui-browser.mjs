@@ -291,6 +291,40 @@ try {
     return el.scrollHeight - el.clientHeight - el.scrollTop < 4;
   });
   await page.evaluate(() => chat.destroy());
+  // Playwright's mobile viewport has no OS keyboard. Exercise the visual-only
+  // resize (unchanged layout viewport) and the older textarea sizing fallback.
+  const keyboardLayout = await page.evaluate(async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    const viewport = Object.assign(new EventTarget(), {height: innerHeight, offsetTop: 0, scale: 1});
+    const supports = CSS.supports.bind(CSS);
+    Object.defineProperty(window, "visualViewport", {configurable: true, value: viewport});
+    CSS.supports = (...args) => args[0] === "field-sizing" ? false : supports(...args);
+    const {mountChat} = await import("/ui/index.js");
+    const target = document.querySelector("main");
+    const chat = mountChat(target, {client: {state: async () => fixture.state}, refreshIntervalMs: 0});
+    try {
+      await chat.ready;
+      const root = target.querySelector(".agent-chat");
+      const input = root.querySelector("textarea");
+      input.style.fieldSizing = "fixed";
+      input.focus({preventScroll: true});
+      const single = input.offsetHeight;
+      input.value = "첫 줄\n둘째 줄\n셋째 줄\n넷째 줄";
+      input.dispatchEvent(new Event("input"));
+      viewport.height = 240;
+      viewport.dispatchEvent(new Event("resize"));
+      const result = {single, multiline: input.offsetHeight, bottom: input.getBoundingClientRect().bottom};
+      viewport.height = innerHeight;
+      viewport.dispatchEvent(new Event("resize"));
+      return {...result, restored: root.style.maxHeight === ""};
+    } finally {
+      chat.destroy();
+      CSS.supports = supports;
+      Object.defineProperty(window, "visualViewport", descriptor);
+    }
+  });
+  assert.ok(keyboardLayout.multiline > keyboardLayout.single);
+  assert.ok(keyboardLayout.bottom <= 241 && keyboardLayout.restored);
   console.log("Verified installed chat UI in", mobile ? "mobile WebKit" : "Chromium");
 } finally {
   gate.resolve();

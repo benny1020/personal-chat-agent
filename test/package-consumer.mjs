@@ -48,6 +48,9 @@ try {
   if (process.env.JJOKJI_TEST_CHROME) {
     node(consumer, 'ui-browser.mjs', createRequire(import.meta.url).resolve('playwright-core'));
   }
+  if (process.env.JJOKJI_TEST_WEBKIT) {
+    node(consumer, 'ui-browser.mjs', createRequire(import.meta.url).resolve('playwright-core'), 'webkit');
+  }
   install(archive('packages/chat-core'), 'zod@' + manifest.dependencies.zod);
   node(consumer, tsc, ...compiler, 'ticket-plugin.ts');
   node(consumer, 'installed.mjs', 'core');
