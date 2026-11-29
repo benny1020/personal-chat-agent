@@ -124,7 +124,7 @@
   height: 2.75rem;
   padding: 0;
   flex: none;
-  background: var(--chat-ink, CanvasText);
+  background: var(--chat-action, var(--chat-ink, CanvasText));
   color: var(--chat-paper, Canvas);
 }
 .agent-chat button:disabled {
@@ -160,7 +160,7 @@
 .agent-feed .agent-approve {
   border-block: 5px solid transparent;
   border-radius: 999px;
-  background: var(--chat-ink, CanvasText) padding-box;
+  background: var(--chat-action, var(--chat-ink, CanvasText)) padding-box;
   color: var(--chat-paper, Canvas);
   font-weight: 600;
 }

@@ -5,6 +5,8 @@ public struct AgentChatTheme {
     public var caption: Font = .caption
     public var muted: Color = .secondary
     public var surface: Color = .secondary.opacity(0.10)
+    public var action: Color = .primary
+    public var actionForeground: Color?
     public var outgoing: Color = .accentColor.opacity(0.20)
     public var lineSpacing: CGFloat = 2
 

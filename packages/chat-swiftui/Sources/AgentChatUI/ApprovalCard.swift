@@ -51,9 +51,9 @@ public struct AgentChatApprovalCard<Preview: View>: View {
     private func action(_ label: LocalizedStringKey, primary: Bool, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
             Text(label).font(.subheadline.weight(primary ? .semibold : .regular))
-                .foregroundStyle(primary ? (scheme == .dark ? Color.black : .white) : theme.muted)
+                .foregroundStyle(primary ? (theme.actionForeground ?? (scheme == .dark ? Color.black : .white)) : theme.muted)
                 .padding(.horizontal, primary ? 14 : 10).padding(.vertical, 7)
-                .background(primary ? Color.primary : .clear, in: Capsule())
+                .background(primary ? theme.action : .clear, in: Capsule())
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }

@@ -63,7 +63,6 @@ struct ContentView: View {
         .animation(motion, value: shelf)
         .background(Ink.paper.ignoresSafeArea()).foregroundStyle(Ink.text)
         .environment(\.agentChatTheme, Ink.chatTheme)
-        .tint(Ink.text)
         .preferredColorScheme(.light)
         .accessibilityHidden(panel == .history)
         .overlay(alignment: .leading) {
@@ -74,7 +73,7 @@ struct ContentView: View {
                         .ignoresSafeArea().onTapGesture { panel = nil }.accessibilityHidden(true)
                     if panel == .history {
                         history.frame(width: width).frame(maxHeight: .infinity)
-                            .background(Color.white).shadow(color: .black.opacity(0.10), radius: 14)
+                            .background(Ink.paper).shadow(color: .black.opacity(0.10), radius: 14)
                             .transition(.move(edge: .leading))
                     }
                 }.animation(motion, value: panel == .history)
@@ -113,7 +112,7 @@ struct ContentView: View {
             Button { typing = false; shelf = .me } label: {
                 HStack(spacing: 5) {
                     Companion().frame(width: 31, height: 31)
-                        .background(Color(uiColor: Ink.mimiAccent(book.state.organizer?.profile?.color)).opacity(0.09))
+                        .background(Color(uiColor: Ink.mimiAccent(book.state.organizer?.profile?.color)).opacity(0.58))
                         .clipShape(Circle())
                     Text(book.state.organizer?.profile?.name ?? "쪽지").font(.subheadline.weight(.semibold))
                 }.frame(minHeight: 44)
@@ -138,7 +137,7 @@ struct ContentView: View {
                     Image(systemName: item.icon + (shelf == item ? ".fill" : ""))
                         .font(.system(size: 19, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .foregroundStyle(shelf == item ? Ink.text : Ink.muted)
+                        .foregroundStyle(shelf == item ? Ink.action : Ink.muted)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(item.rawValue)
                     .accessibilityIdentifier("tab." + item.id.rawValue)
@@ -494,10 +493,10 @@ struct ConnectionSheet: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text("맥 주소").font(.subheadline.bold())
                     TextField("https://", text: $address).textContentType(.URL).autocorrectionDisabled()
-                        .textFieldStyle(.plain).padding(13).background(Color(white: 0.95), in: RoundedRectangle(cornerRadius: 12))
+                        .textFieldStyle(.plain).padding(13).background(Ink.surface, in: RoundedRectangle(cornerRadius: 12))
                     Text("연결 키").font(.subheadline.bold()).padding(.top, 6)
                     SecureField("맥에서 받은 연결 키", text: $key).textFieldStyle(.plain).padding(13)
-                        .background(Color(white: 0.95), in: RoundedRectangle(cornerRadius: 12))
+                        .background(Ink.surface, in: RoundedRectangle(cornerRadius: 12))
                 }
                 if let error = book.error { Text(error).font(.footnote).foregroundStyle(.red) }
                 Button(book.working ? "연결 중…" : "연결 확인") {

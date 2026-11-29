@@ -929,7 +929,7 @@ function showOther() {
       const palette = element("select");
       palette.setAttribute("aria-label", "캐릭터 색");
       for (const [id, label] of [
-        ["leaf", "풀잎"],
+        ["leaf", "밀크티"],
         ["berry", "산딸기"],
         ["sky", "하늘"],
       ])

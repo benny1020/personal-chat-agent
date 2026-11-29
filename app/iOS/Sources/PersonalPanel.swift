@@ -73,7 +73,7 @@ struct CompanionRoom: UIViewRepresentable {
     let floor = SCNNode(geometry: SCNCylinder(radius: 1.6, height: 0.09))
     floor.name = "stage"
     floor.position.y = -0.96
-    floor.geometry?.firstMaterial?.diffuse.contents = UIColor.systemGray5
+    floor.geometry?.firstMaterial?.diffuse.contents = Ink.mimiAccent(color)
     scene.rootNode.addChildNode(floor)
     let camera = SCNNode()
     camera.camera = SCNCamera()
@@ -135,7 +135,7 @@ struct ProfilePanel: View {
           }
           TextField("비서 이름", text: $name)
           Picker("캐릭터 색", selection: $color) {
-            Text("풀잎").tag("leaf")
+            Text("밀크티").tag("leaf")
             Text("산딸기").tag("berry")
             Text("하늘").tag("sky")
           }.pickerStyle(.segmented)

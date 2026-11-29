@@ -23,6 +23,6 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
         _notebook = StateObject(wrappedValue: Notebook())
     }
     var body: some Scene {
-        WindowGroup { ContentView(book: notebook) }
+        WindowGroup { ContentView(book: notebook).tint(Ink.action) }
     }
 }

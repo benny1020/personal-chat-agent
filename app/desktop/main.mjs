@@ -30,7 +30,7 @@ function showWindow() {
     show: false,
     title: "쪽지",
     titleBarStyle: "hiddenInset",
-    backgroundColor: "#fcfcfc",
+    backgroundColor: "#fffcf8",
     webPreferences: {
       preload,
       contextIsolation: true,

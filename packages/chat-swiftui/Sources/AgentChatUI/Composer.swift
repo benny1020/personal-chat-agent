@@ -27,8 +27,8 @@ public struct AgentChatComposer<Leading: View>: View {
                 .modifier(ChatBodyStyle()).textFieldStyle(.plain).lineLimit(1...5).focused(focus ?? $localFocus)
                 .frame(minHeight: 44).accessibilityIdentifier("draft")
             Button(action: onSend) {
-                Image(systemName: "arrow.up").font(.headline.weight(.bold)).foregroundStyle(colorScheme == .dark ? Color.black : .white)
-                    .frame(width: 34, height: 34).background(Color.primary.opacity(enabled ? 1 : 0.62), in: Circle())
+                Image(systemName: "arrow.up").font(.headline.weight(.bold)).foregroundStyle(theme.actionForeground ?? (colorScheme == .dark ? Color.black : .white))
+                    .frame(width: 34, height: 34).background(theme.action.opacity(enabled ? 1 : 0.62), in: Circle())
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!enabled).accessibilityLabel("메시지 보내기").accessibilityIdentifier("send")
         }.padding(3).background(theme.surface, in: RoundedRectangle(cornerRadius: 24))

@@ -1,17 +1,21 @@
 :root {
   color-scheme: light;
-  --canvas: #fff;
-  --paper: white;
-  --ink: #111;
-  --quiet: #595959;
-  --line: #e9e9e9;
-  --surface: #f2f2f2;
-  --mine: #c3e6fa;
-  --blue: #0866ff;
+  --canvas: #fffcf8;
+  --paper: #fff;
+  --ink: #443431;
+  --quiet: #6e5d52;
+  --line: #e6d9cc;
+  --surface: #f5eee6;
+  --mine: #ebd2b9;
+  --mimi-accent: #ddc6b2;
+  --action: #795537;
+  accent-color: var(--action);
+  caret-color: var(--action);
   --column: min(calc(100% - 64px), 650px);
   --chat-outgoing: var(--mine);
   --chat-surface: var(--surface);
   --chat-muted: var(--quiet);
+  --chat-action: var(--action);
   background: var(--canvas);
   color: var(--ink);
 }
@@ -41,11 +45,12 @@ button:disabled {
   cursor: default;
   opacity: 0.45;
 }
+select:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--action);
   outline-offset: 2px;
 }
 [hidden] {
@@ -57,7 +62,7 @@ aside {
   align-items: center;
   flex-direction: column;
   padding: 94px 0 12px;
-  background: #fff;
+  background: var(--canvas);
   -webkit-app-region: drag;
 }
 button,
@@ -81,10 +86,11 @@ nav button,
 }
 nav button:hover,
 #mode:hover {
-  background: #f6f6f6;
+  background: var(--surface);
 }
 nav button[aria-current] {
-  background: #eee;
+  background: var(--surface);
+  color: var(--action);
 }
 #mode {
   margin-top: auto;
@@ -211,7 +217,7 @@ body[data-view="chat"] #content {
 .panel {
   margin-top: 12px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--canvas);
   border-radius: 16px;
   padding: 16px;
 }
@@ -231,7 +237,7 @@ body[data-view="chat"] #content {
   max-width: min(100%, 470px);
   margin: 2px 0;
   border: none;
-  background: #f5f6f6;
+  background: var(--surface);
   padding: 12px 14px 6px;
 }
 .approval h3 { margin: 0; font-weight: 600; }
@@ -254,7 +260,7 @@ body[data-view="chat"] #content {
   font-weight: 550;
 }
 .primary {
-  background: var(--blue);
+  background: var(--action);
   color: #fff;
 }
 .secondary {
@@ -269,11 +275,11 @@ footer {
   gap: 4px;
   padding: 6px 8px;
   border-radius: 25px;
-  background: #f5f6f7;
+  background: var(--surface);
   border: 1px solid transparent;
 }
 #message-form:focus-within {
-  border-color: #d9dce0;
+  border-color: var(--action);
 }
 #message-form button {
   width: 36px;
@@ -286,8 +292,10 @@ footer {
 #message-form button:hover:enabled {
   background: var(--surface);
 }
-#message-form #send { background: var(--ink); color: var(--paper); }
+#message-form #send { background: var(--action); color: var(--paper); }
 #message-form #send:disabled { background: var(--line); color: var(--quiet); opacity: 1; }
+textarea::placeholder { color: var(--quiet); opacity: 1; }
+::selection { color: var(--ink); background: var(--mine); }
 #add { color: var(--quiet); }
 #add {
   anchor-name: --tools;
@@ -330,7 +338,7 @@ textarea {
   gap: 4px;
 }
 .recipe:hover {
-  background: #f7f7f7;
+  background: var(--surface);
 }
 .recipe span {
   color: var(--quiet);
@@ -456,17 +464,17 @@ textarea {
 
 .companion-room {
   display: grid; place-items: center; min-height: 134px; perspective: 420px; border-radius: 14px;
-  background: radial-gradient(ellipse at 50% 85%, var(--mimi-accent, #dcebdc), #faf9f6 75%);
+  background: radial-gradient(ellipse at 50% 85%, var(--mimi-accent), var(--canvas) 75%);
 }
 .mimi-figure { height: 104px; position: relative; transition: transform .32s ease-out; }
 .mimi-figure img { height: 100%; display: block; }
 .companion-room:active .mimi-figure, .companion-room:focus-visible .mimi-figure { transform: rotateY(24deg) translateY(-4px); }
-.tone-berry { --mimi-accent: #efd4db; }
-.tone-sky { --mimi-accent: #cce7ed; }
-#profile img { border-radius: 50%; background: var(--mimi-accent, #edf4eb); }
+.tone-berry { --mimi-accent: #e5c4c6; }
+.tone-sky { --mimi-accent: #c9dbdf; }
+#profile img { border-radius: 50%; background: color-mix(in srgb, var(--mimi-accent) 58%, var(--canvas)); }
 .mimi-figure:is(.form-hare, .form-fox)::before, .mimi-figure:is(.form-hare, .form-fox)::after {
   content: ""; position: absolute; top: -3%; left: 28%; height: 14%; width: 6%;
-  background: var(--mimi-accent, #c1dfbb); border: 1px solid #0002; border-radius: 70%; transform: rotate(-12deg);
+  background: var(--mimi-accent); border: 1px solid #0002; border-radius: 70%; transform: rotate(-12deg);
 }
 .mimi-figure:is(.form-hare, .form-fox)::after { left: 48%; transform: rotate(12deg); }
 .mimi-figure.form-fox::before, .mimi-figure.form-fox::after { top: 1%; height: 9%; width: 8%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
