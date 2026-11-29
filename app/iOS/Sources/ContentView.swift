@@ -35,6 +35,10 @@ struct ContentView: View {
     @State private var followingReply = true
     @State private var outgoing: String?
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
+    private var showsTyping: Bool {
+        book.partial.isEmpty && book.activity == nil &&
+            (book.delivery == "읽음" || book.decidingId != nil || book.state.replying == true)
+    }
     private var lastItem: String {
         book.state.approvals.last?.id ?? outgoing ?? book.state.messages.last?.id ?? ""
     }
@@ -167,7 +171,7 @@ struct ContentView: View {
                             }
                             if let activity = book.activity {
                                 Text(activity).font(.footnote).foregroundStyle(Ink.muted)
-                            } else if book.partial.isEmpty && (book.delivery == "읽음" || book.decidingId != nil || book.state.replying == true) {
+                            } else if showsTyping {
                                 ReplyIndicator().transition(.opacity)
                             }
                             Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
@@ -180,6 +184,9 @@ struct ContentView: View {
                 .coordinateSpace(name:"chatScroll")
                 .simultaneousGesture(DragGesture(minimumDistance:12).onChanged { if $0.translation.height > 12 { followingReply = false } })
                 .onPreferenceChange(EndVisible.self) { if $0 { followingReply = true } }
+                .onChange(of: showsTyping) { _, visible in
+                    if followingReply && visible { reader.scrollTo("end", anchor: .bottom) }
+                }
                 .onChange(of: book.partial) { _, value in
                     if followingReply && !value.isEmpty { reader.scrollTo("end",anchor:.bottom) }
                 }

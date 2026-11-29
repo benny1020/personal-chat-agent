@@ -197,6 +197,7 @@ test(
       await page.locator("#token").fill(token);
       await page.getByRole("button", { name: "연결하기", exact: true }).click();
       await page.getByRole("button", { name: "대화", exact: true }).click();
+      await page.emulateMedia({reducedMotion: "no-preference"});
       await page.locator("#draft").fill("일정을 알려 줘");
       await page.locator("#draft").press("Enter");
       let sentBubble, replyBubble;
@@ -204,13 +205,17 @@ test(
         const dots = page.getByRole("status", {name: "답장 작성 중"});
         await dots.waitFor();
         assert.equal(await dots.locator(".typing-dot").count(), 3);
+        assert.ok(await dots.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          const viewport = document.querySelector("#scroll").getBoundingClientRect();
+          return bounds.bottom <= viewport.bottom + 1 && bounds.top >= viewport.top;
+        }), "the dots stay above the composer after sending into a long chat");
         assert.equal(await page.locator(".delivery").innerText(), "읽음");
         assert.ok(await dots.locator("span").first().evaluate(el => el.getAnimations().length > 0));
         if (process.env.JJOKJI_TYPING_SCREENSHOT)
           await page.screenshot({path: process.env.JJOKJI_TYPING_SCREENSHOT});
         await page.emulateMedia({reducedMotion: "reduce"});
         assert.equal(await dots.locator("span").first().evaluate(el => el.getAnimations().length), 0);
-        await page.emulateMedia({reducedMotion: "no-preference"});
         beforeText.resolve();
         await page
           .getByText(chunks[0], { exact: true })

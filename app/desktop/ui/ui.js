@@ -231,7 +231,7 @@ function showChat() {
   if (scrollToLatest) {
     scroller.scrollTo({
       top: scroller.scrollHeight,
-      behavior: reduced.matches ? "instant" : "smooth",
+      behavior: reduced.matches || pending || decidingId ? "instant" : "smooth",
     });
     scrollToLatest = false;
   }

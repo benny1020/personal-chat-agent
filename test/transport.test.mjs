@@ -13,12 +13,17 @@ test(
     const gate = Promise.withResolvers(),
       first = Promise.withResolvers();
     t.after(() => gate.resolve());
+    const received = Promise.withResolvers(), startModel = Promise.withResolvers();
+    t.after(() => startModel.resolve());
     const chunks = ['안녕', '하세요 🌿'];
-    const model = streamModel(() => ({
-      chunks,
-      output: textReply(chunks.join('')),
-      afterFirst: () => gate.promise,
-    }));
+    const model = streamModel(async () => {
+      await startModel.promise;
+      return {
+        chunks,
+        output: textReply(chunks.join('')),
+        afterFirst: () => gate.promise,
+      };
+    });
     const token = randomUUID();
     const server = createService({ token, model });
     server.listen(0, '127.0.0.1');
@@ -43,7 +48,10 @@ test(
     const id = randomUUID();
     const pending = client.send('인사', {
       id,
-      onReceipt: (r) => receipts.push(r),
+      onReceipt: (r) => {
+        receipts.push(r);
+        if (r.status === 'received') received.resolve();
+      },
       onEvent: (e) => {
         if (e.type === 'text') {
           text += e.delta;
@@ -52,11 +60,17 @@ test(
       },
     });
     try {
+      await received.promise;
+      const queued = await client.state();
+      assert.equal(queued.messages[0].readAt, null);
+      assert.equal(queued.replying, false);
+      startModel.resolve();
       assert.equal(await first.promise, '안녕');
       assert.deepEqual(receipts.map(r => r.status), ['received', 'read']);
       assert.equal(receipts[0].messageId, receipts[1].messageId);
       assert.equal((await client.state()).busy, true);
     } finally {
+      startModel.resolve();
       gate.resolve();
     }
     const state = await pending;
