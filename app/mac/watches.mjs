@@ -18,6 +18,12 @@ export function startWatches(store, options, changed, notify, runAction) {
           if (Date.now() > job.until_at) {
             status = "expired";
             message = "실행 기한이 지났어요.";
+          } else if (
+            store.mode("schedule_action") === "off" ||
+            store.mode(job.tool) === "off"
+          ) {
+            status = "blocked";
+            message = "예약한 작업의 권한이 꺼져 있어요.";
           } else {
             const result = await runAction(job);
             message = job.title + " · " + JSON.stringify(result).slice(0, 1300);

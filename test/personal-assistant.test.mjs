@@ -809,3 +809,42 @@ test("a Gmail reply binds the approved address and subject to the original threa
     /In-Reply-To: <original@service.example>/,
   );
 });
+
+test("revoking a queued action stops it before the provider receives a request", async (t) => {
+  const { startWatches } = await import("../app/mac/watches.mjs");
+  const db = openStore(":memory:", [
+    { id: "mail_send", title: "메일", scope: "테스트", initial: "ask" },
+  ]);
+  t.after(() => db.close());
+  db.organizer.scheduleAction({
+    title: "메일",
+    tool: "mail_send",
+    args: {},
+    at: new Date().toISOString(),
+    expires: after(10000),
+  });
+  db.policy("mail_send", "off");
+  let calls = 0;
+  const updated = Promise.withResolvers();
+  const stop = startWatches(
+    db,
+    {},
+    () => updated.resolve(),
+    undefined,
+    async () => {
+      calls++;
+    },
+  );
+  const time = setTimeout(
+    () => updated.reject(Error("worker timed out")),
+    7000,
+  );
+  try {
+    await updated.promise;
+    assert.equal(calls, 0);
+    assert.equal(db.organizer.list().jobs[0].status, "blocked");
+  } finally {
+    clearTimeout(time);
+    await stop();
+  }
+});
