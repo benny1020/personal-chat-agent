@@ -366,13 +366,15 @@ struct ContentView: View {
                     }
                 }
                 if book.state.pushAvailable == true {
-                    Button("이 아이폰에서 작업 알림 받기") {
+                    if book.state.phoneAlertsEnabled == true {
+                        Button("작업 알림 끄기"){Task {if await book.manage(["action":"phoneAlerts","device":""]){UIApplication.shared.unregisterForRemoteNotifications()}}}
+                    }else {Button("이 아이폰에서 작업 알림 받기") {
                         Task {
                             if (try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound])) == true {
                                 UIApplication.shared.registerForRemoteNotifications()
                             } else { book.error="설정에서 쪽지 알림을 허용해 주세요." }
                         }
-                    }
+                    }}
                 }
                 if let allowance=book.state.allowance {SpendingPanel(book:book,allowance:allowance)}
                 if let sites=book.state.savedSites, !sites.isEmpty {DisclosureGroup("기억한 사이트 로그인"){ForEach(sites,id:\.self){origin in Button(origin+" 연결 지우기"){Task {_ = await book.manage(["action":"sessionForget","origin":origin])}}}}}

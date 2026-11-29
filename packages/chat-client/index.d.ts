@@ -68,8 +68,10 @@ export interface ChatState {
   }[];
   notes?: { id: string; text: string; source?: string; updatedAt?: string }[];
   connections?: { model: string; google: boolean; shop: string | null };
-  contacts?: { id: string; name: string; shared: string[] }[];
+  contacts?: { id: string; name: string; shared: string[]; room?: boolean }[];
+  guests?: { contact: string; avatar: AssistantProfile }[];
   savedSites?: string[];
+  phoneAlertsEnabled?: boolean;
   pushAvailable?: boolean;
   chatAvailable?: boolean;
   allowance?: {

@@ -491,6 +491,7 @@ export function createService({
       : null,
     organizer: store.organizer.list(),
     pushAvailable: Boolean(notify),
+    phoneAlertsEnabled: Boolean(store.organizer.device()),
     contacts: directory.list(),
     guests: directory.room.guests(),
     messages: store.messages(),

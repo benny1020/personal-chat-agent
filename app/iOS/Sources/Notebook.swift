@@ -62,6 +62,7 @@ struct NotebookState: Codable {
     var sandbox: SandboxInfo?
     var browser: WorkBrowser?
     var chatAvailable: Bool?
+    var phoneAlertsEnabled:Bool?
     var pushAvailable: Bool?
     var messages: [Entry] = []
     var approvals: [Permission] = []

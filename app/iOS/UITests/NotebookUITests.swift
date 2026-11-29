@@ -166,6 +166,25 @@ final class NotebookUITests: XCTestCase {
         print("JJOKJI_HANDOFF_END \(Date().timeIntervalSince1970)")
     }
 
+    @MainActor func testProfileCollectionInConnectedApp() {
+        let app=XCUIApplication()
+        app.launchArguments += ["-ui-test","-AppleLanguages","(ko)","-AppleLocale","ko_KR"]
+        app.launch()
+        app.buttons["tab.내 비서"].tap()
+        app.buttons["맥 연결하기"].tap()
+        let address=app.textFields.firstMatch;address.tap();address.typeText("http://127.0.0.1:49317")
+        let key=app.secureTextFields.firstMatch;key.tap();key.typeText("ios-simulator-fixture-key-0000000000")
+        app.buttons["연결 확인"].tap()
+        XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
+        let room=app.buttons["비서의 방"];XCTAssertTrue(room.waitForExistence(timeout:5));room.tap()
+        let fox=app.buttons["여우"];XCTAssertTrue(fox.waitForExistence(timeout:5));fox.tap()
+        let add=app.buttons["내 컬렉션에 담기"];if add.exists {add.tap()}
+        let save=app.buttons["프로필 저장"]
+        if !save.isHittable {app.scrollViews.firstMatch.swipeUp()}
+        XCTAssertTrue(save.isEnabled);save.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout:5))
+    }
+
     @MainActor func testVoiceSheetOpensOnRequest() {
         let app=XCUIApplication()
         app.launchArguments += ["-ui-test","-AppleLanguages","(ko)","-AppleLocale","ko_KR"]

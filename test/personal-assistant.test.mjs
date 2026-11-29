@@ -770,3 +770,42 @@ test("a private room discloses its avatar only while a paired contact has permis
     await assert.rejects(guest.visit("friend"));
   });
 });
+
+test("a Gmail reply binds the approved address and subject to the original thread", async () => {
+  let sent;
+  const defs = googleTools(
+    async () => "test",
+    async (url, opts) => {
+      if (url.pathname.endsWith("/messages/original"))
+        return Response.json({
+          threadId: "thread",
+          payload: {
+            headers: [
+              { name: "Subject", value: "문의" },
+              { name: "From", value: "담당자 <reply@example.com>" },
+              { name: "Message-ID", value: "<original@service.example>" },
+            ],
+          },
+        });
+      sent = JSON.parse(opts.body);
+      return Response.json({ id: "sent", threadId: "thread" });
+    },
+  );
+  const reply = defs.find((x) => x.name === "mail_reply"),
+    args = {
+      original: "original",
+      to: "reply@example.com",
+      subject: "Re: 문의",
+      text: "확인했어요.",
+      attachment: null,
+    };
+  await assert.rejects(reply.run({ ...args, to: "someone@example.com" }));
+  assert.equal(sent, undefined);
+  const result = await reply.run(reply.parameters.parse(args));
+  assert.equal(result.thread, "thread");
+  assert.equal(sent.threadId, "thread");
+  assert.match(
+    Buffer.from(sent.raw, "base64url").toString(),
+    /In-Reply-To: <original@service.example>/,
+  );
+});

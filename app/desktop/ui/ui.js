@@ -45,6 +45,20 @@ function notice(text = "") {
   $("#notice").textContent = text;
   $("#notice").hidden = !text;
 }
+function settingsSignature(s) {
+  return JSON.stringify([
+    s.tools,
+    s.activity,
+    s.connections,
+    s.contacts,
+    s.guests,
+    s.allowance,
+    s.savedSites,
+    s.organizer?.profile,
+    s.organizer?.collection,
+    s.organizer?.preset,
+  ]);
+}
 function controls() {
   $("#profile span").textContent = state.organizer?.profile?.name || "쪽지";
   $("#profile img").className =
@@ -1120,8 +1134,7 @@ async function perform(action, ...args) {
       (tab === "settings" &&
         (action === "manage" ||
           old.browser?.stamp !== state.browser?.stamp ||
-          JSON.stringify([old.tools, old.activity]) !==
-            JSON.stringify([state.tools, state.activity]))) ||
+          settingsSignature(old) !== settingsSignature(state))) ||
       ((tab === "archive" || tab === "discover") &&
         JSON.stringify([old.notes, old.organizer]) !==
           JSON.stringify([state.notes, state.organizer]))
@@ -1199,8 +1212,7 @@ setInterval(async () => {
       (tab === "settings" &&
         !content.contains(document.activeElement) &&
         (previous.browser?.stamp !== next.browser?.stamp ||
-          JSON.stringify(previous.activity) !== JSON.stringify(next.activity) ||
-          JSON.stringify(previous.tools) !== JSON.stringify(next.tools)))
+          settingsSignature(previous) !== settingsSignature(next)))
     )
       showOther();
     controls();
