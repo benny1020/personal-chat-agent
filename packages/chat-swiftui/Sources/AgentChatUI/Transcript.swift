@@ -1,0 +1,86 @@
+import SwiftUI
+
+public struct AgentChatMessage: Identifiable, Codable {
+    public let id: String
+    public let role: String
+    public let text: String
+    public var readAt: String?
+
+    public init(id: String, role: String, text: String, readAt: String? = nil) {
+        self.id = id
+        self.role = role
+        self.text = text
+        self.readAt = readAt
+    }
+}
+
+public enum AgentChatDelivery {
+    case sending, received, read
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .sending: "전송 중"
+        case .received: "전송됨"
+        case .read: "읽음"
+        }
+    }
+}
+
+public struct AgentChatTranscript<Actions: View>: View {
+    @Environment(\.agentChatTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let messages: [AgentChatMessage]
+    private let outgoing: String?
+    private let delivery: AgentChatDelivery?
+    private let partial: String
+    private let activity: String?
+    private let replying: Bool
+    private let actions: Actions
+
+    public init(messages: [AgentChatMessage], outgoing: String? = nil, delivery: AgentChatDelivery? = nil,
+                partial: String = "", activity: String? = nil, replying: Bool = false,
+                @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        self.messages = messages
+        self.outgoing = outgoing
+        self.delivery = delivery
+        self.partial = partial
+        self.activity = activity
+        self.replying = replying
+        self.actions = actions()
+    }
+
+    public var body: some View {
+        let lastUser = messages.last { $0.role == "user" }?.id
+        ForEach(messages) { message in
+            if message.role == "status" {
+                Text(message.text).font(.footnote).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
+            } else {
+                bubble(message.text, mine: message.role == "user",
+                       receipt: outgoing == nil && message.id == lastUser && message.readAt != nil ? .read : nil)
+            }
+        }
+        if let outgoing { bubble(outgoing, mine: true, receipt: delivery ?? .sending) }
+        actions
+        if !partial.isEmpty { bubble(partial, mine: false).accessibilityIdentifier("streamingReply") }
+        if let activity {
+            Text(activity).font(.footnote).foregroundStyle(theme.muted)
+        } else if partial.isEmpty && replying { ReplyIndicator().transition(.opacity) }
+    }
+
+    private func bubble(_ text: String, mine: Bool, receipt: AgentChatDelivery? = nil) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            HStack {
+                if mine { Spacer(minLength: 35) }
+                Text(text).modifier(ChatBodyStyle()).textSelection(.enabled)
+                    .padding(.horizontal, 13).padding(.vertical, 10)
+                    .background(mine ? theme.outgoing : .clear, in: RoundedRectangle(cornerRadius: 21))
+                if !mine { Spacer(minLength: 35) }
+            }
+            if let receipt {
+                Text(receipt.label).font(theme.caption).foregroundStyle(theme.muted).padding(.trailing, 3)
+                    .accessibilityIdentifier("messageDelivery").contentTransition(.opacity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: receipt)
+            }
+        }
+    }
+}

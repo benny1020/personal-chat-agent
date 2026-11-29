@@ -1,7 +1,29 @@
 import XCTest
 import UIKit
+import CoreText
 
 final class NotebookUITests: XCTestCase {
+    @MainActor func testChatUsesScalableSystemTypography() throws {
+        let app = XCUIApplication()
+        func receiptHeight(_ size: UIContentSizeCategory) throws -> CGFloat {
+            app.launchArguments = ["-ui-test", "-AppleLanguages", "(ko)", "-UIPreferredContentSizeCategoryName", size.rawValue]
+            app.launch()
+            app.buttons["suggestion.remember"].tap()
+            app.buttons["send"].tap()
+            let receipt = app.staticTexts["messageDelivery"]
+            XCTAssertTrue(receipt.waitForExistence(timeout: 8))
+            let height = receipt.frame.height
+            app.terminate()
+            return height
+        }
+        let usual = try receiptHeight(.large)
+        let enlarged = try receiptHeight(.accessibilityExtraLarge)
+        XCTAssertGreaterThan(enlarged, usual)
+        let font = UIFont.preferredFont(forTextStyle: .callout)
+        let korean = CTFontCreateForString(font as CTFont, "한" as CFString, CFRangeMake(0, 1))
+        print("Chat system fonts", font.fontName, CTFontCopyPostScriptName(korean))
+    }
+
     @MainActor func testSaveFromChatAndReadArchive() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

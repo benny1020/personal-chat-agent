@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        AC0000000000000000000001 /* AgentChatUI in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000002 /* AgentChatUI */; };
 		0513B9DC81275813E7BE5C3A /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFC7267C0922748B3524F97 /* Design.swift */; };
 		A973F6C1FB3E49D19CA9A141 /* LibraryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E33953A42D04A47947B7BCF /* LibraryPanel.swift */; };
 		5311A095D4B6597F593929CC /* PersonalPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B754502356D105E8FEE0421 /* PersonalPanel.swift */; };
@@ -86,6 +87,18 @@
 		};
 /* End PBXGroup section */
 
+/* Begin PBXFrameworksBuildPhase section */
+        AC0000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AC0000000000000000000001 /* AgentChatUI in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin XCLocalSwiftPackageReference section */
+        AC0000000000000000000004 /* AgentChatUI package */ = {isa = XCLocalSwiftPackageReference; relativePath = "../.."; };
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+        AC0000000000000000000002 /* AgentChatUI */ = {isa = XCSwiftPackageProductDependency; package = AC0000000000000000000004 /* AgentChatUI package */; productName = AgentChatUI; };
+/* End XCSwiftPackageProductDependency section */
+
 /* Begin PBXNativeTarget section */
 		1E778AA1E8157F0398BF8DFA /* JjokjiUITests */ = {
 			isa = PBXNativeTarget;
@@ -110,6 +123,7 @@
 			buildConfigurationList = B4655DC13BC17369BCEB01D5 /* Build configuration list for PBXNativeTarget "Jjokji" */;
 			buildPhases = (
 				0F9E341866611B0E11EDB15F /* Sources */,
+				AC0000000000000000000003 /* Frameworks */,
 				AE415F0EEAF37D13D8750A1D /* Resources */,
 			);
 			buildRules = (
@@ -118,6 +132,7 @@
 			);
 			name = Jjokji;
 			packageProductDependencies = (
+				AC0000000000000000000002 /* AgentChatUI */,
 			);
 			productName = Jjokji;
 			productReference = 70DB87BD42C67518152ED353 /* Jjokji.app */;
@@ -146,6 +161,7 @@
 			);
 			mainGroup = B1C78EE46F31EC1DB4137DF6;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (AC0000000000000000000004 /* AgentChatUI package */,);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BA0407093725FBE2AC453D3A /* Products */;
 			projectDirPath = "";

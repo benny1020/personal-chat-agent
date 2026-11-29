@@ -1,8 +1,9 @@
+import AgentChatUI
 import Foundation
 import SwiftUI
 import Security
 
-struct Entry: Codable, Identifiable { let id: String; let role: String; let text: String; var readAt: String? = nil }
+typealias Entry = AgentChatMessage
 struct Note: Codable, Identifiable { let id: String; let text: String; var source: String? }
 struct Permission: Codable, Identifiable {
     let id: String
@@ -120,7 +121,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published private(set) var endpoint: URL?
     @Published private(set) var activity: String?
     @Published private(set) var partial = ""
-    @Published private(set) var delivery: String?
+    @Published private(set) var delivery: AgentChatDelivery?
     @Published private(set) var decidingId: String?
     @Published private(set) var working = false
     @Published var error: String?
@@ -215,8 +216,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     switch frame.type {
                     case "receipt":
                         if path == "messages", frame.messageId != nil {
-                            if frame.status == "received" { delivery = "전송됨" }
-                            if frame.status == "read" { delivery = "읽음" }
+                            if frame.status == "received" { delivery = .received }
+                            if frame.status == "read" { delivery = .read }
                         }
                     case "text":
                         if let delta = frame.delta { activity = nil; partial.append(delta) }

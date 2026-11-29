@@ -1,4 +1,5 @@
 import SwiftUI
+import AgentChatUI
 import UserNotifications
 
 enum Shelf: String, CaseIterable, Identifiable {
@@ -37,7 +38,7 @@ struct ContentView: View {
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
     private var showsTyping: Bool {
         book.partial.isEmpty && book.activity == nil &&
-            (book.delivery == "읽음" || book.decidingId != nil || book.state.replying == true)
+            (book.delivery == .read || book.decidingId != nil || book.state.replying == true)
     }
     private var lastItem: String {
         book.state.approvals.last?.id ?? outgoing ?? book.state.messages.last?.id ?? ""
@@ -61,6 +62,7 @@ struct ContentView: View {
         }
         .animation(motion, value: shelf)
         .background(Ink.paper.ignoresSafeArea()).foregroundStyle(Ink.text)
+        .environment(\.agentChatTheme, Ink.chatTheme)
         .tint(Ink.text)
         .preferredColorScheme(.light)
         .accessibilityHidden(panel == .history)
@@ -154,25 +156,11 @@ struct ContentView: View {
                     }
                     else {
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            let lastUser = book.state.messages.last { $0.role == "user" }?.id
-                            ForEach(book.state.messages) { message in
-                                if message.id == lastUser, outgoing == nil, message.readAt != nil {
-                                    sentBubble(message, delivery: "읽음")
-                                } else { bubble(message) }
-                            }
-                            if let outgoing {
-                                sentBubble(Entry(id: "sending", role: "user", text: outgoing), delivery: book.delivery ?? "전송 중")
-                            }
-                            ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
-                                approval(item).transition(.opacity)
-                            }
-                            if !book.partial.isEmpty {
-                                bubble(Entry(id:"partial",role:"assistant",text:book.partial)).accessibilityIdentifier("streamingReply")
-                            }
-                            if let activity = book.activity {
-                                Text(activity).font(.footnote).foregroundStyle(Ink.muted)
-                            } else if showsTyping {
-                                ReplyIndicator().transition(.opacity)
+                            AgentChatTranscript(messages: book.state.messages, outgoing: outgoing, delivery: book.delivery,
+                                               partial: book.partial, activity: book.activity, replying: showsTyping) {
+                                ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
+                                    approval(item).transition(.opacity)
+                                }
                             }
                             Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
                                 Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
@@ -228,7 +216,7 @@ struct ContentView: View {
         typing = false
     }
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 0) {
+        AgentChatComposer(draft: $draft, canSend: sendable, focus: $typing, onSend: sendDraft) {
             Button { typing = false; quickActions = true } label: {
                 Image(systemName: "plus").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("대화 도구")
@@ -238,54 +226,23 @@ struct ContentView: View {
                     Button("저장한 메모 꺼내기") { fill(recall) }
                     Button("맥 연결") { panel = .connection }
                 }
-            TextField("메시지 보내기", text: $draft, axis: .vertical)
-                .accessibilityIdentifier("draft")
-                .textFieldStyle(.plain).lineLimit(1...5).focused($typing)
-                .frame(minHeight: 44)
-            Button {
-                let submitted = draft
-                followingReply = true
-                outgoing = submitted
-                draft = ""
-                typing = false
-                Task {
-                    let accepted = await book.send(submitted)
-                    outgoing = nil
-                    if !accepted && draft.isEmpty { draft = submitted }
-                }
-            } label: {
-                Image(systemName: "arrow.up").font(.headline.weight(.bold)).foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
-                    .background(Ink.text.opacity(sendable ? 1 : 0.62), in: Circle()).frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(!sendable).accessibilityLabel("메시지 보내기").accessibilityIdentifier("send")
-        }.padding(3).background(Ink.surface, in: RoundedRectangle(cornerRadius: 24))
-            .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 5)
+        }.padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 5)
+    }
+
+    private func sendDraft() {
+        let submitted = draft
+        followingReply = true
+        outgoing = submitted
+        draft = ""
+        typing = false
+        Task {
+            let accepted = await book.send(submitted)
+            outgoing = nil
+            if !accepted && draft.isEmpty { draft = submitted }
+        }
     }
     private var sendable: Bool {
         outgoing == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !book.working && !book.state.busy && book.state.approvals.isEmpty
-    }
-    private func sentBubble(_ message: Entry, delivery: String) -> some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            bubble(message)
-            Text(delivery).font(.caption2).foregroundStyle(Ink.muted)
-                .padding(.trailing, 3).accessibilityIdentifier("messageDelivery")
-                .contentTransition(.opacity).animation(motion, value: delivery)
-        }
-    }
-    @ViewBuilder private func bubble(_ entry: Entry) -> some View {
-        if entry.role == "status" {
-            Text(entry.text).font(.footnote).foregroundStyle(Ink.muted).frame(maxWidth: .infinity)
-        } else {
-            HStack {
-                if entry.role == "user" { Spacer(minLength: 35) }
-                Text(entry.text).textSelection(.enabled)
-                    .padding(.horizontal, 13).padding(.vertical, 10)
-                    .background(entry.role == "user" ? Ink.outgoing : .clear,
-                                in: RoundedRectangle(cornerRadius: 21))
-                if entry.role != "user" { Spacer(minLength: 35) }
-            }
-        }
     }
     private func approval(_ item: Permission) -> some View {
         SoftCard {
