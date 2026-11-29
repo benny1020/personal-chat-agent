@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { bookingFixture, bookingPlan } from './booking-fixture.mjs';
 import { createService } from '../app/mac/service.mjs';
 import { streamModel, textReply } from './stream-model.mjs';
@@ -40,7 +41,30 @@ const server = createService({
   token: 'ios-simulator-fixture-key-0000000000',
 }).listen(49317, '127.0.0.1');
 
+// An isolated host for the embeddable view's ambiguous-write regression.
+const previous = {id: "before", role: "assistant", text: "오류 전의 대화"};
+let retryId;
+const retryFixture = createServer(async (req, res) => {
+  res.setHeader("Content-Type", "application/json");
+  const messages = [previous];
+  if (req.method === "POST" && req.url === "/messages") {
+    let raw = "";
+    for await (const part of req) raw += part;
+    const {id, text} = JSON.parse(raw);
+    if (!retryId || retryId !== id) {
+      retryId = id;
+      res.writeHead(503).end(JSON.stringify({error: "결과를 확인해 주세요."}));
+      return;
+    }
+    messages.push({id: "sent", role: "user", text}, {id: "answer", role: "assistant", text: "같은 요청을 확인했어요."});
+    retryId = undefined;
+  }
+  res.end(JSON.stringify({messages, approvals: [], busy: false}));
+}).listen(49318, "127.0.0.1");
+
 function shutdown() {
+  retryFixture.close();
+  retryFixture.closeAllConnections();
   server.close(() => store.close());
   server.closeAllConnections();
   void fixture.close();

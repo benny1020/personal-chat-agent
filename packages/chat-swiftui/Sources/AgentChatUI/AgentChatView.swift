@@ -52,6 +52,7 @@ private struct Command {
     @State private var activity: String?
     @State private var errorMessage: String?
     @State private var needsRefresh = false
+    @State private var uncertain: Command?
     private var outgoing: String? { command?.fields["text"] }
 
     var body: some View {
@@ -116,7 +117,11 @@ private struct Command {
     private func start(_ path: String, _ fields: [String: String]) {
         guard command == nil, !needsRefresh else { return }
         turnVersion += 1
-        command = Command(path: path, fields: fields)
+        if let uncertain, uncertain.path == path && uncertain.fields == fields {
+            command = uncertain
+        } else {
+            command = Command(path: path, fields: fields)
+        }
         errorMessage = nil
     }
 
@@ -150,10 +155,11 @@ private struct Command {
                 case .reset: activity = nil; partial = ""
                 }
             }
-            if !Task.isCancelled { snapshot = next }
+            if !Task.isCancelled { snapshot = next; uncertain = nil }
         } catch {
             if !Task.isCancelled {
                 needsRefresh = true
+                uncertain = value
                 if draft.isEmpty, let submitted = value.fields["text"] { draft = submitted }
                 errorMessage = error.localizedDescription
             }

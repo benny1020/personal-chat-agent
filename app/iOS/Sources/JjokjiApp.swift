@@ -1,3 +1,4 @@
+import AgentChatUI
 import SwiftUI
 import UserNotifications
 
@@ -23,6 +24,16 @@ final class PushDelegate: NSObject, UIApplicationDelegate {
         _notebook = StateObject(wrappedValue: Notebook())
     }
     var body: some Scene {
-        WindowGroup { ContentView(book: notebook).tint(Ink.action) }
+        WindowGroup {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-ui-test"),
+               let value = ProcessInfo.processInfo.environment["JJOKJI_UI_TEST_CHAT_URL"],
+               let url = URL(string: value), url.host == "127.0.0.1" {
+                AgentChatView(baseURL: url, token: "fixture", refreshInterval: nil)
+            } else { ContentView(book: notebook).tint(Ink.action) }
+            #else
+            ContentView(book: notebook).tint(Ink.action)
+            #endif
+        }
     }
 }

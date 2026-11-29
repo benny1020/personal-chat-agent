@@ -61,8 +61,16 @@ final class NotebookUITests: XCTestCase {
     @MainActor func testConnectedMemoryAndTools() async throws {
         continueAfterFailure = false
         let url = URL(string:"http://127.0.0.1:49317/state")!
-        var probe = URLRequest(url:url); probe.timeoutInterval = 2
-        guard (try? await URLSession.shared.data(for:probe)) != nil else {
+        var probe = URLRequest(url: url)
+        probe.timeoutInterval = 3
+        probe.setValue("Bearer ios-simulator-fixture-key-0000000000", forHTTPHeaderField: "Authorization")
+        var ready = false
+        for _ in 0..<3 {
+            if let (_, response) = try? await URLSession.shared.data(for: probe),
+               (response as? HTTPURLResponse)?.statusCode == 200 { ready = true; break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        guard ready else {
             throw XCTSkip("로컬 관리 서버 테스트는 test/ios-fixture.mjs와 함께 실행해요.")
         }
         let app = XCUIApplication()
@@ -223,6 +231,30 @@ final class NotebookUITests: XCTestCase {
         if !save.isHittable {app.scrollViews.firstMatch.swipeUp()}
         XCTAssertTrue(save.isEnabled);save.tap()
         XCTAssertTrue(add.waitForNonExistence(timeout:5))
+    }
+
+    @MainActor func testEmbeddedChatReconcilesBeforeRetry() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test", "-AppleLanguages", "(ko)"]
+        app.launchEnvironment["JJOKJI_UI_TEST_CHAT_URL"] = "http://127.0.0.1:49318"
+        app.launch()
+        let history = app.staticTexts["오류 전의 대화"]
+        XCTAssertTrue(history.waitForExistence(timeout: 12))
+        let draft = app.descendants(matching: .any).matching(identifier: "draft").firstMatch
+        draft.tap()
+        draft.typeText("retry")
+        app.buttons["send"].tap()
+        let reconnect = app.buttons["다시 연결"]
+        XCTAssertTrue(reconnect.waitForExistence(timeout: 8))
+        XCTAssertTrue(history.exists)
+        XCTAssertEqual(draft.value as? String, "retry")
+        XCTAssertFalse(app.buttons["send"].isEnabled)
+        reconnect.tap()
+        XCTAssertTrue(reconnect.waitForNonExistence(timeout: 8))
+        app.buttons["send"].tap()
+        XCTAssertTrue(app.staticTexts["같은 요청을 확인했어요."].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label == %@", "retry")).count, 1)
     }
 
     @MainActor func testStreamingScrollAndMultilineKeyboard() {
