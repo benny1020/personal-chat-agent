@@ -71,8 +71,20 @@ final class NotebookUITests: XCTestCase {
         app.buttons["send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@", "먼저 도착했어요.")).firstMatch.waitForExistence(timeout:5))
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
+        app.buttons["tab.내 비서"].tap()
+        let clearChat = app.buttons["대화 기록 지우기"]
+        if !clearChat.isHittable { app.swipeUp() }
+        clearChat.tap()
+        app.buttons["대화 지우기"].tap()
+        app.buttons["tab.대화"].tap()
+        XCTAssertTrue(app.buttons["suggestion.remember"].waitForExistence(timeout: 8))
         let draft = app.descendants(matching:.any).matching(identifier:"draft").firstMatch
-        draft.tap(); draft.typeText("Reserve")
+        print("JJOKJI_DEMO_BEGIN \(Date().timeIntervalSince1970)")
+        draft.tap()
+        let prompt = "저녁 6시 반에 한 명 예약해 줘."
+        UIPasteboard.general.string = prompt
+        draft.typeKey("v", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, prompt)
         app.buttons["send"].tap()
         for label in ["예약자", "빈 시간", "예약 검토", "예약 확정"] {
             let detail = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@", "127.0.0.1", label)).firstMatch
@@ -102,6 +114,8 @@ final class NotebookUITests: XCTestCase {
             approve.tap()
         }
         XCTAssertTrue(app.staticTexts["18:30 예약을 접수했어요. 예약번호 DEMO-1830"].waitForExistence(timeout:12))
+        attach(app, "booking-receipt")
+        print("JJOKJI_DEMO_END \(Date().timeIntervalSince1970)")
         app.buttons["tab.내 비서"].tap()
         app.buttons["연결 설정"].tap()
         app.buttons["연결 해제"].tap()
