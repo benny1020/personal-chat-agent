@@ -95,7 +95,7 @@ function approval(item) {
   const display = item.display || detail;
   const siteAction = item.tool === "browser_act" && item.display;
   const lines = siteAction ? display.split("\n") : [];
-  card.append(element("h3", siteAction ? lines.shift() : titles[item.tool] || item.tool));
+  card.append(element("h3", siteAction ? lines.shift() : item.title || titles[item.tool] || state.tools?.find(t=>t.id===item.tool)?.title || item.tool));
   const context = siteAction ? lines.join("\n") : display;
   if (context) card.append(element("p", context));
   if (siteAction && state.browser?.image) {
@@ -221,7 +221,7 @@ function manageDialog(title, body, onConfirm, value, fieldLabel = "기억 내용
   if (value !== undefined) {
     input = element("textarea");
     input.value = value;
-    input.maxLength = fieldLabel === "분석할 글" ? 32768 : 4000;
+    input.maxLength = fieldLabel === "분석할 글" ? 32768 : fieldLabel === "문서 내용" ? 12000 : 4000;
     input.required = true;
     input.setAttribute("aria-label", fieldLabel);
     form.append(input);
@@ -368,15 +368,15 @@ function workBrowser(view) {
 }
 
 const expandedSettings = new Set();
-function setting(title, body) {
+function setting(title, body, key=title) {
   const row = element("details", "", "setting");
   const label = element("summary", title);
-  row.open = expandedSettings.has(title);
+  row.open = expandedSettings.has(key);
   label.addEventListener("click", (event) => {
     event.preventDefault();
     row.open = !row.open;
-    if (row.open) expandedSettings.add(title);
-    else expandedSettings.delete(title);
+    if (row.open) expandedSettings.add(key);
+    else expandedSettings.delete(key);
   });
   row.append(label, body);
   return row;
@@ -427,6 +427,16 @@ function managePanel() {
     panel.append(
       element("p", "로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요."),
     );
+  if(state.organizer) {
+    const row=element("label","","tool-row");
+    const select=element("select");select.setAttribute("aria-label","자율성");
+    for(const [id,name] of Object.entries({custom:"사용자 설정",low:"최소",balanced:"기본",high:"높음"})) {
+      const option=new Option(name,id,false,state.organizer.preset===id);
+      option.disabled=id==="custom";select.add(option);
+    }
+    select.onchange=()=>perform("manage",{action:"preset",level:select.value});
+    row.append(element("strong","자율성"),select);panel.append(row);
+  }
   for (const tool of state.tools) {
     const row = element("label", "", "tool-row");
     const caption = element("span");
@@ -434,7 +444,7 @@ function managePanel() {
     const select = element("select");
     select.setAttribute("aria-label", tool.title + " 권한");
     for (const [id, label] of Object.entries(policyNames))
-      if (tool.id !== "browser_handoff" || id !== "auto")
+      if ((!tool.mustConfirm && tool.id !== "browser_handoff") || id !== "auto")
         select.add(new Option(label, id, false, id === tool.mode));
     select.onchange = () => {
       const mode = select.value;
@@ -494,6 +504,37 @@ function managePanel() {
   }
   clearChat.before(setting("최근 실행 기록", events));
 }
+function libraryRows(data) {
+  for (const job of data.jobs) {
+    const row = element("article", "", "panel");
+    row.append(element("h3", job.title), element("p", new Date(job.at).toLocaleString("ko-KR") + " · " + (job.result || ({waiting:"대기 중", running:"확인 중", cancelled:"취소됨"}[job.status] || job.status))));
+    if (["waiting","running"].includes(job.status))
+      row.append(button("예약 작업 취소","secondary",()=>perform("manage",{action:"jobCancel",job:job.id})));
+    content.append(row);
+  }
+  for (const item of data.items) {
+    const box = element("div", "", "management");
+    box.append(element("p", item.body));
+    const actions = element("div","","actions");
+    if(item.kind !== "receipt") {
+      const update=(body,status)=>perform("manage",{action:"itemUpdate",item:item.id,expected:item.updated,body,status});
+      actions.append(button("수정","secondary",()=>manageDialog(item.title,"내용을 수정해 주세요.",value=>update(value,item.status),item.body,"문서 내용")));
+      if(item.kind==="goal") actions.append(button(item.status==="done"?"다시 열기":"완료","secondary",()=>update(item.body,item.status==="done"?"open":"done")));
+    }
+    actions.append(button("파일 저장","secondary",async()=>{
+      const result=await window.notebook.exportText(item.title,item.body);
+      if(result?.error)notice(result.error);
+    }));
+    box.append(actions);
+    content.append(setting(item.title,box,"library-"+item.id));
+  }
+}
+function spaceChoices() {
+  const box=$("#space-choices");box.replaceChildren();
+  if (!state.organizer) return;
+  for (const space of state.organizer.spaces) box.append(button((space.id===state.organizer.active?"✓ ":"")+space.title,"",()=>perform("manage",{action:"spaceOpen",space:space.id})));
+  box.append(button("새 대화 공간","",()=>manageDialog("새 대화 공간","공간 이름을 입력해 주세요.",title=>perform("manage",{action:"spaceCreate",title}),"","공간 이름")));
+}
 function showOther() {
   if (tab === "discover") {
     section("둘러보기", "골라서 내 말로 바꿔 보세요.");
@@ -507,7 +548,8 @@ function showOther() {
     }
   } else if (tab === "archive") {
     section("보관함", "승인해서 저장한 메모 " + state.notes.length + "개");
-    if (!state.notes.length)
+    if(state.organizer) libraryRows(state.organizer);
+    if (!state.notes.length && !state.organizer?.items.length && !state.organizer?.jobs.length)
       content.append(
         button("첫 메모 작성", "panel secondary", () => fill("remember")),
       );
@@ -618,6 +660,7 @@ async function perform(action, ...args) {
     const result = await window.notebook[action](...args);
     if (result.error) throw new Error(result.error);
     state = result.state;
+    spaceChoices();
     notice();
   } catch (error) {
     notice(error.message || "연결 상태를 확인해 주세요.");
@@ -647,7 +690,7 @@ async function perform(action, ...args) {
           JSON.stringify([old.tools, old.activity]) !==
             JSON.stringify([state.tools, state.activity]))) ||
       (tab === "archive" &&
-        JSON.stringify(old.notes) !== JSON.stringify(state.notes))
+        JSON.stringify([old.notes,old.organizer]) !== JSON.stringify([state.notes,state.organizer]))
     )
       showOther();
     controls();
@@ -711,11 +754,12 @@ setInterval(async () => {
     const { state: next } = await window.notebook.poll();
     if (!next || working || previous !== state) return;
     state = next;
+    spaceChoices();
     if (tab === "chat") {
       scrollToLatest = nearEnd();
       showChat();
     } else if (
-      (tab === "archive" && JSON.stringify(previous.notes) !== JSON.stringify(next.notes)) ||
+      (tab === "archive" && JSON.stringify([previous.notes,previous.organizer]) !== JSON.stringify([next.notes,next.organizer])) ||
       (tab === "settings" && !content.contains(document.activeElement) &&
         (previous.browser?.stamp !== next.browser?.stamp ||
           JSON.stringify(previous.activity) !== JSON.stringify(next.activity) ||

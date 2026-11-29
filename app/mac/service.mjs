@@ -34,6 +34,7 @@ const receiptFields = z.object({
   evidence: z.string().trim().min(3).max(450),
 });
 const manage = z.discriminatedUnion("action", [
+  z.object({id:z.uuid(),action:z.literal("phoneAlerts"),device:z.string().regex(/^(?:[a-f0-9]{64,200})?$/)}),
   z.object({id:z.uuid(),action:z.literal("spaceCreate"),title:z.string().trim().min(1).max(100)}),
   z.object({id:z.uuid(),action:z.literal("spaceOpen"),space:z.string().max(64)}),
   z.object({id:z.uuid(),action:z.literal("jobCancel"),job:z.uuid()}),
@@ -134,6 +135,14 @@ export function createService({
       },
     };
   }
+  const schedulable = new Set(["mail_send","calendar_add","booking_create","booking_cancel","checkout_pay"]);
+  function scheduledAction(input) {
+    const def=extensions.find(d=>d.name===input.tool && schedulable.has(d.name));
+    if(!def || store.mode(def.name)==="off") throw Error("연결된 작업과 권한을 확인해 주세요.");
+    const args=def.parameters.parse(JSON.parse(input.arguments));
+    const detail=def.summary(args);
+    return {def,args,detail};
+  }
   const definitions = [
     browserTool(
       "browser_handoff",
@@ -187,6 +196,11 @@ export function createService({
       parameters: z.object({ text: analyzeInput }),
       run: ({ text }) => analyze(text),
     },
+    {name:"schedule_action",title:"나중에 실행",mustConfirm:true,
+      description:"연결된 mail_send, calendar_add, booking_create, booking_cancel 또는 checkout_pay를 지정한 시간에 한 번 실행한다. arguments는 해당 도구의 정확한 JSON 인자. expires 이후에는 실행하지 않는다.",
+      parameters:z.object({at:z.iso.datetime({offset:true}),expires:z.iso.datetime({offset:true}),tool:z.string().max(32),arguments:z.string().max(18000)}),
+      summary:input=>{const {def,detail}=scheduledAction(input);return [def.title,input.at+" ~ "+input.expires,detail].join("\n");},
+      run:input=>{const {def,args}=scheduledAction(input);return store.organizer.scheduleAction({...input,args,title:def.title});}},
     ...organizeTool.map(def=>({...def,run:args=>{
       if(def.name==="schedule_task" && args.url && ![...userLinks,...browser.sites].includes(args.url))
         throw Error("감시할 주소를 대화에 넣어 주세요.");
@@ -218,7 +232,7 @@ export function createService({
     const tools = definitions
       .filter((def) => store.mode(def.name) !== "off")
       .map((def) => ({
-        access: store.mode(def.name) === "ask" ? "confirm" : "auto",
+        access: def.mustConfirm || store.mode(def.name) === "ask" ? "confirm" : "auto",
         tool: tool({
           name: def.name,
           description: def.description,
@@ -241,6 +255,7 @@ export function createService({
   const instance = randomUUID();
   const state = () => ({
     organizer: store.organizer.list(),
+    pushAvailable:Boolean(notify),
     messages: store.messages(),
     approvals,
     notes: notes.list(),
@@ -435,7 +450,8 @@ export function createService({
           });
         } else
           store.transaction(() => {
-            if (body.action === "preset") store.preset(body.level);
+            if (body.action === "phoneAlerts") store.organizer.set("phoneDevice",body.device);
+            else if (body.action === "preset") store.preset(body.level);
             else if (["spaceOpen","spaceCreate","jobCancel","itemUpdate"].includes(body.action)) store.organizer.manage(body);
             else if (body.action === "policy") store.policy(body.tool, body.mode);
             else if (body.action === "clearChat") store.clearChat();
@@ -505,7 +521,7 @@ export function createService({
                 }
                 const definition = definitions.find(d=>d.name===item.tool);
                 if (definition?.summary) {
-                  try {return {...item,display:definition.summary(JSON.parse(item.arguments))};} catch {return item;}
+                  try {return {...item,title:definition.title,display:definition.summary(JSON.parse(item.arguments))};} catch {return {...item,title:definition.title,display:"확인할 수 없는 요청이에요. 거절하고 다시 요청해 주세요."};}
                 }
                 if (item.tool !== "browser_act") return item;
                 let display;
@@ -561,7 +577,14 @@ export function createService({
     if (stream) stream.finish(state());
     else respond(res, 200, state());
   });
-  const stopWatches=startWatches(store,browserOptions,()=>revision++,notify);
+  const stopWatches=startWatches(store,browserOptions,()=>revision++,async(title,message)=>{
+    try { await notify?.(store.organizer.device(),title,message); }
+    catch {store.event("runtime","notification_failed");revision++;}
+  },async job=>{
+    if(store.mode("schedule_action")==="off") throw Error("예약 실행 권한이 꺼져 있어요.");
+    const {def,args}=scheduledAction({tool:job.tool,arguments:job.arguments});
+    return runTool(def,args);
+  });
   server.once("close", () => { void stopWatches(); void browser.close(); });
   if (!suppliedStore) server.once("close", () => store.close());
   return server;

@@ -8,7 +8,17 @@ const store = openStore();
 store.save('연결 확인용 기억');
 const fixture = await bookingFixture();
 const decideBooking = bookingPlan(fixture.url);
+let handoffStep = 0;
+function latestUser(request) {return JSON.stringify(request.input.filter(row=>row.role==="user").at(-1) ?? "");}
 const model = streamModel((request) =>
+  latestUser(request).includes("직접 조작 연습") ? (() => {
+    if(handoffStep++<2) {
+      const open=handoffStep===1;
+      return {output:[{type:"function_call",callId:"owner"+handoffStep,name:open?"browser_open":"browser_handoff",arguments:JSON.stringify(open?{url:fixture.url}:{})}]};
+    }
+    handoffStep=0;
+    return {output:textReply("같은 작업 창을 이어받았어요.")};
+  })() :
   JSON.stringify(request.input).includes('저녁 6시 반에 한 명 예약해 줘.')
     ? decideBooking(request)
     : {

@@ -8,6 +8,8 @@ const descriptor = z.object({
   scope: z.string().trim().min(1),
   description: z.string().trim().min(1),
   initial: z.enum(["off", "ask", "auto"]).default("ask"),
+  mustConfirm:z.boolean().optional(),
+  summary:z.custom(value=>typeof value==="function").optional(),
   parameters: z.instanceof(z.ZodObject),
   run: z.custom((value) => typeof value === "function"),
 });
@@ -22,7 +24,7 @@ export function createChatHost({
   model,
   database = ":memory:",
   tools = [],
-  browser,
+  browser, notify,
 }) {
   const extensions = tools.map(defineHostTool);
   const names = new Set(catalog.map((item) => item.id));
@@ -32,11 +34,11 @@ export function createChatHost({
   }
   const store = openStore(
     database,
-    extensions.map(({ name: id, title, scope, initial }) => ({
+    extensions.map(({ name: id, title, scope, initial, mustConfirm }) => ({
       id,
       title,
       scope,
-      initial,
+      initial, mustConfirm,
     })),
   );
   try {
@@ -45,7 +47,7 @@ export function createChatHost({
       token,
       store,
       extensions,
-      browserOptions: browser,
+      browserOptions: browser,notify,
     });
     server.once("close", () => store.close());
     return server;

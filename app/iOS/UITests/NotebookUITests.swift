@@ -132,6 +132,37 @@ final class NotebookUITests: XCTestCase {
         app.buttons["연결 해제"].tap()
     }
 
+    @MainActor func testOwnerCanOpenAndReturnTheBrowser() async throws {
+        let base=URL(string:"http://127.0.0.1:49317")!
+        let key="ios-simulator-fixture-key-0000000000"
+        var request=URLRequest(url:base.appendingPathComponent("messages"))
+        request.setValue("Bearer "+key,forHTTPHeaderField:"Authorization")
+        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.httpMethod="POST"
+        request.httpBody=try JSONEncoder().encode(["id":UUID().uuidString,"text":"직접 조작 연습"])
+        let (_,result)=try await URLSession.shared.data(for:request)
+        XCTAssertEqual((result as? HTTPURLResponse)?.statusCode,200)
+        let app=XCUIApplication()
+        app.launchArguments += ["-ui-test","-AppleLanguages","(ko)","-AppleLocale","ko_KR"]
+        app.launch()
+        app.buttons["tab.내 비서"].tap()
+        app.buttons["맥 연결하기"].tap()
+        let urlField=app.textFields.firstMatch
+        urlField.tap(); urlField.typeText(base.absoluteString)
+        let secret=app.secureTextFields.firstMatch
+        secret.tap(); secret.typeText(key)
+        app.buttons["연결 확인"].tap()
+        XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
+        app.buttons["tab.대화"].tap()
+        let open=app.buttons["브라우저 열기"]
+        XCTAssertTrue(open.waitForExistence(timeout:10));open.tap()
+        let next=app.buttons["다음 칸"]
+        XCTAssertTrue(next.waitForExistence(timeout:10));next.tap()
+        attach(app,"owner-browser")
+        app.buttons["다 했어요"].tap()
+        XCTAssertTrue(app.staticTexts["같은 작업 창을 이어받았어요."].waitForExistence(timeout:12))
+    }
+
     @MainActor private func attach(_ app: XCUIApplication, _ name: String) {
         let image = XCTAttachment(screenshot: app.screenshot())
         image.name = name

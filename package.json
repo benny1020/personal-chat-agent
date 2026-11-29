@@ -35,7 +35,11 @@
     "app/mac/browser-network.mjs",
     "app/mac/owner-control.mjs",
     "app/mac/organizer.mjs",
-    "app/mac/watches.mjs"
+    "app/mac/watches.mjs",
+    "app/mac/google-account.mjs",
+    "app/mac/google-tools.mjs",
+    "app/mac/square-tools.mjs",
+    "app/mac/notifications.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -44,6 +48,8 @@
     "chat:api": "node examples/chat.mjs",
     "app:mac": "node app/mac/start.mjs",
     "bench:transport": "npm run build && node examples/benchmark.mjs",
+    "google:connect":"node app/mac/google-account.mjs",
+    "google:disconnect":"node app/mac/google-account.mjs disconnect",
     "sandbox": "node app/mac/start.mjs"
   },
   "dependencies": {

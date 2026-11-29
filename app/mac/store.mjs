@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export const catalog = [
+  {id:"schedule_action",title:"나중에 실행",scope:"승인한 계정 작업을 정해진 시간에 실행",initial:"ask",mustConfirm:true},
   ...organizeTool.map(t=>({id:t.name,title:t.title,scope:t.description,initial:t.initial})),
   {
     id: "list_notes",
@@ -23,7 +24,7 @@ export const catalog = [
     initial: "ask",
   },
   {
-    id: "browser_handoff",
+    id: "browser_handoff",mustConfirm:true,
     title: "사용자에게 작업 넘기기",
     scope: "맥에서 직접 입력 후 작업 재개",
     initial: "ask",
@@ -128,24 +129,24 @@ export function openStore(path = ":memory:", extensions = []) {
     event,
     entry,
     tools: () =>
-      registered.map(({ id, title, scope }) => ({
+      registered.map(({ id, title, scope, mustConfirm }) => ({
         id,
         title,
         scope,
-        mode: mode(id),
+        mode: mode(id),mustConfirm:Boolean(mustConfirm),
       })),
     preset(level) {
       for (const item of registered) {
         const current=mode(item.id);
         if(current==="off") continue;
-        const next=level==="low" ? "ask" : level==="high" && item.id==="browser_act" ? "auto" : item.initial;
+        const next=item.mustConfirm || level==="low" ? "ask" : level==="high" && item.id==="browser_act" ? "auto" : item.initial;
         sql("INSERT OR REPLACE INTO policies VALUES(?,?)").run(item.id,next);
       }
       organizer.set("preset",level);
       event("runtime","autonomy_"+level);
     },
     policy(name, value) {
-      if (name === "browser_handoff" && value === "auto")
+      if (registered.find(t=>t.id===name)?.mustConfirm && value === "auto")
         throw Error("사용자가 입력을 마친 뒤에 재개할 수 있어요.");
       if (
         !registered.some((tool) => tool.id === name) ||

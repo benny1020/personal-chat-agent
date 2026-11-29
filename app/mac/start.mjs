@@ -3,6 +3,10 @@ import { mkdirSync, chmodSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createChatHost } from "@personal-assistant/chat-agent/host";
+import { googleAccess } from "./google-account.mjs";
+import { googleTools } from "./google-tools.mjs";
+import { appleNotifier } from "./notifications.mjs";
+import { squareTools } from "./square-tools.mjs";
 import OpenAI from "openai";
 import { OpenAIResponsesModel } from "@personal-assistant/chat-agent";
 
@@ -22,6 +26,15 @@ const server = createChatHost({
   model,
   token,
   database: path,
+  notify:appleNotifier({team:process.env.JJOKJI_APNS_TEAM,keyId:process.env.JJOKJI_APNS_KEY_ID,keyFile:process.env.JJOKJI_APNS_KEY_FILE,topic:process.env.JJOKJI_APNS_TOPIC,production:process.env.JJOKJI_APNS_ENV==="production"}),
+  tools: [
+    ...(process.env.JJOKJI_GOOGLE_CLIENT_ID ? googleTools(googleAccess()) : []),
+    ...(process.env.JJOKJI_SQUARE_TOKEN ? squareTools({
+      token:process.env.JJOKJI_SQUARE_TOKEN,location:process.env.JJOKJI_SQUARE_LOCATION,customer:process.env.JJOKJI_SQUARE_CUSTOMER,
+      merchant:process.env.JJOKJI_SQUARE_MERCHANT,currency:process.env.JJOKJI_SQUARE_CURRENCY,limit:Number(process.env.JJOKJI_SQUARE_LIMIT),
+      source:process.env.JJOKJI_SQUARE_SOURCE,services:JSON.parse(process.env.JJOKJI_SQUARE_SERVICES || "[]"),production:process.env.JJOKJI_SQUARE_ENV==="production",signingKey:token,
+    }) : []),
+  ],
   browser: { sites },
 });
 chmodSync(path, 0o600);

@@ -17,7 +17,12 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY,space TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL,updated TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,space TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,url TEXT,phrase TEXT,until_at INTEGER,status TEXT NOT NULL,last_result TEXT);
     CREATE INDEX IF NOT EXISTS due_jobs ON jobs(status,at);
-    UPDATE jobs SET status='waiting' WHERE status='running';`);
+`);
+  for(const field of ["tool","arguments"]) {
+    if(!sql("PRAGMA table_info(jobs)").all().some(c=>c.name===field)) db.exec("ALTER TABLE jobs ADD COLUMN "+field+" TEXT");
+  }
+  db.exec("UPDATE jobs SET status='uncertain',last_result='맥이 재시작됐어요. 외부 서비스에서 결과를 확인해 주세요.' WHERE status='running' AND tool IS NOT NULL");
+  db.exec("UPDATE jobs SET status='waiting' WHERE status='running' AND tool IS NULL");
   for (const table of ["entries","turns"]) {
     if (!sql("PRAGMA table_info("+table+")").all().some(c=>c.name==="space"))
       db.exec("ALTER TABLE "+table+" ADD COLUMN space TEXT NOT NULL DEFAULT 'main'");
@@ -33,7 +38,7 @@ export function openOrganizer(db) {
     const id=randomUUID(),start=Date.parse(at),end=until?Date.parse(until):null;
     if(!Number.isFinite(start)||start<Date.now()-1000||Boolean(url)!==Boolean(match)||
       (url && (!end||end<=start||end-start>31*86400000))) throw Error("실행 시각과 감시 종료 시각을 확인해 주세요.");
-    sql("INSERT INTO jobs VALUES(?,?,?,?,?,?,?,'waiting',NULL)").run(id,active(),title,start,url,match,end);
+    sql("INSERT INTO jobs(id,space,title,at,url,phrase,until_at,status,last_result) VALUES(?,?,?,?,?,?,?,'waiting',NULL)").run(id,active(),title,start,url,match,end);
     return {id,at};
   }
   function list() {
@@ -45,6 +50,13 @@ export function openOrganizer(db) {
     };
   }
   return {active,list,addItem,schedule,set,
+    device:()=>sql("SELECT value FROM preferences WHERE key='phoneDevice'").get()?.value,
+    scheduleAction({title,at,tool,args,expires}){
+      const start=Date.parse(at),end=Date.parse(expires),id=randomUUID();
+      if(start<Date.now()-1000 || end<=start || end-start>86400000) throw Error("실행 시각과 만료 시각을 확인해 주세요.");
+      sql("INSERT INTO jobs(id,space,title,at,until_at,status,tool,arguments) VALUES(?,?,?,?,?,'waiting',?,?)").run(id,active(),title,start,end,tool,JSON.stringify(args));
+      return {id,at,expires};
+    },
     find:({query})=>sql("SELECT id,kind,title,substr(body,1,2600) AS body,status FROM library WHERE space=? AND instr(lower(title||' '||body),lower(?))>0 ORDER BY updated DESC LIMIT 12").all(active(),query),
     manage(body) {
       if(body.action==="spaceCreate"){
@@ -53,7 +65,7 @@ export function openOrganizer(db) {
         if(!sql("SELECT id FROM spaces WHERE id=?").get(body.space)) throw Error("공간을 찾을 수 없어요.");
         set("activeSpace",body.space);
       } else if(body.action==="jobCancel"){
-        if(!sql("UPDATE jobs SET status='cancelled' WHERE id=? AND space=? AND status IN ('waiting','running')").run(body.job,active()).changes) throw Error("이미 끝난 작업이에요.");
+        if(!sql("UPDATE jobs SET status='cancelled' WHERE id=? AND space=? AND (status='waiting' OR (status='running' AND tool IS NULL))").run(body.job,active()).changes) throw Error("이미 끝난 작업이에요.");
       } else if(body.action==="itemUpdate"){
         if(!sql("UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind<>'receipt'").run(body.body,body.status,new Date().toISOString(),body.item,active(),body.expected).changes) throw Error("다른 기기의 변경 내용을 먼저 확인해 주세요.");
       }

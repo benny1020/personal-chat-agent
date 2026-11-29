@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("notebook", {
     return () => ipcRenderer.removeListener("chat-progress", handle);
   },
   poll: () => ipcRenderer.invoke("notebook", "poll"),
+  exportText: (title,text) => ipcRenderer.invoke("notebook","exportText",{title,text}),
   state: () => ipcRenderer.invoke("notebook", "state"),
   send: (text) => ipcRenderer.invoke("notebook", "send", { text }),
   decide: (id, decision) =>

@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 enum Shelf: String, CaseIterable, Identifiable {
     case chat = "대화", discover = "둘러보기", archive = "보관함", me = "내 비서"
@@ -84,6 +85,10 @@ struct ContentView: View {
         .alert("작업 확인", isPresented: Binding(get: { book.error != nil && panel != .connection }, set: { if !$0 { book.error = nil } })) {
             Button("확인") { book.error = nil }
         } message: { Text(book.error ?? "") }
+        .onReceive(NotificationCenter.default.publisher(for:.init("JjokjiPushToken"))) { note in
+            if let token=note.object as? String { Task { _ = await book.manage(["action":"phoneAlerts","device":token]) } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.init("JjokjiPushIssue"))) { note in book.error=note.object as? String }
         .task { await book.refresh() }
         .onChange(of: scene) { _, phase in
             if phase == .active { Task { await book.refresh() } }
@@ -262,7 +267,7 @@ struct ContentView: View {
                         BrowserPhoto(encoded: encoded, compact: true).equatable()
                     }
                 } else {
-                    Text(item.title).font(.headline)
+                    Text(book.state.tools?.first(where:{$0.id==item.tool && item.display != nil && !item.tool.hasPrefix("browser_")})?.title ?? item.title).font(.headline)
                     Text(item.detail).font(.subheadline).textSelection(.enabled)
                 }
                 if item.tool == "browser_handoff" { Button("브라우저 열기") { handoff = item }.buttonStyle(PillAction(prominent: true)) }
@@ -350,6 +355,15 @@ struct ContentView: View {
                         WorkBrowserPanel(book: book, view: browser)
                     }
                 }
+                if book.state.pushAvailable == true {
+                    Button("이 아이폰에서 작업 알림 받기") {
+                        Task {
+                            if (try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound])) == true {
+                                UIApplication.shared.registerForRemoteNotifications()
+                            } else { book.error="설정에서 쪽지 알림을 허용해 주세요." }
+                        }
+                    }
+                }
                 management
             }.padding(23)
         }
@@ -373,7 +387,7 @@ struct ContentView: View {
                             Picker(tool.title + " 권한", selection:Binding(get:{tool.mode},set:{ mode in
                                 Task { _ = await book.manage(["action":"policy","tool":tool.id,"mode":mode]) }
                             })) {
-                                Text("차단").tag("off"); Text("건별 승인").tag("ask"); if tool.id != "browser_handoff" { Text("자동 실행").tag("auto") }
+                                Text("차단").tag("off"); Text("건별 승인").tag("ask"); if tool.id != "browser_handoff" && tool.mustConfirm != true { Text("자동 실행").tag("auto") }
                             }.pickerStyle(.segmented)
                                 .accessibilityLabel(tool.title + " 권한").accessibilityIdentifier("policy." + tool.id)
                                 .disabled(book.working)

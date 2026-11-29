@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, Menu, session } from "electron";
+import { writeFile } from "node:fs/promises";
+import { app, BrowserWindow, ipcMain, dialog, Menu, session } from "electron";
 import { fileURLToPath } from "node:url";
 import { openNotebook } from "./notebook.mjs";
 
@@ -61,6 +62,13 @@ else {
       )
         throw new Error("등록되지 않은 화면입니다.");
       try {
+        if (action === "exportText") {
+          if(typeof input?.text!=="string" || input.text.length>12000)throw Error("저장할 문서를 확인해 주세요.");
+          const name=String(input.title??"쪽지").replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,80) || "쪽지";
+          const file=await dialog.showSaveDialog(window,{defaultPath:name+".md",filters:[{name:"Markdown",extensions:["md"]}]});
+          if(!file.canceled) await writeFile(file.filePath,input.text,{mode:0o600});
+          return {};
+        }
         if (action === "openReading") {
           await openReadingWindow(window, input.address);
           return { opened: true };

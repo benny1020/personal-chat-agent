@@ -1,7 +1,7 @@
 import { createBrowserSandbox } from "./browser-sandbox.mjs";
 
 // Watches only read the owner's selected site. External writes never run during a retry.
-export function startWatches(store, options, changed, notify) {
+export function startWatches(store, options, changed, notify, runAction) {
   let running, stopped = false, activeBrowser;
   async function tick() {
     if (running || stopped) return;
@@ -11,7 +11,13 @@ export function startWatches(store, options, changed, notify) {
       let status="done", message=job.title;
       let next;
       try {
-        if (job.url) {
+        if(job.tool) {
+          if(Date.now()>job.until_at){status="expired";message="실행 기한이 지났어요.";}
+          else {
+            const result=await runAction(job);
+            message=job.title+" · "+JSON.stringify(result).slice(0,1300);
+          }
+        } else if (job.url) {
           if (Date.now() >= job.until_at) { status="expired"; message="감시 기간이 끝났어요."; }
           else if (store.mode("browser_open")==="off" || store.mode("browser_read")==="off") {
             status="blocked"; message="사이트 열람 권한이 꺼져 있어요.";
@@ -24,7 +30,8 @@ export function startWatches(store, options, changed, notify) {
           }
         }
       } catch {
-        status="waiting"; next=Math.min(job.until_at,Date.now()+300000); message="사이트를 읽지 못해 다음 확인을 기다려요.";
+        if(job.tool){status="uncertain";message="예약 작업의 결과를 확인해 주세요. 자동으로 반복하지 않아요.";}
+        else {status="waiting"; next=Math.min(job.until_at,Date.now()+300000); message="사이트를 읽지 못해 다음 확인을 기다려요.";}
       } finally {
         await activeBrowser?.close(); activeBrowser=undefined;
       }

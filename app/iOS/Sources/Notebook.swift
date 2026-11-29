@@ -20,7 +20,7 @@ struct Permission: Codable, Identifiable {
         return arguments
     }
 }
-struct ManagedTool: Codable, Identifiable { let id, title, scope, mode: String }
+struct ManagedTool: Codable, Identifiable { let id, title, scope, mode: String; var mustConfirm:Bool? }
 struct ActivityItem: Codable, Identifiable {
     let id, at, tool, outcome: String
     var label: String {
@@ -54,6 +54,7 @@ struct NotebookState: Codable {
     var sandbox: SandboxInfo?
     var browser: WorkBrowser?
     var chatAvailable: Bool?
+    var pushAvailable: Bool?
     var messages: [Entry] = []
     var approvals: [Permission] = []
     var notes: [Note] = []

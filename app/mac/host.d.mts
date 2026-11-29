@@ -9,6 +9,8 @@ interface ToolDefinition<Schema extends z.ZodObject> {
   description: string;
   initial?: 'off' | 'ask' | 'auto';
   parameters: Schema;
+  mustConfirm?: boolean;
+  summary?(input:z.output<Schema>):string;
   run(input: z.output<Schema>): unknown;
 }
 export function defineHostTool<Schema extends z.ZodObject>(
@@ -18,6 +20,7 @@ export function createChatHost(options: {
   token: string;
   model?: Model;
   database?: string;
+  notify?(device:string|undefined,title:string,message:string):Promise<void>;
   browser?: {
     sites?: { url: string; resources?: string[]; navigation?: string[] }[];
     headless?: boolean;
