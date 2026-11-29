@@ -117,13 +117,15 @@ test('simultaneous SDK sessions keep each provider key and model scoped to its o
       res.end(JSON.stringify({ id: 'chat-fixture', object: 'chat.completion', model: id, created: 1,
         choices: [{ index: 0, message: { role: 'assistant', content: id }, finish_reason: 'stop' }] }));
     });
-    const model = createAPIModel({ endpoint: base + '/generate', format: 'chat-completions', apiKey: 'key-' + id, model: id });
+    const model = createAPIModel({ endpoint: base + '/generate', format: 'chat-completions',
+      apiKey: 'key-' + id, apiKeyHeader: id === 'two' ? 'X-API-Key' : undefined, model: id });
     return { id, requests, chat: createChat({ model }) };
   }));
   await Promise.all(providers.map(async ({ id, requests, chat }) => {
     assert.equal((await chat.send('ping')).text, id);
     assert.equal(requests.length, 1);
-    assert.equal(requests[0].headers.authorization, 'Bearer key-' + id);
+    assert.equal(requests[0].headers.authorization, id === 'one' ? 'Bearer key-one' : undefined);
+    assert.equal(requests[0].headers['x-api-key'], id === 'two' ? 'key-two' : undefined);
     assert.equal(requests[0].body.model, id);
   }));
 });

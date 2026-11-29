@@ -7,6 +7,8 @@ export type APIFormat = 'responses' | 'chat-completions';
 export interface APIModelOptions {
   model: string;
   apiKey: string;
+  /** Authorization uses Bearer; a custom header (e.g. api-key) carries the raw key. */
+  apiKeyHeader?: string;
   /** API directory, including any version or gateway prefix. */
   baseURL?: string | URL;
   /** Exact model request URL for a gateway with its own route. */
@@ -21,6 +23,9 @@ export function createAPIModel(options: APIModelOptions): Model {
   const model = options.model?.trim();
   if (!apiKey || /[\r\n]/.test(apiKey) || !model)
     throw Error('API 키와 모델명을 확인해 주세요.');
+  const keyHeader = (options.apiKeyHeader ?? 'authorization').trim().toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(keyHeader))
+    throw Error('API 키를 보낼 HTTP 헤더 이름을 확인해 주세요.');
   if (options.baseURL !== undefined && options.endpoint !== undefined)
     throw Error('API 기본 주소와 전체 엔드포인트 중 하나를 지정해 주세요.');
 
@@ -60,7 +65,8 @@ export function createAPIModel(options: APIModelOptions): Model {
           if (value) headers.set(name, value);
         }
       }
-      headers.set('authorization', 'Bearer ' + apiKey);
+      headers.delete('authorization');
+      headers.set(keyHeader, keyHeader === 'authorization' ? 'Bearer ' + apiKey : apiKey);
       return fetch(exact ? url : request, { ...init, headers, redirect: 'error' });
     },
   });

@@ -94,7 +94,7 @@ OPENAI_API_KEY=YOUR_PROVIDER_KEY
 OPENAI_MODEL=your-model-id
 ~~~
 
-`/v1/responses` 주소도 지원한다. 로컬 모델처럼 기본 주소만 제공하는 서버는 `OPENAI_API_ENDPOINT` 대신 `OPENAI_BASE_URL=http://127.0.0.1:8000/v1`과 `OPENAI_API_FORMAT=chat-completions`를 사용한다. 아이폰에 입력하는 주소와 키는 맥 샌드박스의 연결 정보다. [외부 프로젝트 SDK 예제](packages/chat-core/README.md#커스텀-api-연결)
+`/v1/responses` 주소도 지원한다. 로컬 모델처럼 기본 주소만 제공하는 서버는 `OPENAI_API_ENDPOINT` 대신 `OPENAI_BASE_URL=http://127.0.0.1:8000/v1`과 `OPENAI_API_FORMAT=chat-completions`를 사용한다. 인증은 기본 Bearer이며, 전용 키 헤더를 쓰는 게이트웨이는 `OPENAI_API_KEY_HEADER=api-key`처럼 지정한다. 아이폰에 입력하는 주소와 키는 맥 샌드박스의 연결 정보다. [외부 프로젝트 SDK 예제](packages/chat-core/README.md#커스텀-api-연결)
 
 아이폰에서 접근하려면 개인 VPN의 HTTPS 프록시가 이 루프백 주소를 가리키도록 설정한다. **내 비서 → 맥 연결하기**에서 HTTPS 주소와 서버가 출력한 연결 키를 입력한다. 시뮬레이터는 맥의 루프백 HTTP 주소도 사용할 수 있다. 연결 키는 맥 재시작 뒤에도 유지한다. `npm run pairing:show`로 확인하거나 `CHAT_APP_TOKEN`으로 지정한다. 키는 아이폰 Keychain에 보관한다.
 

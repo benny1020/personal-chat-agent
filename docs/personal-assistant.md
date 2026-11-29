@@ -46,7 +46,7 @@ npm run sandbox
 | 기본 주소 | `OPENAI_BASE_URL=http://127.0.0.1:8000/v1`와 `OPENAI_API_FORMAT=chat-completions`. 형식을 생략하면 기본은 `responses`다. |
 | 별도 게이트웨이 경로 | `OPENAI_API_ENDPOINT=https://gateway.example.com/team/inference`와 공급자의 요청 형식을 `OPENAI_API_FORMAT`에 지정한다. |
 
-`JJOKJI_MODEL_AUTH=chatgpt`는 구독 연결을, `api`는 API 키 연결을 선택한다. 모드를 생략하면 명시한 API 주소·형식을 먼저 사용하고, 둘 다 없으면 저장된 구독 연결을 우선한다. 공급자 인증 실패 시 그 오류로 종료한다. 아이폰과 맥 앱은 소유자의 맥 호스트 주소와 연결 키를 계속 사용한다.
+`JJOKJI_MODEL_AUTH=chatgpt`는 구독 연결을, `api`는 API 키 연결을 선택한다. 모드를 생략하면 직접 지정한 API 주소·형식·인증 헤더를 우선한다. 이 설정이 없으면 저장된 구독 연결을 먼저 사용한다. 기본 인증은 Bearer이고, 키 원문을 다른 헤더에 실어야 하면 `OPENAI_API_KEY_HEADER`에 그 헤더 이름을 둔다. 공급자 인증 실패 시 그 오류로 종료한다. 아이폰과 맥 앱은 소유자의 맥 호스트 주소와 연결 키를 계속 사용한다.
 
 ### 맥이 로그인되어 있는 동안 계속 실행하기
 
