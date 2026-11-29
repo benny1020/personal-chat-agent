@@ -7,6 +7,47 @@ public enum AgentChatProgress {
     case reset
 }
 
+// Only presentation subscribers coalesce text. Protocol subscribers still receive every frame.
+@MainActor private final class DisplayProgress {
+    let emit: (AgentChatProgress) -> Void
+    private let clock = ContinuousClock()
+    private var next = ContinuousClock.now
+    private var pending = ""
+    private var timer: Task<Void, Never>?
+
+    init(emit: @escaping (AgentChatProgress) -> Void) { self.emit = emit }
+
+    func accept(_ event: AgentChatProgress) {
+        guard case .text(let delta) = event else {
+            if case .reset = event { pending = "" }
+            flush()
+            next = clock.now
+            emit(event)
+            return
+        }
+        pending += delta
+        if clock.now >= next {
+            flush()
+        } else if timer == nil {
+            let deadline = next
+            timer = Task { @MainActor [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                self?.flush()
+            }
+        }
+    }
+
+    func flush() {
+        timer?.cancel()
+        timer = nil
+        guard !pending.isEmpty else { return }
+        let text = pending
+        pending = ""
+        next = clock.now.advanced(by: .milliseconds(20))
+        emit(.text(text))
+    }
+}
+
 private struct Frame<State: Decodable>: Decodable {
     var type: String
     var status, messageId, label, delta, stateETag: String?
@@ -47,6 +88,14 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     public func invalidate() {
         generation += 1
         cache = nil
+    }
+
+    /// Keeps the first fragment immediate and groups bursts for the next UI update.
+    public func requestForDisplay(base: URL, token: String, path: String, fields: [String: String]? = nil,
+                                  onProgress: @escaping (AgentChatProgress) -> Void) async throws -> State {
+        let display = DisplayProgress(emit: onProgress)
+        defer { display.flush() }
+        return try await request(base: base, token: token, path: path, fields: fields, onProgress: display.accept)
     }
 
     public func request(base: URL, token: String, path: String, fields: [String: String]? = nil,

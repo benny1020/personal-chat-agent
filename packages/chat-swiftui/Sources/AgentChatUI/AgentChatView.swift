@@ -51,30 +51,25 @@ private struct Command {
     @State private var delivery: AgentChatDelivery?
     @State private var activity: String?
     @State private var errorMessage: String?
-    @State private var scrollID: String?
-    private let end = "agent-chat-end"
+    @State private var needsRefresh = false
     private var outgoing: String? { command?.fields["text"] }
 
     var body: some View {
         VStack(spacing: 8) {
-            ScrollView {
+            AgentChatTimeline(followRequest: turnVersion) { _ in
                 LazyVStack(spacing: 10) {
                     if let snapshot {
                         AgentChatTranscript(messages: snapshot.messages, outgoing: outgoing, delivery: delivery,
                                             partial: partial, activity: activity,
                                             replying: delivery == .read || command?.path == "decisions" || snapshot.replying == true) {
                             ForEach(snapshot.approvals.filter { $0.id != command?.fields["approvalId"] }) { item in
-                                approval(item).disabled(command != nil || snapshot.busy)
+                                approval(item).disabled(command != nil || needsRefresh || snapshot.busy)
                             }
                         }
                     }
-                    Color.clear.frame(height: 1).id(end)
-                }.scrollTargetLayout()
+                }
             }
-            .scrollPosition(id: $scrollID, anchor: .bottom)
-            .onChange(of: snapshot?.messages.last?.id) { old, _ in
-                if old == nil || scrollID == end || command != nil { scrollID = end }
-            }
+            .id(snapshot?.organizer?.active)
             if let errorMessage {
                 HStack {
                     Text(errorMessage).font(.footnote)
@@ -107,7 +102,7 @@ private struct Command {
 
     private var canSend: Bool {
         guard let snapshot else { return false }
-        return command == nil && !snapshot.busy && snapshot.chatAvailable != false && snapshot.approvals.isEmpty
+        return command == nil && !needsRefresh && !snapshot.busy && snapshot.chatAvailable != false && snapshot.approvals.isEmpty
     }
 
     private func approval(_ item: ChatSnapshot.Approval) -> some View {
@@ -119,11 +114,10 @@ private struct Command {
     }
 
     private func start(_ path: String, _ fields: [String: String]) {
-        guard command == nil else { return }
+        guard command == nil, !needsRefresh else { return }
         turnVersion += 1
         command = Command(path: path, fields: fields)
         errorMessage = nil
-        scrollID = end
     }
 
     private func refresh() async {
@@ -136,6 +130,7 @@ private struct Command {
             let value = try await transport.request(base: baseURL, token: token, path: "state")
             guard !Task.isCancelled, command == nil, version == turnVersion else { return }
             if snapshot == nil || oldTag == nil || oldTag != transport.tag { snapshot = value }
+            needsRefresh = false
             errorMessage = nil
         } catch {
             if !Task.isCancelled, version == turnVersion { errorMessage = error.localizedDescription }
@@ -147,7 +142,7 @@ private struct Command {
         fields["id"] = value.id.uuidString
         defer { command = nil; partial = ""; delivery = nil; activity = nil }
         do {
-            let next = try await transport.request(base: baseURL, token: token, path: value.path, fields: fields) { progress in
+            let next = try await transport.requestForDisplay(base: baseURL, token: token, path: value.path, fields: fields) { progress in
                 switch progress {
                 case .delivery(let status): delivery = status
                 case .text(let delta): activity = nil; partial.append(delta)
@@ -157,8 +152,11 @@ private struct Command {
             }
             if !Task.isCancelled { snapshot = next }
         } catch {
-            snapshot = nil
-            if !Task.isCancelled { errorMessage = error.localizedDescription }
+            if !Task.isCancelled {
+                needsRefresh = true
+                if draft.isEmpty, let submitted = value.fields["text"] { draft = submitted }
+                errorMessage = error.localizedDescription
+            }
         }
     }
 }

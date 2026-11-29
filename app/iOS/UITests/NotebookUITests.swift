@@ -225,6 +225,52 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(add.waitForNonExistence(timeout:5))
     }
 
+    @MainActor func testStreamingScrollAndMultilineKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test", "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR"]
+        app.launch()
+        app.buttons["tab.내 비서"].tap()
+        app.buttons["맥 연결하기"].tap()
+        let address = app.textFields.firstMatch
+        address.tap()
+        address.typeText("http://127.0.0.1:49317")
+        let secret = app.secureTextFields.firstMatch
+        secret.tap()
+        secret.typeText("ios-simulator-fixture-key-0000000000")
+        app.buttons["연결 확인"].tap()
+        XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout: 10))
+        app.buttons["tab.대화"].tap()
+
+        let draft = app.descendants(matching: .any).matching(identifier: "draft").firstMatch
+        draft.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        let singleLine = draft.frame.height
+        draft.typeText("timeline-check\nsecond line\nthird line\nfourth line")
+        XCTAssertGreaterThan(draft.frame.height, singleLine)
+        XCTAssertLessThanOrEqual(app.buttons["send"].frame.maxY, keyboard.frame.minY + 2)
+        XCTAssertTrue((draft.value as? String)?.contains("fourth line") == true)
+        app.buttons["send"].tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+
+        let streaming = app.staticTexts["streamingReply"]
+        XCTAssertTrue(streaming.waitForExistence(timeout: 12))
+        let scroll = app.scrollViews.firstMatch
+        let jump = app.buttons["최신 메시지로 이동"]
+        XCTAssertFalse(jump.exists)
+        let from = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.25))
+        let to = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.72))
+        from.press(forDuration: 0.1, thenDragTo: to)
+        XCTAssertTrue(jump.waitForExistence(timeout: 5))
+        let finished = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "마지막 줄 확인")).firstMatch
+        XCTAssertTrue(finished.waitForExistence(timeout: 20))
+        XCTAssertTrue(jump.isHittable)
+        jump.tap()
+        XCTAssertTrue(jump.waitForNonExistence(timeout: 4))
+        XCTAssertLessThanOrEqual(finished.frame.maxY, draft.frame.minY + 4)
+    }
+
     @MainActor func testVoiceSheetOpensOnRequest() {
         let app=XCUIApplication()
         app.launchArguments += ["-ui-test","-AppleLanguages","(ko)","-AppleLocale","ko_KR"]

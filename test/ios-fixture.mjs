@@ -10,8 +10,13 @@ const fixture = await bookingFixture();
 const decideBooking = bookingPlan(fixture.url);
 let handoffStep = 0;
 function latestUser(request) {return JSON.stringify(request.input.filter(row=>row.role==="user").at(-1) ?? "");}
+const longReply = Array.from({length: 65}, (_, i) => "읽던 줄 " + (i + 1)).join("\n");
 const model = streamModel((request) =>
-  latestUser(request).includes("직접 조작 연습") ? (() => {
+  latestUser(request).includes("timeline-check") ? {
+    chunks: [longReply, "\n마지막 줄 확인"],
+    output: textReply(longReply + "\n마지막 줄 확인"),
+    afterFirst: () => delay(9000),
+  } : latestUser(request).includes("직접 조작 연습") ? (() => {
     if(handoffStep++<2) {
       const open=handoffStep===1;
       return {output:[{type:"function_call",callId:"owner"+handoffStep,name:open?"browser_open":"browser_handoff",arguments:JSON.stringify(open?{url:fixture.url}:{})}]};

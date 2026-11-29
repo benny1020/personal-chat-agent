@@ -169,11 +169,13 @@ typealias LinkError = AgentChatError
         return try JSONDecoder().decode(OwnerFrame.self, from:data)
     }
     private func read(_ base: URL, _ secret: String, _ path: String, _ body: [String: String]? = nil) async throws -> NotebookState {
-        try await transport.request(base: base, token: secret, path: path, fields: body) { progress in
+        try await transport.requestForDisplay(base: base, token: secret, path: path, fields: body) { [self] progress in
             switch progress {
             case .delivery(let status): delivery = status
             case .activity(let label): activity = label
-            case .text(let delta): activity = nil; partial.append(delta)
+            case .text(let delta):
+                if activity != nil { activity = nil }
+                partial.append(delta)
             case .reset: activity = nil; partial = ""
             }
         }

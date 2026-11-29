@@ -11,10 +11,6 @@ enum Shelf: String, CaseIterable, Identifiable {
 }
 private enum Panel: String, Identifiable { case history, connection; var id: Self { self } }
 
-private struct EndVisible: PreferenceKey {
-    static var defaultValue: Bool { false }
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
 struct ContentView: View {
     @ObservedObject var book: Notebook
     @Environment(\.scenePhase) private var scene
@@ -33,15 +29,12 @@ struct ContentView: View {
     @State private var sampleText = ""
     @State private var quickActions = false
     @State private var draft = ""
-    @State private var followingReply = true
+    @State private var followRequest = 0
     private var outgoing: String? { book.outgoing }
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
     private var showsTyping: Bool {
         book.partial.isEmpty && book.activity == nil &&
             (book.delivery == .read || book.decidingId != nil || book.state.replying == true)
-    }
-    private var lastItem: String {
-        book.state.approvals.last?.id ?? outgoing ?? book.state.messages.last?.id ?? ""
     }
     @FocusState private var typing: Bool
     private let remember = "기차는 창가 좌석을 좋아해. 기억해 줘"
@@ -149,44 +142,23 @@ struct ContentView: View {
 
     private var chat: some View {
         VStack(spacing: 0) {
-            GeometryReader { viewport in
-            ScrollViewReader { reader in
-                ScrollView {
-                    if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil {
-                        welcome.frame(minHeight: viewport.size.height, alignment: .bottomLeading)
-                    }
-                    else {
-                        LazyVStack(alignment: .leading, spacing: 14) {
-                            AgentChatTranscript(messages: book.state.messages, outgoing: outgoing, delivery: book.delivery,
-                                               partial: book.partial, activity: book.activity, replying: showsTyping) {
-                                ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
-                                    approval(item).transition(.opacity)
-                                }
+            AgentChatTimeline(followRequest: followRequest) { height in
+                if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil {
+                    welcome.frame(minHeight: max(0, height - 1), alignment: .bottomLeading)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        AgentChatTranscript(messages: book.state.messages, outgoing: outgoing, delivery: book.delivery,
+                                            partial: book.partial, activity: book.activity, replying: showsTyping) {
+                            ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
+                                approval(item).transition(.opacity)
                             }
-                            Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
-                                Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
-                            })
-                        }.padding(.horizontal, 18).padding(.vertical, 12)
-                            .frame(minHeight: viewport.size.height, alignment: .bottomLeading)
-                    }
+                        }
+                    }.padding(.horizontal, 18).padding(.vertical, 12)
+                        .frame(minHeight: max(0, height - 1), alignment: .bottomLeading)
                 }
-                .coordinateSpace(name:"chatScroll")
-                .simultaneousGesture(DragGesture(minimumDistance:12).onChanged { if $0.translation.height > 12 { followingReply = false } })
-                .onPreferenceChange(EndVisible.self) { if $0 { followingReply = true } }
-                .onChange(of: showsTyping) { _, visible in
-                    if followingReply && visible { reader.scrollTo("end", anchor: .bottom) }
-                }
-                .onChange(of: book.partial) { _, value in
-                    if followingReply && !value.isEmpty { reader.scrollTo("end",anchor:.bottom) }
-                }
-                .scrollDismissesKeyboard(.interactively)
-                .refreshable { await book.refresh() }
-                .onChange(of: lastItem) { _, _ in
-                    if followingReply { withAnimation(motion) { reader.scrollTo("end", anchor: .bottom) } }
-                }
-                .onAppear { if !book.state.messages.isEmpty { reader.scrollTo("end", anchor: .bottom) } }
             }
-            }
+            .id(book.state.organizer?.active)
+            .refreshable { await book.refresh() }
             composer
         }
     }
@@ -231,7 +203,7 @@ struct ContentView: View {
 
     private func sendDraft() {
         let submitted = draft
-        followingReply = true
+        followRequest += 1
         draft = ""
         typing = false
         Task {
