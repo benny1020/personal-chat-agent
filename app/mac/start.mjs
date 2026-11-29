@@ -26,6 +26,7 @@ const server = createChatHost({
   model,
   token,
   database: path,
+  peers:JSON.parse(process.env.JJOKJI_PEERS||"[]"),
   notify:appleNotifier({team:process.env.JJOKJI_APNS_TEAM,keyId:process.env.JJOKJI_APNS_KEY_ID,keyFile:process.env.JJOKJI_APNS_KEY_FILE,topic:process.env.JJOKJI_APNS_TOPIC,production:process.env.JJOKJI_APNS_ENV==="production"}),
   tools: [
     ...(process.env.JJOKJI_GOOGLE_CLIENT_ID ? googleTools(googleAccess()) : []),

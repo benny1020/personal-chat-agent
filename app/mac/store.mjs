@@ -1,8 +1,11 @@
+import { peerSpec } from "./peers.mjs";
+import { pdfCatalog } from "./documents.mjs";
 import { openOrganizer, organizeTool } from "./organizer.mjs";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export const catalog = [
+  ...pdfCatalog,peerSpec,
   {id:"schedule_action",title:"나중에 실행",scope:"승인한 계정 작업을 정해진 시간에 실행",initial:"ask",mustConfirm:true},
   ...organizeTool.map(t=>({id:t.name,title:t.title,scope:t.description,initial:t.initial})),
   {

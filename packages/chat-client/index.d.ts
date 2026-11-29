@@ -42,6 +42,8 @@ export class ChatHttpError extends Error {
   constructor(status: number, message: string);
 }
 export interface ChatClient<State extends ChatState> {
+  importPDF(title:string,bytes:Uint8Array,space:string,options?:{signal?:AbortSignal}):Promise<{id:string;title:string}>;
+  downloadPDF(id:string,options?:{signal?:AbortSignal}):Promise<Uint8Array>;
   state(options?: { signal?: AbortSignal }): Promise<State>;
   send(text: string, options?: TurnOptions): Promise<State>;
   decide(

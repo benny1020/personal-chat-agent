@@ -20,6 +20,7 @@ export function createChatHost(options: {
   token: string;
   model?: Model;
   database?: string;
+  peers?: {id:string;name:string;url:string;key:string}[];
   notify?(device:string|undefined,title:string,message:string):Promise<void>;
   browser?: {
     sites?: { url: string; resources?: string[]; navigation?: string[] }[];

@@ -292,6 +292,7 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("둘러보기").font(.title2.weight(.bold)).padding(.bottom, 10)
+                if let data=book.state.organizer {FeedPanel(book:book,data:data)}
                 recipe("🚆", "내 취향을 기억해 둘 수 있어요.", "기차를 탈 때 선호하는 자리를 알려주세요. 보관함에서 다시 꺼내볼 수 있어요.", remember)
                 Divider()
                 recipe("🗂️", "저장한 메모를 찾아드릴게요.", "전에 기억해 달라고 한 내용을 대화에서 함께 확인해요.", recall)
@@ -364,6 +365,7 @@ struct ContentView: View {
                         }
                     }
                 }
+                ForEach(book.state.contacts ?? []) { contact in ContactRow(book:book,contact:contact) }
                 management
             }.padding(23)
         }

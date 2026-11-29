@@ -63,8 +63,8 @@ final class NotebookUITests: XCTestCase {
         request.setValue("Bearer ios-simulator-fixture-key-0000000000",forHTTPHeaderField:"Authorization")
         let (data,_) = try await URLSession.shared.data(for:request)
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
-        let tools = try XCTUnwrap(payload["tools"] as? [[String:String]])
-        XCTAssertEqual(tools.first(where:{$0["id"] == "list_notes"})?["mode"],"off")
+        let tools = try XCTUnwrap(payload["tools"] as? [[String:Any]])
+        XCTAssertEqual(tools.first(where:{($0["id"] as? String) == "list_notes"})?["mode"] as? String,"off")
         if !app.buttons["도구 권한"].isHittable { app.swipeDown() }
         app.buttons["도구 권한"].tap()
         app.buttons["tab.보관함"].tap()

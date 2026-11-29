@@ -505,6 +505,11 @@ function managePanel() {
   clearChat.before(setting("최근 실행 기록", events));
 }
 function libraryRows(data) {
+  content.append(button("PDF 가져오기","secondary",async()=>{
+    const result=await window.notebook.importPDF(data.active);
+    if(result.error)notice(result.error);
+    if(result.state){state=result.state;showOther();}
+  }));
   for (const job of data.jobs) {
     const row = element("article", "", "panel");
     row.append(element("h3", job.title), element("p", new Date(job.at).toLocaleString("ko-KR") + " · " + (job.result || ({waiting:"대기 중", running:"확인 중", cancelled:"취소됨"}[job.status] || job.status))));
@@ -516,13 +521,13 @@ function libraryRows(data) {
     const box = element("div", "", "management");
     box.append(element("p", item.body));
     const actions = element("div","","actions");
-    if(item.kind !== "receipt") {
+    if(!["receipt","pdf"].includes(item.kind)) {
       const update=(body,status)=>perform("manage",{action:"itemUpdate",item:item.id,expected:item.updated,body,status});
       actions.append(button("수정","secondary",()=>manageDialog(item.title,"내용을 수정해 주세요.",value=>update(value,item.status),item.body,"문서 내용")));
       if(item.kind==="goal") actions.append(button(item.status==="done"?"다시 열기":"완료","secondary",()=>update(item.body,item.status==="done"?"open":"done")));
     }
     actions.append(button("파일 저장","secondary",async()=>{
-      const result=await window.notebook.exportText(item.title,item.body);
+      const result=item.kind==="pdf"?await window.notebook.downloadPDF(item.id):await window.notebook.exportText(item.title,item.body);
       if(result?.error)notice(result.error);
     }));
     box.append(actions);
@@ -538,6 +543,14 @@ function spaceChoices() {
 function showOther() {
   if (tab === "discover") {
     section("둘러보기", "골라서 내 말로 바꿔 보세요.");
+    if(state.organizer) {
+      const data=state.organizer;
+      const box=element("div","","management");
+      box.append(button("제안 설정","secondary",()=>manageDialog("나에게 맞는 제안","진행 중인 목표를 바탕으로 하루에 한 번 제안해요.",preference=>perform("manage",{action:"feedConfig",preference}),data.feed||"","제안 기준")));
+      if(data.feed)box.append(button("제안 끄기","secondary",()=>perform("manage",{action:"feedConfig",preference:""})));
+      data.items.filter(i=>i.kind==="idea").slice(0,3).forEach(i=>box.append(element("p",i.body)));
+      content.append(setting("나에게 맞는 제안",box));
+    }
     for (const [key, title, description] of [
       ["remember", "내 취향 기억하기", "다음에도 기억해 뒀으면 하는 것"],
       ["recall", "저장한 메모 꺼내기", "쪽지에게 맡겼던 메모 한눈에 보기"],
@@ -605,6 +618,11 @@ function showOther() {
         $("#token").value = "";
         perform("connect", Number($("#port").value), token);
       });
+    }
+    for(const person of state.contacts??[]) {
+      const box=element("div","","management");
+      box.append(element("p",person.shared.join("\n") || "공유한 시간이 없어요."),button("공유 시간 수정","secondary",()=>manageDialog(person.name,"시간대를 포함한 ISO 시각을 한 줄에 하나씩 입력해 주세요.",times=>perform("manage",{action:"shareTimes",contact:person.id,times}),person.shared.join("\n"),"공유 시간")),button("공유 해제","secondary",()=>perform("manage",{action:"shareTimes",contact:person.id,times:""})));
+      content.append(setting(person.name,box,"contact-"+person.id));
     }
     managePanel();
   }
@@ -689,7 +707,7 @@ async function perform(action, ...args) {
           old.browser?.stamp !== state.browser?.stamp ||
           JSON.stringify([old.tools, old.activity]) !==
             JSON.stringify([state.tools, state.activity]))) ||
-      (tab === "archive" &&
+      ((tab === "archive" || tab === "discover") &&
         JSON.stringify([old.notes,old.organizer]) !== JSON.stringify([state.notes,state.organizer]))
     )
       showOther();
@@ -759,7 +777,7 @@ setInterval(async () => {
       scrollToLatest = nearEnd();
       showChat();
     } else if (
-      (tab === "archive" && JSON.stringify([previous.notes,previous.organizer]) !== JSON.stringify([next.notes,next.organizer])) ||
+      ((tab === "archive" || tab === "discover") && JSON.stringify([previous.notes,previous.organizer]) !== JSON.stringify([next.notes,next.organizer])) ||
       (tab === "settings" && !content.contains(document.activeElement) &&
         (previous.browser?.stamp !== next.browser?.stamp ||
           JSON.stringify(previous.activity) !== JSON.stringify(next.activity) ||

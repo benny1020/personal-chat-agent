@@ -49,6 +49,7 @@ private struct TurnFrame: Decodable {
 }
 struct NotebookState: Codable {
     var organizer: Organizer?
+    var contacts:[PeerContact]?
     var tools: [ManagedTool]?
     var activity: [ActivityItem]?
     var sandbox: SandboxInfo?
@@ -130,6 +131,29 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
               url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1","localhost","[::1]"].contains(host))
         else { return nil }
         return url
+    }
+    func fetchPDF(_ id: String) async throws -> Data {
+        guard let endpoint, UUID(uuidString:id) != nil else { throw LinkError("맥 연결을 확인해 주세요.") }
+        var req=URLRequest(url:endpoint.appendingPathComponent("files").appendingPathComponent(id))
+        req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+        let (data,response)=try await network.data(for:req)
+        guard (response as? HTTPURLResponse)?.statusCode==200 else { throw LinkError("PDF 파일을 열 수 없어요.") }
+        return data
+    }
+    func importPDF(_ url:URL,space:String) async throws {
+        guard let endpoint else { throw LinkError("맥을 연결해 주세요.") }
+        let accessed=url.startAccessingSecurityScopedResource()
+        defer { if accessed {url.stopAccessingSecurityScopedResource()} }
+        guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize, size<=8388608 else { throw LinkError("8MB 이하 PDF를 선택해 주세요.") }
+        var req=URLRequest(url:endpoint.appendingPathComponent("files"))
+        req.httpMethod="POST"
+        req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+        req.setValue("application/pdf",forHTTPHeaderField:"Content-Type")
+        req.setValue(space,forHTTPHeaderField:"X-Jjokji-Space")
+        req.setValue(url.lastPathComponent.addingPercentEncoding(withAllowedCharacters:.alphanumerics),forHTTPHeaderField:"X-Jjokji-Title")
+        let (_,response)=try await network.upload(for:req,fromFile:url)
+        guard (response as? HTTPURLResponse)?.statusCode==201 else {throw LinkError("PDF 저장 결과를 확인해 주세요.")}
+        await refresh()
     }
     func control(_ approval: String, _ lease: String, _ action: String, _ fields: [String:String]) async throws -> OwnerFrame {
         guard let endpoint else { throw LinkError("맥 연결을 확인해 주세요.") }

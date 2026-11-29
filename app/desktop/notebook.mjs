@@ -125,6 +125,11 @@ export function openNotebook(directory, onEvent) {
         link = candidate;
         state = remote;
         uncertain = false;
+      } else if(action==="importPDF" || action==="downloadPDF"){
+        if(!link)throw Error("맥 연결을 확인해 주세요.");
+        if(action==="downloadPDF")return link.client.downloadPDF(input.id,options());
+        await link.client.importPDF(input.title,input.bytes,input.space,options());
+        state=checkState(await link.client.state(options()));
       } else if (action === "disconnect") {
         link = undefined;
         state = demo;

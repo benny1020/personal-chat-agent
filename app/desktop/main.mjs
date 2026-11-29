@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises";
+import { writeFile,readFile,stat } from "node:fs/promises";
 import { app, BrowserWindow, ipcMain, dialog, Menu, session } from "electron";
 import { fileURLToPath } from "node:url";
 import { openNotebook } from "./notebook.mjs";
@@ -62,6 +62,19 @@ else {
       )
         throw new Error("등록되지 않은 화면입니다.");
       try {
+        if (action==="importPDF") {
+          const result=await dialog.showOpenDialog(window,{properties:["openFile"],filters:[{name:"PDF",extensions:["pdf"]}]});
+          if(result.canceled)return {};
+          const file=result.filePaths[0];
+          if((await stat(file)).size>8*1024*1024)throw Error("8MB 이하 PDF를 선택해 주세요.");
+          return {state:await perform("importPDF",{space:input.space,title:file.split("/").pop().slice(0,100),bytes:await readFile(file)})};
+        }
+        if(action==="downloadPDF"){
+          const data=await perform("downloadPDF",{id:input.id});
+          const result=await dialog.showSaveDialog(window,{defaultPath:"쪽지-"+input.id+".pdf",filters:[{name:"PDF",extensions:["pdf"]}]});
+          if(!result.canceled)await writeFile(result.filePath,data,{mode:0o600});
+          return {};
+        }
         if (action === "exportText") {
           if(typeof input?.text!=="string" || input.text.length>12000)throw Error("저장할 문서를 확인해 주세요.");
           const name=String(input.title??"쪽지").replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,80) || "쪽지";

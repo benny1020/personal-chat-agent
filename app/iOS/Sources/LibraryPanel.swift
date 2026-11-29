@@ -1,12 +1,15 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import PDFKit
 import UserNotifications
 
 struct SpaceInfo: Codable, Identifiable { let id, title: String }
 struct LibraryItem: Codable, Identifiable { let id, kind, title, body, status, updated: String }
 struct ScheduledItem: Codable, Identifiable { let id, title, status: String; let at: Double; let result: String? }
+struct PeerContact: Codable, Identifiable {let id,name:String;let shared:[String]}
 struct Organizer: Codable {
     let active, preset: String
+    var feed:String?
     let spaces: [SpaceInfo]
     let items: [LibraryItem]
     let jobs: [ScheduledItem]
@@ -18,12 +21,26 @@ private struct MarkdownFile: FileDocument {
     init(configuration: ReadConfiguration) throws { text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self) }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: Data(text.utf8)) }
 }
+private struct PDFFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.pdf]
+    let data: Data
+    init(_ data: Data) {self.data=data}
+    init(configuration:ReadConfiguration) throws {data=configuration.file.regularFileContents ?? Data()}
+    func fileWrapper(configuration:WriteConfiguration)throws -> FileWrapper {FileWrapper(regularFileWithContents:data)}
+}
+private struct PDFPreview: UIViewRepresentable {
+    let data:Data
+    func makeUIView(context:Context)->PDFView {let view=PDFView();view.autoScales=true;view.document=PDFDocument(data:data);return view}
+    func updateUIView(_ view:PDFView,context:Context){}
+}
 struct LibraryPanel: View {
     @ObservedObject var book: Notebook
     let data: Organizer
+    @State private var importing=false
     @State private var selection: LibraryItem?
     var body: some View {
         VStack(alignment:.leading, spacing:12) {
+            Button("PDF 가져오기") { importing=true }
             ForEach(data.items) { item in
                 Button { selection = item } label: {
                     Label(item.title,systemImage: item.kind == "receipt" ? "checkmark.seal" : item.kind == "goal" ? "flag" : "doc.text")
@@ -40,6 +57,8 @@ struct LibraryPanel: View {
                     }
                 }.padding(.vertical,5)
             }
+        }.fileImporter(isPresented:$importing,allowedContentTypes:[.pdf]) { result in
+            if case .success(let url)=result {Task {do {try await book.importPDF(url,space:data.active)} catch {book.error=error.localizedDescription}}}
         }.sheet(item:$selection) { LibraryEditor(book:book,item:$0) }
     }
 }
@@ -48,6 +67,8 @@ private struct LibraryEditor: View {
     let item: LibraryItem
     @State private var draft: String
     @State private var done: Bool
+    @State private var pdf:Data?
+    @State private var pdfExport=false
     @State private var export = false
     @Environment(\.dismiss) private var dismiss
     init(book:Notebook,item:LibraryItem) {
@@ -57,13 +78,14 @@ private struct LibraryEditor: View {
     var body: some View {
         NavigationStack {
             VStack {
-                if item.kind == "receipt" { ScrollView { Text(draft).textSelection(.enabled) } }
+                if item.kind == "pdf" { if let pdf {PDFPreview(data:pdf)} else {ProgressView()} }
+                else if item.kind == "receipt" { ScrollView { Text(draft).textSelection(.enabled) } }
                 else { TextEditor(text:$draft) }
                 if item.kind == "goal" { Toggle("완료",isOn:$done) }
                 HStack {
-                    Button("파일 저장") { export=true }
+                    Button("파일 저장") { if item.kind=="pdf" {pdfExport=true} else {export=true} }.disabled(item.kind=="pdf" && pdf==nil)
                     Spacer()
-                    if item.kind != "receipt" {
+                    if !["receipt","pdf"].contains(item.kind) {
                         Button("변경 저장") { Task {
                             if await book.manage(["action":"itemUpdate","item":item.id,"expected":item.updated,"body":draft,"status":done ? "done":"open"]) { dismiss() }
                         }}
@@ -71,7 +93,10 @@ private struct LibraryEditor: View {
                 }
             }.padding().navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("닫기") { dismiss() } }
-        }.fileExporter(isPresented:$export,document:MarkdownFile(draft),contentType:.plainText,defaultFilename:"쪽지-"+String(item.id.prefix(8))+".txt") { result in
+        }.task {
+            if item.kind=="pdf" { do {pdf=try await book.fetchPDF(item.id)} catch {book.error=error.localizedDescription;dismiss()} }
+        }.fileExporter(isPresented:$pdfExport,document:PDFFile(pdf ?? Data()),contentType:.pdf,defaultFilename:"쪽지-"+String(item.id.prefix(8))+".pdf") { if case .failure(let error)=$0 {book.error=error.localizedDescription} }
+        .fileExporter(isPresented:$export,document:MarkdownFile(draft),contentType:.plainText,defaultFilename:"쪽지-"+String(item.id.prefix(8))+".txt") { result in
             if case .failure(let error)=result { book.error=error.localizedDescription }
         }
     }
@@ -93,5 +118,43 @@ struct SpacesMenu: View {
             Button("취소",role:.cancel) {}
             Button("만들기") { Task { _ = await book.manage(["action":"spaceCreate","title":title]) } }
         }
+    }
+}
+
+struct FeedPanel: View {
+    @ObservedObject var book: Notebook
+    let data: Organizer
+    @State private var preference=""
+    var body: some View {
+        DisclosureGroup("나에게 맞는 제안") {
+            VStack(alignment:.leading,spacing:8) {
+                Text("진행 중인 목표를 바탕으로 하루에 한 번 제안해요.").font(.footnote)
+                TextField("예: 주말에 할 수 있는 준비 한 가지",text:$preference,axis:.vertical)
+                HStack {
+                    Button("저장") {Task {_ = await book.manage(["action":"feedConfig","preference":preference])}}
+                    Spacer()
+                    if !(data.feed ?? "").isEmpty {Button("제안 끄기"){Task {_ = await book.manage(["action":"feedConfig","preference":""]);preference=""}}}
+                }
+                ForEach(data.items.filter{$0.kind=="idea"}.prefix(3)){ item in Text(item.body).font(.subheadline) }
+            }.padding(.vertical,8)
+        }.onChange(of:data.feed,initial:true){_,value in preference=value ?? ""}
+    }
+}
+struct ContactRow: View {
+    @ObservedObject var book:Notebook
+    let contact:PeerContact
+    @State private var time=Date().addingTimeInterval(86400)
+    var body: some View {
+        DisclosureGroup(contact.name) {
+            VStack(alignment:.leading,spacing:6) {
+                ForEach(contact.shared,id:\.self){Text($0).font(.footnote)}
+                DatePicker("공유할 시각",selection:$time,in:Date()...)
+                Button("이 시간 공유") { save(contact.shared+[ISO8601DateFormatter().string(from:time)]) }
+                Button("시간 공유 해제") {save([])}
+            }
+        }
+    }
+    private func save(_ times:[String]){
+        Task { _ = await book.manage(["action":"shareTimes","contact":contact.id,"times":times.joined(separator:",")]) }
     }
 }

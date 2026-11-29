@@ -57,14 +57,14 @@ struct BrowserControlSheet: View {
                 } else if issue == nil { ProgressView("작업 브라우저 여는 중") }
                 if let issue { Text(issue).font(.footnote); Button("새로고침") { Task { await send(acquired ? "frame" : "acquire") } } }
                 Spacer(minLength: 0)
-            }.padding().disabled(sending || closing)
+            }.padding().disabled(closing)
             .navigationTitle("직접 조작").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button("닫기") { Task { await finish(resume:false) } }.disabled(sending || closing)
+                    Button("닫기") { Task { await finish(resume:false) } }.disabled(closing)
                 }
                 ToolbarItem(placement:.confirmationAction) {
-                    Button("다 했어요") { Task { await finish(resume:true) } }.disabled(sending || closing || !acquired)
+                    Button("다 했어요") { Task { await finish(resume:true) } }.disabled(closing || !acquired)
                 }
             }
         }.interactiveDismissDisabled()
@@ -78,7 +78,9 @@ struct BrowserControlSheet: View {
         }
     }
     @MainActor private func send(_ action: String, _ fields: [String:String] = [:]) async {
-        guard !sending, !closing else { return }
+        if action == "frame", sending { return }
+        while sending && !closing { try? await Task.sleep(for: .milliseconds(30)) }
+        guard !closing else { return }
         sending = true
         defer { sending = false }
         do {
@@ -97,11 +99,16 @@ struct BrowserControlSheet: View {
     @MainActor private func finish(resume: Bool) async {
         guard !closing else { return }
         closing = true
+        while sending { try? await Task.sleep(for: .milliseconds(30)) }
         if acquired {
             do { _ = try await book.control(permission.id, lease, "release", [:]) }
             catch { if resume { closing = false; issue = error.localizedDescription; return } }
         }
-        photo = nil; input = ""; dismiss()
-        if resume { await book.decide(permission, approve:true) }
+        photo = nil; input = ""
+        if resume {
+            while book.working { try? await Task.sleep(for: .milliseconds(40)) }
+            await book.decide(permission, approve: true)
+        }
+        dismiss()
     }
 }
