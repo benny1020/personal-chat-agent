@@ -1,7 +1,7 @@
 import { createBrowserSandbox } from "./browser-sandbox.mjs";
 
 // Watches only read the owner's selected site. External writes never run during a retry.
-export function startWatches(store, options, changed, notify, runAction) {
+export function startWatches(store, options, changed, notify, runAction, catalog = {}) {
   let running,
     stopped = false,
     activeBrowser;
@@ -20,13 +20,15 @@ export function startWatches(store, options, changed, notify, runAction) {
             message = "실행 기한이 지났어요.";
           } else if (
             store.mode("schedule_action") === "off" ||
-            store.mode(job.tool) === "off"
+            store.mode(job.tool) === "off" ||
+            catalog.hasTool?.(job.tool) === false
           ) {
             status = "blocked";
             message = "예약한 작업의 권한이 꺼져 있어요.";
           } else {
             const result = await runAction(job);
-            message = job.title + " · " + JSON.stringify(result).slice(0, 1300);
+            const detail = JSON.stringify(result);
+            if (detail) message += " · " + detail.slice(0, 1300);
           }
         } else if (store.mode("schedule_task") === "off") {
           status = "blocked";
@@ -81,8 +83,7 @@ export function startWatches(store, options, changed, notify, runAction) {
             "status",
             message,
             job.space,
-            store.googleItem(job.id) ||
-              /^(mail_|calendar_)/.test(job.tool ?? ""),
+            store.googleItem(job.id) || Boolean(job.tool && catalog.isGoogleTool?.(job.tool)),
           );
         return true;
       });

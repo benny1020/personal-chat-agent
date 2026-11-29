@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isZodObject } from "@openai/agents-core/utils";
+import { collectAgentTools } from "@personal-assistant/chat-agent/core";
 import { catalog, openStore } from "./store.mjs";
 import { createService } from "./service.mjs";
 
@@ -9,6 +11,7 @@ const descriptor = z.object({
   description: z.string().trim().min(1),
   initial: z.enum(["off", "ask", "auto"]).default("ask"),
   mustConfirm: z.boolean().optional(),
+  schedulable: z.boolean().optional(),
   spending: z
     .object({
       merchant: z.string(),
@@ -19,7 +22,7 @@ const descriptor = z.object({
     .optional(),
   quoteTerms: z.custom((value) => typeof value === "function").optional(),
   summary: z.custom((value) => typeof value === "function").optional(),
-  parameters: z.instanceof(z.ZodObject),
+  parameters: z.custom(isZodObject),
   run: z.custom((value) => typeof value === "function"),
 });
 
@@ -33,6 +36,8 @@ export function createChatHost({
   model,
   database = ":memory:",
   tools = [],
+  plugins = [],
+  agent,
   browser,
   notify,
   peers,
@@ -44,9 +49,23 @@ export function createChatHost({
     if (names.has(item.name)) throw Error("중복된 도구 이름: " + item.name);
     names.add(item.name);
   }
+  const pluginTools = collectAgentTools(plugins, names).map((item) =>
+    defineHostTool({
+      name: item.name,
+      title: item.title ?? item.name,
+      scope: item.scope ?? item.description,
+      description: item.description,
+      parameters: item.parameters,
+      initial: item.mustConfirm && item.initial === "auto" ? "ask" : item.initial,
+      mustConfirm: item.mustConfirm,
+      schedulable: item.schedulable,
+      summary: item.summary,
+      run: (args) => item.run(args),
+    }),
+  );
   const store = openStore(
     database,
-    extensions.map(({ name: id, title, scope, initial, mustConfirm }) => ({
+    [...extensions, ...pluginTools].map(({ name: id, title, scope, initial, mustConfirm }) => ({
       id,
       title,
       scope,
@@ -60,10 +79,12 @@ export function createChatHost({
       token,
       store,
       extensions,
+      pluginTools,
       browserOptions: browser,
       notify,
       peers,
       modelSource,
+      agent,
     });
     void server.resourcesClosed.then(() => store.close());
     return server;

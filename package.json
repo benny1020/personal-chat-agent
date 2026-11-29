@@ -1,6 +1,6 @@
 {
   "name": "@personal-assistant/chat-agent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,10 +18,16 @@
     "./host": {
       "types": "./app/mac/host.d.mts",
       "import": "./app/mac/host.mjs"
+    },
+    "./core": {
+      "types": "./packages/chat-core/dist/index.d.ts",
+      "import": "./packages/chat-core/dist/index.js"
     }
   },
   "files": [
     "dist",
+    "packages/chat-core/dist",
+    "packages/chat-core/package.json",
     "README.md",
     "examples/chat.mjs",
     "examples/naver-browser-sites.json",
@@ -56,7 +62,7 @@
     "app/mac/room.mjs"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p packages/chat-core/tsconfig.json && tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
     "chat:api": "node examples/chat.mjs",
@@ -70,7 +76,9 @@
     "chatgpt:models": "node --import ./app/mac/settings.mjs app/mac/chatgpt-account.mjs models",
     "pairing:show": "node --input-type=module -e \"import './app/mac/settings.mjs'; import {pairingKey,dataDirectory} from './app/mac/pairing.mjs'; console.log(pairingKey(dataDirectory()))\"",
     "sandbox:background": "node app/mac/background.mjs",
-    "sandbox:stop": "node app/mac/background.mjs --stop"
+    "sandbox:stop": "node app/mac/background.mjs --stop",
+    "pack:libs": "npm pack --workspaces --include-workspace-root",
+    "test:packages": "node test/package-consumer.mjs"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",
@@ -86,5 +94,9 @@
   "devDependencies": {
     "@types/node": "24.19.4",
     "typescript": "6.0.3"
-  }
+  },
+  "workspaces": [
+    "packages/chat-core",
+    "packages/chat-client"
+  ]
 }

@@ -26,9 +26,11 @@ npm의 패키지별 안정판을 확인하고, 아래 링크의 소스에서 실
 
 ## 어디에 무엇을 설치할까
 
+단독 엔진과 HTTP 호스트는 같은 도구 플러그인을 읽는다. 설치용 압축 파일, 권한 규약, 다른 프로젝트에서의 타입 검증 예시는 [공통 라이브러리 사용법](../packages/chat-core/README.md)에 있다.
+
 | 원하는 사용처 | 가져올 것 | 검증 범위 |
 | --- | --- | --- |
-| 서버·CLI·백그라운드 작업 안에서 모델과 도구 실행 | `@personal-assistant/chat-agent`의 `createChat({ model, tools, session, instructions })` | Node.js의 도구 호출, 복수 승인, 거절, 동시 입력과 대화 간 분리 검증. 실제 API 예제 제공 |
+| 서버·CLI·백그라운드 작업 안에서 모델과 도구 실행 | 단독 `@personal-assistant/chat-core`의 `createChat({ model, plugins, tools, session, instructions })` | Node.js의 도구 호출, 복수 승인, 거절, 동시 입력과 대화 간 분리 검증. 실제 API 예제 제공 |
 | 내 도구를 쪽지의 아이폰·맥 화면에서 실행 | `@personal-assistant/chat-agent/host`의 `createChatHost()`와 `defineHostTool()` | 별도 도구를 등록하고 기존 정책·승인·기록 경로를 통해 실행. 대기 중 철회 검증 |
 | 웹·Electron·Node.js에서 기존 맥 비서 사용 | `@personal-assistant/chat-client` | 별도 npm 프로젝트에 설치와 타입 검사, 실제 Chromium 페이지와 Apple Silicon용 Electron 패키지에서 한글 답변 검증 |
 | iOS의 네이티브 화면 | Swift의 `URLSession`으로 같은 HTTP 규약 사용 | 시뮬레이터에서 첫 문장과 완성 문장을 각각 확인. 실기기 프로비저닝은 별도. [아이폰 UI 검증](https://github.com/benny1020/personal-chat-agent/actions/runs/46160626831) |
@@ -81,7 +83,7 @@ const host = createChatHost({
 host.listen(4317, '127.0.0.1');
 ```
 
-엔진 패키지는 저장소에서 `npm ci`, `npm pack --pack-destination /tmp` 순서로 만든다. 사용할 프로젝트에서 `npm install /tmp/personal-assistant-chat-agent-0.2.0.tgz openai@7.65.0 zod@4.6.7`을 실행한다. 서버 예제는 맥에 `OPENAI_API_KEY`, 사용 가능한 `OPENAI_MODEL`, 32자 이상의 `CHAT_APP_TOKEN`을 설정한다. SQLite 파일은 소유자 전용 디렉터리에 둔다. 새 도구의 기본 권한은 건별 승인이다. 인자의 TypeScript 타입은 도구 스키마로부터 결정된다. 호스트에 코드를 등록하는 주체는 앱 개발자다. [호스트 구현](../app/mac/host.mjs) · [도구 확장 통합 테스트](../test/host.test.mjs) · [클라이언트 단독 설치](../packages/chat-client/README.md)
+맥 호스트까지 포함한 패키지는 저장소에서 `npm ci`, `npm pack --pack-destination /tmp` 순서로 만든다. 사용할 프로젝트에서 `npm install /tmp/personal-assistant-chat-agent-0.3.0.tgz openai@7.65.0 zod@4.6.7`을 실행한다. 서버 예제는 맥에 `OPENAI_API_KEY`, 사용 가능한 `OPENAI_MODEL`, 32자 이상의 `CHAT_APP_TOKEN`을 설정한다. SQLite 파일은 소유자 전용 디렉터리에 둔다. 새 도구의 기본 권한은 건별 승인이다. 인자의 TypeScript 타입은 도구 스키마로부터 결정된다. 호스트에 코드를 등록하는 주체는 앱 개발자다. [호스트 구현](../app/mac/host.mjs) · [도구 확장 통합 테스트](../test/host.test.mjs) · [클라이언트 단독 설치](../packages/chat-client/README.md)
 
 ## 화면에서 지켜야 하는 대화 계약
 
@@ -118,7 +120,9 @@ Apple M4, Node.js 26.4.0, 로컬 HTTP, 메모 100건으로 측정했다. 한 글
 
 결과가 변한 요청의 마지막 응답에는 현재 전체 보관함이 들어간다. 메모 수가 크게 늘면 보관함 페이지 조회와 변경분 동기화가 다음 최적화 지점이다. 다중 사용자 부하, 셀룰러 연결, 배터리 사용량과 실기기 프레임률은 이번 측정 범위 밖이다. [측정 프로그램](../examples/benchmark.mjs)
 
-## 피클·뮤즈 수준으로 확장할 기능
+## 초기 설계에서 계획한 피클·뮤즈 기능
+
+아래 표는 초기 설계 시점의 비교다. 현재 앱의 지원 범위는 [구현·검증표](personal-assistant.md)에서 확인할 수 있다.
 
 | 사용자가 맡길 일 | 현재 쪽지 | 다음 실행기에서 필요한 것 |
 | --- | --- | --- |
@@ -132,4 +136,4 @@ Apple M4, Node.js 26.4.0, 로컬 HTTP, 메모 100건으로 측정했다. 한 글
 
 피클 한국 배포판은 주문 후 배송·취소, 전화 경과, 취소표, 친구의 비서 간 일정 조율과 선제 제안을 명시한다. 메타는 지속되는 격리 브라우저, 백그라운드 목표 추적, 커넥터, 문서·이미지 생성과 권한 관리를 공개했다. 두 제품의 비공개 프롬프트·검색 인덱스·실제 전환 시간은 공개 자료만으로 재현 여부를 판정할 수 없다. [피클 한국 앱 설명](https://apps.apple.com/kr/app/id6795790129) · [메타 뮤즈 공식 기능](https://ai.meta.com/muse/) · [기기별 UI 비교](design.md) · [기억·권한·격리 상세 설계](memory-tools-sandbox.md)
 
-현재 제공하는 맥 서버는 실행·기억·도구 관리를 로컬에서 담당하며, GPT 추론 요청은 OpenAI에 보낸다. 개인 구독을 쓰는 경로에는 자격을 충족한 Pro·Business의 API 조직 크레딧과, 대상 앱이 등록·동의를 거쳐 사용하는 ChatGPT 플랜 연동이 있다. 쪽지의 현재 연결 방식은 API 키다. 쪽지 앱의 구독 로그인, 개인 아이폰 설치, 실예약과 실결제는 이번 검증에 포함되지 않았다. [구독 크레딧](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) · [공식 구독 연동](https://developers.openai.com/siwc/quickstart)
+맥 호스트의 ChatGPT 구독 로그인과 API 키 설정은 [계정 연결 안내](personal-assistant.md#chatgpt-구독으로-시작하기)에 있다.

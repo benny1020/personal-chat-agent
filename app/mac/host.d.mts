@@ -1,5 +1,5 @@
 import type { Server } from "node:http";
-import type { Model } from "@openai/agents-core";
+import type { AgentPlugin, ChatOptions, Model } from "@personal-assistant/chat-agent/core";
 import type { z } from "zod";
 
 interface ToolDefinition<Schema extends z.ZodObject> {
@@ -10,6 +10,7 @@ interface ToolDefinition<Schema extends z.ZodObject> {
   initial?: "off" | "ask" | "auto";
   parameters: Schema;
   mustConfirm?: boolean;
+  schedulable?: boolean;
   summary?(input: z.output<Schema>): string;
   run(input: z.output<Schema>): unknown;
 }
@@ -46,5 +47,7 @@ export function createChatHost(options: {
     }[];
     headless?: boolean;
   };
+  agent?: Pick<ChatOptions, "name" | "instructions">;
+  plugins?: readonly AgentPlugin[];
   tools?: readonly ToolDefinition<z.ZodObject>[];
 }): Server & { resourcesClosed: Promise<void> };

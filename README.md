@@ -1,4 +1,24 @@
-# 쪽지
+# 개인 비서 에이전트 SDK · 쪽지
+
+Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron에서는 같은 비서에 연결할 수 있는 공통 라이브러리다. 아이폰·맥 앱 **쪽지**가 이 라이브러리를 사용한다.
+
+| 필요한 기능 | 설치할 패키지 |
+| --- | --- |
+| 내 모델과 도구로 비서 실행 | `@personal-assistant/chat-core` · 세션, 스트리밍, 승인, 도구 플러그인 |
+| 웹·Electron·Node 화면에서 기존 호스트 연결 | `@personal-assistant/chat-client` · Fetch 기반, 런타임 의존성 없음 |
+| SQLite, 작업 브라우저, 도구 권한과 실행 기록이 있는 개인용 HTTP 서버 | `@personal-assistant/chat-agent/host` · 호스트 패키지 `@personal-assistant/chat-agent`에 포함 |
+
+### 다른 프로젝트에 설치하기
+
+[패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 `library-packages`를 내려받아 압축을 푼다. 아래 명령은 엔진을 사용할 프로젝트에서 실행한다.
+
+~~~sh
+npm install ./personal-assistant-chat-core-0.1.0.tgz zod@^4.6.7
+~~~
+
+도구는 한 번 정의한다. 같은 플러그인을 봇에서는 `createChat({ model, plugins: [plugin] })`, 쪽지 서버에서는 `createChatHost({ token, model, plugins: [plugin] })`에 전달한다. [공통 라이브러리 사용법](packages/chat-core/README.md) · [타입이 있는 플러그인 예제](examples/ticket-plugin.ts) · [화면용 클라이언트](packages/chat-client/README.md)
+
+## 쪽지 앱
 
 아이폰이나 맥에서 일을 맡기면 맥 미니의 작업 샌드박스가 실행하는 개인 비서다. 예약 폼을 채우다가 로그인이 필요하면 **아이폰 채팅에서 같은 브라우저를 직접 조작**하고 비서에게 돌려줄 수 있다. 메일·PDF·일정, 예약 감시, 매장별 주문·결제와 위임 예산을 한 대화에서 다룬다. 실제 사용하는 서비스에는 내 계정과 매장 설정이 필요하다.
 
@@ -67,7 +87,7 @@ GPT를 설정한 맥에 연결하면 실제 모델로 대화하고 도구별 권
 
 ## 채팅 라이브러리
 
-모델과 도구를 실행할 앱은 `@personal-assistant/chat-agent`의 `createChat()`을 사용한다. 맥에 있는 비서를 다른 앱에서 호출할 때는 런타임 의존성이 없는 `@personal-assistant/chat-client`만 설치하면 된다. 같은 연결로 메시지를 보내고 생성 중인 답을 읽고 승인 요청을 처리한다. 아이폰은 같은 HTTP 규약을 Swift로 읽는다. 내 도구를 기존 두 앱에 추가하려면 `@personal-assistant/chat-agent/host`에 인자 스키마, 표시 이름, 실행 함수를 등록한다. 승인과 실행 기록은 호스트가 처리한다.
+모델과 자체 도구를 실행하는 앱은 `@personal-assistant/chat-core`의 `createChat()`을 사용한다. 기존 `@personal-assistant/chat-agent` 경로로도 같은 엔진을 호출할 수 있다. 맥에 있는 비서를 다른 앱에서 호출할 때는 런타임 의존성이 없는 `@personal-assistant/chat-client`만 설치하면 된다. 같은 연결로 메시지를 보내고 생성 중인 답을 읽고 승인 요청을 처리한다. 아이폰은 같은 HTTP 규약을 Swift로 읽는다. 내 도구를 기존 두 앱에 추가하려면 `@personal-assistant/chat-agent/host`에 인자 스키마, 표시 이름, 실행 함수를 등록한다. 승인과 실행 기록은 호스트가 처리한다.
 
 ```js
 import { createChatClient } from '@personal-assistant/chat-client';
