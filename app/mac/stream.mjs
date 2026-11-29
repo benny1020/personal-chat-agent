@@ -41,6 +41,9 @@ export function openTurnStream(res) {
     queued = "";
   });
   return {
+    receipt(messageId, status) {
+      write({ type: "receipt", messageId, status });
+    },
     activity(label) {
       flush();
       write({ type: "activity", label });

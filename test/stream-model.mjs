@@ -12,8 +12,9 @@ export function streamModel(round) {
       return {usage,output};
     },
     async *getStreamedResponse(request) {
-      const {chunks = [],output,afterFirst} = await round(request);
+      const {chunks = [],output,afterFirst,beforeText} = await round(request);
       yield {type:'response_started'};
+      await beforeText?.();
       for (const [i,delta] of chunks.entries()) {
         yield {type:'output_text_delta',delta};
         if (i === 0) await afterFirst?.();

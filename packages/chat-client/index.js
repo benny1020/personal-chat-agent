@@ -17,7 +17,7 @@ export function createChatClient({
   if (!base.pathname.endsWith("/")) base.pathname += "/";
   let cached, tag;
   let generation = 0;
-  async function request(route, body, { signal, onEvent, onActivity } = {}) {
+  async function request(route, body, { signal, onEvent, onActivity, onReceipt } = {}) {
     const reading = body === undefined;
     const version = ++generation;
     if (!reading) tag = undefined;
@@ -26,7 +26,8 @@ export function createChatClient({
     if (token) headers.set("Authorization", "Bearer " + token);
     if (reading && tag) headers.set("If-None-Match", tag);
     if (!reading) headers.set("Content-Type", "application/json");
-    if (onEvent || onActivity) headers.set("Accept", "application/x-ndjson");
+    if (onReceipt) headers.set("X-Chat-Receipts", "1");
+    if (onEvent || onActivity || onReceipt) headers.set("Accept", "application/x-ndjson");
     const response = await transport(new URL(route, base), {
       method: reading ? "GET" : "POST",
       headers,
@@ -45,7 +46,7 @@ export function createChatClient({
     const { state: value, stateETag } =
       response.headers.get("content-type")?.split(";")[0] ===
       "application/x-ndjson"
-        ? await consume(response, onEvent, onActivity)
+        ? await consume(response, onEvent, onActivity, onReceipt)
         : { state: await response.json(), stateETag: response.headers.get(reading ? "etag" : "x-state-etag") };
     if (
       !value ||
@@ -162,7 +163,7 @@ export class ChatHttpError extends Error {
   }
 }
 
-async function consume(response, onEvent, onActivity) {
+async function consume(response, onEvent, onActivity, onReceipt) {
   if (!response.body) throw new Error("응답 스트림이 비어 있어요.");
   const reader = response.body
     .pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
@@ -185,6 +186,9 @@ async function consume(response, onEvent, onActivity) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.type === "state") return event;
+        if (event.type === "receipt" && typeof event.messageId === "string" &&
+            (event.status === "received" || event.status === "read"))
+          onReceipt?.({ messageId: event.messageId, status: event.status });
         if (event.type === "activity" && typeof event.label === "string")
           onActivity?.(event.label);
         if (

@@ -34,7 +34,7 @@ export type ChatResult =
   | { status: 'approval_required'; requests: ApprovalRequest[] };
 
 export interface ChatSession {
-  send(text: string, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult>;
+  send(text: string, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void, onResponseStarted?: () => void): Promise<ChatResult>;
   decide(id: string, decision: 'approve' | 'reject', signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult>;
 }
 
@@ -85,7 +85,7 @@ export function createChat(options: ChatOptions): ChatSession {
     return { status: 'approval_required', requests };
   }
 
-  async function streamed(input: string | State, settings: { session: Session; signal?: AbortSignal; maxTurns:number }, emit: (event: ChatEvent) => void) {
+  async function streamed(input: string | State, settings: { session: Session; signal?: AbortSignal; maxTurns:number }, emit: (event: ChatEvent) => void, started: () => void) {
     const stream = await runner.run<typeof agent, unknown>(agent, input, { ...settings, stream: true });
     let hasText = false;
     let itemId: string | undefined;
@@ -98,6 +98,7 @@ export function createChat(options: ChatOptions): ChatSession {
       for await (const event of stream) {
         if (event.type !== 'raw_model_stream_event') continue;
         const data = event.data;
+        if (data.type === 'response_started' || data.type === 'output_text_delta' || data.type === 'response_done') started();
         if (data.type === 'response_started') {
           if (hasText) notify({ type: 'reset' });
           hasText = false;
@@ -117,13 +118,19 @@ export function createChat(options: ChatOptions): ChatSession {
     return stream;
   }
 
-  async function run(input: string | State, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void): Promise<ChatResult> {
+  async function run(input: string | State, signal?: AbortSignal, onEvent?: (event: ChatEvent) => void, onResponseStarted?: () => void): Promise<ChatResult> {
     busy = true;
     try {
+      function started() {
+        const callback = onResponseStarted;
+        onResponseStarted = undefined;
+        try { callback?.(); } catch { /* A UI observer cannot cancel an agent turn. */ }
+      }
       const settings = { session, signal, maxTurns };
       const result = onEvent && typeof options.model.getStreamedResponse === 'function'
-        ? await streamed(input, settings, onEvent)
+        ? await streamed(input, settings, onEvent, started)
         : await runner.run<typeof agent, unknown>(agent, input, settings);
+      started();
       if (result.interruptions.length) {
         const items = new Map<string, RunToolApprovalItem>();
         for (const item of result.interruptions) {
@@ -143,12 +150,12 @@ export function createChat(options: ChatOptions): ChatSession {
   }
 
   return {
-    async send(text, signal, onEvent) {
+    async send(text, signal, onEvent, onResponseStarted) {
       if (busy) throw new Error('이 대화에서 이전 요청을 처리 중입니다.');
       if (paused) throw new Error('먼저 대기 중인 승인 요청을 처리해 주세요.');
       if (typeof text !== 'string' || !text.trim()) throw new Error('메시지를 입력해 주세요.');
       signal?.throwIfAborted();
-      return run(text, signal, onEvent);
+      return run(text, signal, onEvent, onResponseStarted);
     },
     async decide(id, decision, signal, onEvent) {
       if (busy) throw new Error('이 대화에서 이전 요청을 처리 중입니다.');

@@ -13,7 +13,7 @@ Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron�
 [패키지 빌드](https://github.com/benny1020/personal-chat-agent/actions/workflows/libraries.yml)에서 성공한 실행의 `library-packages`를 내려받아 압축을 푼다. 아래 명령은 엔진을 사용할 프로젝트에서 실행한다.
 
 ~~~sh
-npm install ./personal-assistant-chat-core-0.2.0.tgz zod@^4.6.7
+npm install ./personal-assistant-chat-core-0.3.0.tgz zod@^4.6.7
 ~~~
 
 브라우저·저장소를 포함한 호스트를 함께 쓸 프로젝트는 GitHub 읽기 권한으로 직접 설치할 수 있다. npm은 설치한 커밋을 프로젝트의 lockfile에 기록한다.

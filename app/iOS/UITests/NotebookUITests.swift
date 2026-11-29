@@ -73,8 +73,16 @@ final class NotebookUITests: XCTestCase {
         app.buttons["대화 도구"].tap()
         app.buttons["내 취향 기억하기"].tap()
         app.buttons["send"].tap()
+        let delivery = app.staticTexts["messageDelivery"]
+        let indicator = app.descendants(matching: .any).matching(identifier: "typingIndicator").firstMatch
+        XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+        XCTAssertEqual(delivery.label, "읽음")
+        attach(app,"reply-dots")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@", "먼저 도착했어요.")).firstMatch.waitForExistence(timeout:5))
+        XCTAssertFalse(indicator.exists)
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
+        XCTAssertEqual(delivery.label, "읽음")
+        attach(app,"reply-complete")
         app.buttons["tab.내 비서"].tap()
         let clearChat = app.buttons["대화 기록 지우기"]
         if !clearChat.isHittable { app.swipeUp() }

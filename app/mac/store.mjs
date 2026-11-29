@@ -121,6 +121,8 @@ export function openStore(path = ":memory:", extensions = []) {
     if (!columns.has("source"))
       db.exec("ALTER TABLE notes ADD COLUMN source TEXT DEFAULT 'legacy'");
   });
+  if (!sql("PRAGMA table_info(entries)").all().some((c) => c.name === "read_at"))
+    db.exec("ALTER TABLE entries ADD COLUMN read_at TEXT");
   const organizer = openOrganizer(db);
   for (const table of ["entries", "turns"]) {
     if (
@@ -150,12 +152,14 @@ export function openStore(path = ":memory:", extensions = []) {
     );
   }
   function entry(role, text, space = organizer.active(), fromGoogle = false) {
+    const id = randomUUID();
     sql(
       "INSERT INTO entries(id,role,text,space,from_google) VALUES(?,?,?,?,?)",
-    ).run(randomUUID(), role, text, space, Number(fromGoogle));
+    ).run(id, role, text, space, Number(fromGoogle));
     sql(
       "DELETE FROM entries WHERE space=? AND rowid NOT IN (SELECT rowid FROM entries WHERE space=? ORDER BY rowid DESC LIMIT 200)",
     ).run(space, space);
+    return id;
   }
   if (sql("SELECT phase FROM runtime").get())
     transaction(() => {
@@ -183,6 +187,10 @@ export function openStore(path = ":memory:", extensions = []) {
     mode,
     event,
     entry,
+    markRead(id) {
+      sql("UPDATE entries SET read_at=? WHERE id=? AND role='user' AND read_at IS NULL")
+        .run(new Date().toISOString(), id);
+    },
     tools: () =>
       registered.map(({ id, title, scope, mustConfirm }) => ({
         id,
@@ -224,7 +232,7 @@ export function openStore(path = ":memory:", extensions = []) {
       event(name, "policy_" + value);
     },
     messages: () =>
-      sql("SELECT id,role,text FROM entries WHERE space=? ORDER BY rowid").all(
+      sql("SELECT id,role,text,read_at AS readAt FROM entries WHERE space=? ORDER BY rowid").all(
         organizer.active(),
       ),
     history: () =>

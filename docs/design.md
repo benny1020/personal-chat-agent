@@ -42,3 +42,11 @@
 | [맥 서비스](../app/mac/) | 기기 연결, 대화 상태, 승인 처리, SQLite 메모 저장 |
 
 기능을 추가할 때는 모델이 제안한 작업을 맥 서비스가 보관하고, 두 앱은 같은 작업 내용을 표시한다. 예를 들어 예약 실행기는 예약 후보·확정 조건·최종 결과를 반환해야 한다. 그래야 아이폰에서 승인한 후 맥에서 같은 예약 결과를 확인할 수 있다.
+
+## 읽음과 답장 모션
+
+피클 숙소 예약 클립의 처음 5초를 0.25초 간격으로 살펴보면 사용자의 요청은 오른쪽, 답변과 이어지는 브라우저 카드는 왼쪽에 나타난다. 이 구간에서 읽음 문구의 정확한 위치나 점의 주기를 식별하기는 어렵다. 뮤즈 쇼핑 클립의 약 11~13초에는 왼쪽 회색 캡슐의 점 세 개가 차례로 위로 움직인 뒤 답변이 들어온다. 원본 30fps 일부 프레임에서 점 중심의 높이 차는 약 9~10 영상 픽셀이었다. 두 제품의 비공개 모션 값은 확인되지 않았다. [피클 예약 영상](https://d3h202kifjtcwm.cloudfront.net/landing/pickle-com/2026-11-14-01/videos/intro_phone_booking-300.webm) · [뮤즈 쇼핑 영상](https://about.fb.com/wp-content/uploads/2026/09/Muse_Shopping.mp4)
+
+쪽지는 가장 최근에 보낸 말풍선 아래에 전송 상태 하나를 표시한다. 맥이 저장하면 ‘전송됨’, 모델의 응답 시작 신호를 받으면 ‘읽음’으로 전환한다. 첫 텍스트가 도착하면 바로 점을 치우고 문장을 보여준다. 도구 실행 중에는 현재 작업 문구를 보여주고, 승인이 필요하면 승인 카드가 이어진다. 응답을 늦추는 연출용 대기 시간은 없다.
+
+아이폰은 SwiftUI의 `KeyframeAnimator`, 맥 Electron은 CSS `@keyframes`로 점 세 개만 움직인다. 지름 8, 최대 이동 5, 점 사이의 시간차 140ms, 한 주기 1.08초는 쪽지에서 정한 값이다. 시스템의 동작 줄이기를 켜면 고정된 세 점을 표시한다. 스크린 리더에는 ‘답장 작성 중’이라는 상태 하나를 노출한다. 점의 위치·밝기는 레이아웃 크기에 영향을 주지 않는다. [Apple 키프레임 애니메이션](https://developer.apple.com/documentation/swiftui/keyframeanimator) · [Apple 동작 줄이기](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducemotion) · [웹 애니메이션 성능](https://web.dev/articles/animations-guide) · [W3C 상태 메시지](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)

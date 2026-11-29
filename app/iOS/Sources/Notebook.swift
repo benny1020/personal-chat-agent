@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import Security
 
-struct Entry: Codable, Identifiable { let id: String; let role: String; let text: String }
+struct Entry: Codable, Identifiable { let id: String; let role: String; let text: String; var readAt: String? = nil }
 struct Note: Codable, Identifiable { let id: String; let text: String; var source: String? }
 struct Permission: Codable, Identifiable {
     let id: String
@@ -47,6 +47,8 @@ private struct TurnFrame: Decodable {
     let delta: String?
     let state: NotebookState?
     let stateETag: String?
+    let status: String?
+    let messageId: String?
 }
 struct RoomGuest: Codable {let contact:String;let avatar:AssistantProfile}
 struct RoomReply: Codable {let avatar:AssistantProfile}
@@ -69,6 +71,7 @@ struct NotebookState: Codable {
     var approvals: [Permission] = []
     var notes: [Note] = []
     var busy = false
+    var replying: Bool?
 }
 
 private enum Credential {
@@ -117,6 +120,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published private(set) var endpoint: URL?
     @Published private(set) var activity: String?
     @Published private(set) var partial = ""
+    @Published private(set) var delivery: String?
     @Published private(set) var decidingId: String?
     @Published private(set) var working = false
     @Published var error: String?
@@ -202,16 +206,22 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
         if path == "messages" || path == "decisions" {
             request.setValue("application/x-ndjson", forHTTPHeaderField:"Accept")
+            if path == "messages" { request.setValue("1", forHTTPHeaderField: "X-Chat-Receipts") }
             let (bytes,response) = try await network.bytes(for:request)
             if (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType == "application/x-ndjson" {
                 let decoder = JSONDecoder()
                 for try await line in bytes.lines where !line.isEmpty {
                     let frame = try decoder.decode(TurnFrame.self,from:Data(line.utf8))
                     switch frame.type {
+                    case "receipt":
+                        if path == "messages", frame.messageId != nil {
+                            if frame.status == "received" { delivery = "전송됨" }
+                            if frame.status == "read" { delivery = "읽음" }
+                        }
                     case "text":
-                        if let delta = frame.delta { partial.append(delta) }
+                        if let delta = frame.delta { activity = nil; partial.append(delta) }
                     case "activity": activity = frame.label
-                    case "reset": partial = ""
+                    case "reset": activity = nil; partial = ""
                     case "state":
                         guard let final = frame.state else { throw LinkError("서버 응답을 확인해 주세요.") }
                         if generation == readGeneration, let tag = frame.stateETag { cachedRead = (base, secret, tag, final) }
@@ -322,7 +332,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         working = true
         defer { working = false }
         decidingId = fields["approvalId"]
-        defer { partial = ""; activity = nil; decidingId = nil }
+        defer { partial = ""; activity = nil; decidingId = nil; delivery = nil }
         var body = fields
         body["id"] = UUID().uuidString
         do { state = try await read(endpoint, token, path, body); return true }
@@ -333,7 +343,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         }
     }
     private func append(_ role: String, _ text: String) {
-        state.messages.append(Entry(id: UUID().uuidString, role: role, text: text))
+        state.messages.append(Entry(id: UUID().uuidString, role: role, text: text, readAt: role == "user" ? Date().ISO8601Format() : nil))
     }
     private func demoSend(_ text: String) {
         append("user", text)

@@ -9,7 +9,7 @@
 ```sh
 npm pack ./packages/chat-client --pack-destination /tmp
 cd /path/to/your-app
-npm install /tmp/personal-assistant-chat-client-0.2.0.tgz
+npm install /tmp/personal-assistant-chat-client-0.3.0.tgz
 ```
 
 엔진 패키지를 이미 사용하는 앱은 같은 함수를 `@personal-assistant/chat-agent/client`에서 가져올 수 있다. 단독 패키지는 모델 SDK까지 설치할 필요가 없다.
@@ -57,3 +57,8 @@ console.log(state.messages, state.approvals);
 `state().organizer`에서 현재 공간, 보관한 파일·목표, 예약 작업을 읽는다. 전송 시 `send(text, {space})`에 현재 공간 ID를 넣으면 다른 기기에서 공간을 바꿨을 때 메시지가 엉뚱한 대화에 들어가는 일을 막는다. `importFile(title, bytes, space, mime)`과 `downloadFile(id)`는 인증된 호스트를 통해 PDF·JPEG·PNG를 전송한다.
 
 `browser_handoff` 승인이 대기 중일 때 기기별로 UUID를 하나 생성한다. `client.control({approval,lease,action:"acquire"})`가 반환한 JPEG를 표시한다. 정기 조회 시 표시 중인 이미지의 식별자를 `{action:"frame", knownStamp}`로 보내면 그대로일 때 `unchanged: true`를 받는다. 이때는 기존 이미지를 계속 표시한다. 현재 이미지를 잃어버리면 `knownStamp` 없이 전체 화면을 받는다. 화면을 누르면 같은 제어권과 최신 `stamp`, 0~1 사이 좌표로 `tap`을 보낸다. 정상 반환 시 `release`를 기다린 다음 `decide(approval,"approve")`를 호출한다. 사용자가 잠시 닫으면 `release`만 보낸다. 개인 화면이나 입력값을 앱의 분석 로그에 저장하지 않는다. [기능별 권한과 실행 범위](../../docs/personal-assistant.md)
+
+
+### 전송과 읽음
+
+`send(text, {onReceipt})`의 콜백은 `{messageId, status}`를 받는다. `received`는 맥이 메시지 행을 저장한 때, `read`는 모델 어댑터가 응답을 시작했다고 확인한 때다. 두 이벤트는 같은 저장 메시지 ID를 사용한다. 스트리밍이 없는 모델은 응답 또는 승인 요청이 반환됐을 때 읽음을 기록한다. 화면을 다시 열면 `state.messages`에 담긴 `readAt`을 사용한다. 과거 기록이나 모델 응답 전 실패에는 시각이 없다. 직접 HTTP를 구현하는 클라이언트는 NDJSON 요청에 `X-Chat-Receipts: 1`을 더해 이 이벤트를 구독한다.

@@ -172,10 +172,12 @@ test(
 
     const token = randomUUID();
     const release = Promise.withResolvers();
+    const beforeText = Promise.withResolvers();
     const chunks = ["답변이 먼저 보여요.", " 기차 일정이에요."];
     const model = streamModel(() => ({
       chunks,
       output: textReply(chunks.join("")),
+      beforeText: () => beforeText.promise,
       afterFirst: () => release.promise,
     }));
     const store = openStore();
@@ -199,9 +201,21 @@ test(
       await page.locator("#draft").press("Enter");
       let sentBubble, replyBubble;
       try {
+        const dots = page.getByRole("status", {name: "답장 작성 중"});
+        await dots.waitFor();
+        assert.equal(await dots.locator(".typing-dot").count(), 3);
+        assert.equal(await page.locator(".delivery").innerText(), "읽음");
+        assert.ok(await dots.locator("span").first().evaluate(el => el.getAnimations().length > 0));
+        if (process.env.JJOKJI_TYPING_SCREENSHOT)
+          await page.screenshot({path: process.env.JJOKJI_TYPING_SCREENSHOT});
+        await page.emulateMedia({reducedMotion: "reduce"});
+        assert.equal(await dots.locator("span").first().evaluate(el => el.getAnimations().length), 0);
+        await page.emulateMedia({reducedMotion: "no-preference"});
+        beforeText.resolve();
         await page
           .getByText(chunks[0], { exact: true })
           .waitFor({ timeout: 6000 });
+        assert.equal(await dots.count(), 0);
         sentBubble = await page.locator('[data-key="pending"]').elementHandle();
         replyBubble = await page.locator('[data-key="partial"]').elementHandle();
         const overflow = await page.locator("#scroll").evaluate((el) => {
@@ -210,10 +224,12 @@ test(
         });
         assert.ok(overflow > 200, "the user can read older messages");
       } finally {
+        beforeText.resolve();
         release.resolve();
       }
       await page.getByText(chunks.join(""), { exact: true }).waitFor();
       await page.waitForFunction(() => !document.querySelector('[data-key="partial"]'));
+      assert.equal(await page.locator(".delivery").innerText(), "읽음");
       for (const bubble of [sentBubble, replyBubble]) {
         assert.equal(await bubble.evaluate((el) => el.isConnected), true);
         await bubble.dispose();

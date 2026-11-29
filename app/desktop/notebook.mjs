@@ -31,7 +31,7 @@ function checkState(value) {
 function demoMessage(state, text) {
   if (state.approvals.length)
     throw new Error("대화에서 대기 중인 승인을 먼저 선택해 주세요.");
-  state.messages.push(entry("user", text));
+  state.messages.push({ ...entry("user", text), readAt: new Date().toISOString() });
   if (/보여|조회|목록/.test(text)) {
     const content = state.notes.map((note) => "• " + note.text).join("\n");
     state.messages.push(
@@ -207,6 +207,7 @@ export function openNotebook(directory, onEvent) {
             ...options(),
             space: state.organizer?.active,
             onEvent,
+            onReceipt: (receipt) => onEvent?.({ type: "receipt", ...receipt }),
             onActivity: (label) => onEvent?.({ type: "activity", label }),
           };
           const result = isSend

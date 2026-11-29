@@ -20,6 +20,7 @@ let state = {
 let tab = "chat",
   working = false,
   pending = "",
+  delivery = "",
   partial = "",
   activity = "",
   decidingId = null,
@@ -150,6 +151,17 @@ function approval(item) {
   card.append(actions);
   return card;
 }
+function typingIndicator() {
+  const hint = element("div", "", "typing-indicator");
+  hint.setAttribute("role", "status");
+  hint.setAttribute("aria-label", "답장 작성 중");
+  for (let i = 0; i < 3; i++) {
+    const dot = element("span", "", "typing-dot");
+    dot.setAttribute("aria-hidden", "true");
+    hint.append(dot);
+  }
+  return hint;
+}
 function showChat() {
   if (!state.messages.length && !state.approvals.length && !pending) {
     if (!content.querySelector(".welcome"))
@@ -171,23 +183,46 @@ function showChat() {
   const nodes = new Map(
     Array.from(feed.children, (node) => [node.dataset.key, node]),
   );
-  const rows = state.messages.map((m) => [m.id, () => turn(m)]);
-  if (pending)
+  const rows = [];
+  const lastUser = state.messages.findLast((message) => message.role === "user");
+  let receiptLabel = "";
+  function addReceipt(key, label) {
+    receiptLabel = label;
+    rows.push([key, () => {
+      const node = element("span", label, "delivery");
+      node.setAttribute("role", "status");
+      return node;
+    }]);
+  }
+  for (const message of state.messages) {
+    rows.push([message.id, () => turn(message)]);
+    if (!pending && message === lastUser && message.readAt)
+      addReceipt("receipt-" + message.id, "읽음");
+  }
+  if (pending) {
     rows.push(["pending", () => turn({ role: "user", text: pending })]);
+    addReceipt("receipt-pending", delivery || "전송 중");
+  }
   for (const item of state.approvals.filter((item) => item.id !== decidingId))
     rows.push([item.id, () => approval(item)]);
   if (partial)
     rows.push(["partial", () => turn({ role: "assistant", text: partial })]);
-  else if (working || state.busy)
-    rows.push([
-      "working",
-      () => element("span", activity || "확인 중이에요…", "waiting"),
-    ]);
+  if (activity) rows.push(["activity", () => element("span", activity, "waiting")]);
+  else if (!partial && (delivery === "읽음" || decidingId || state.replying))
+    rows.push(["typing", typingIndicator]);
   const wanted = new Set(rows.map(([key]) => key));
   for (const [key, node] of nodes) if (!wanted.has(key)) node.remove();
   rows.forEach(([key, make], index) => {
     const existing = nodes.get(key);
-    if (existing) return;
+    if (existing) {
+      if (existing.classList.contains("delivery") && existing.textContent !== receiptLabel) {
+        existing.textContent = receiptLabel;
+        if (!reduced.matches) existing.animate([{opacity: 0.45}, {opacity: 1}], {duration: 140});
+      }
+      if (existing.classList.contains("waiting") && existing.textContent !== activity)
+        existing.textContent = activity;
+      return;
+    }
     const node = make();
     node.dataset.key = key;
     node.classList.add("fresh");
@@ -213,20 +248,31 @@ function settleChatRows(previous, next) {
     ["partial", partial, reply],
   ]) {
     const node = content.querySelector(`[data-key="${key}"]`);
-    if (node && message && text === message.text) node.dataset.key = message.id;
+    if (node && message && text === message.text) {
+      node.dataset.key = message.id;
+      if (key === "pending") {
+        const receipt = content.querySelector('[data-key="receipt-pending"]');
+        if (receipt) receipt.dataset.key = "receipt-" + message.id;
+      }
+    }
   }
 }
 const nearEnd = () =>
   scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
 window.notebook.onProgress((event) => {
   if (!working) return;
-  if (event.type === "activity") {
-    activity = event.label;
-    const waiting = content.querySelector(".waiting");
-    if (waiting) waiting.textContent = activity;
+  if (event.type === "receipt" || event.type === "activity") {
+    if (event.type === "activity") activity = event.label;
+    else if (pending) delivery = event.status === "read" ? "읽음" : "전송됨";
+    const follow = nearEnd();
+    if (tab === "chat") {
+      showChat();
+      if (follow) scroller.scrollTop = scroller.scrollHeight;
+    }
     return;
   }
   const follow = nearEnd();
+  activity = "";
   partial = event.type === "reset" ? "" : partial + event.delta;
   if (tab !== "chat") return;
   const bubble = content.querySelector('[data-key="partial"]');
@@ -1130,6 +1176,7 @@ async function perform(action, ...args) {
     if (action === "send" && !draft.value) draft.value = args[0];
   } finally {
     pending = "";
+    delivery = "";
     partial = "";
     activity = "";
     decidingId = null;

@@ -1,6 +1,6 @@
 {
   "name": "@personal-assistant/chat-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Embeddable agent sessions with typed tools, streaming and approvals.",
   "private": true,
   "type": "module",

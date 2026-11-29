@@ -38,10 +38,12 @@ test(
     assert.equal((await client.state()).messages.length, 0);
     assert.equal((await client.state()).messages.length, 0);
     assert.deepEqual(responses, [200, 304]);
+    const receipts = [];
     let text = '';
     const id = randomUUID();
     const pending = client.send('인사', {
       id,
+      onReceipt: (r) => receipts.push(r),
       onEvent: (e) => {
         if (e.type === 'text') {
           text += e.delta;
@@ -51,12 +53,16 @@ test(
     });
     try {
       assert.equal(await first.promise, '안녕');
+      assert.deepEqual(receipts.map(r => r.status), ['received', 'read']);
+      assert.equal(receipts[0].messageId, receipts[1].messageId);
       assert.equal((await client.state()).busy, true);
     } finally {
       gate.resolve();
     }
     const state = await pending;
     assert.equal(text, chunks.join(''));
+    assert.equal(state.messages[0].id, receipts[0].messageId);
+    assert.ok(Date.parse(state.messages[0].readAt));
     assert.equal(state.messages.at(-1).text, text);
     assert.equal(
       (
@@ -247,4 +253,19 @@ test('rejects a stream that declares completion without a usable state', async (
       }),
   });
   await assert.rejects(chat.send('상태', { onEvent() {} }), /상태 형식/);
+});
+
+test('a provider failure before response start leaves the stored message unread', async t => {
+  const model = streamModel(() => { throw Error('provider unavailable'); });
+  const token = randomUUID();
+  const server = createService({token, model});
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const client = createChatClient({baseURL: 'http://127.0.0.1:' + server.address().port, token});
+  const receipts = [];
+  const state = await client.send('연결 확인', {onReceipt: r => receipts.push(r.status)});
+  assert.deepEqual(receipts, ['received']);
+  assert.equal(state.messages[0].readAt, null);
+  assert.equal(state.replying, false);
 });

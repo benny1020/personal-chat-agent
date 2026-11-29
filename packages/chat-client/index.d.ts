@@ -86,7 +86,7 @@ export interface ChatState {
     } | null;
   } | null;
   browser?: BrowserView;
-  messages: { id: string; role: string; text: string }[];
+  messages: { id: string; role: string; text: string; readAt?: string | null }[];
   approvals: {
     id: string;
     tool: string;
@@ -95,12 +95,14 @@ export interface ChatState {
     title?: string;
   }[];
   busy: boolean;
+  replying?: boolean;
 }
 export interface TurnOptions {
   space?: string;
   /** Reuse only when retrying this exact request. */
   id?: string;
   signal?: AbortSignal;
+  onReceipt?: (receipt: { messageId: string; status: "received" | "read" }) => void;
   onActivity?: (label: string) => void;
   onEvent?: (event: ChatEvent) => void;
 }

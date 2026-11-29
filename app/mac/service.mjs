@@ -489,6 +489,7 @@ export function createService({
   let chat, question;
   let approvals = [];
   let busy = false;
+  let replying = false;
   const instance = randomUUID();
   const state = (guests) => ({
     savedSites: store.siteSessions.origins(),
@@ -514,6 +515,7 @@ export function createService({
     approvals,
     notes: notes.list(),
     busy,
+    replying,
     tools: store
       .tools()
       .filter(
@@ -784,7 +786,9 @@ export function createService({
         ?.split(",")
         .some((t) => t.trim().split(";")[0] === "application/x-ndjson");
     const stream = streaming ? openTurnStream(res) : undefined;
+    const sendReceipt = req.headers["x-chat-receipts"] === "1" ? stream?.receipt : undefined;
     activeStream = stream;
+    replying = req.url === "/decisions";
     try {
       if (req.url === "/manage") {
         if (body.action === "sessionSave" || body.action === "sessionForget") {
@@ -923,12 +927,18 @@ export function createService({
           userLinks = linksInMessage(question);
           browserUsed = false;
           browserStopped = false;
-          store.entry("user", question);
+          const messageId = store.entry("user", question);
+          sendReceipt?.(messageId, "received");
           chat = newChat();
           result = await chat.send(
             question,
             AbortSignal.timeout(120000),
             stream?.progress,
+            () => {
+              store.markRead(messageId);
+              replying = true;
+              sendReceipt?.(messageId, "read");
+            },
           );
         } else {
           const choice =
@@ -1041,6 +1051,7 @@ export function createService({
       );
     } finally {
       activeStream = undefined;
+      replying = false;
       busy = false;
     }
     respondState(res, { stream });

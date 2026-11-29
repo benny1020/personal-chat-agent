@@ -150,16 +150,26 @@ struct ContentView: View {
                     }
                     else {
                         LazyVStack(alignment: .leading, spacing: 14) {
-                            ForEach(book.state.messages) { message in bubble(message) }
+                            let lastUser = book.state.messages.last { $0.role == "user" }?.id
+                            ForEach(book.state.messages) { message in
+                                if message.id == lastUser, outgoing == nil, message.readAt != nil {
+                                    sentBubble(message, delivery: "읽음")
+                                } else { bubble(message) }
+                            }
                             if let outgoing {
-                                bubble(Entry(id: "sending", role: "user", text: outgoing))
+                                sentBubble(Entry(id: "sending", role: "user", text: outgoing), delivery: book.delivery ?? "전송 중")
                             }
                             ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
                                 approval(item).transition(.opacity)
                             }
                             if !book.partial.isEmpty {
                                 bubble(Entry(id:"partial",role:"assistant",text:book.partial)).accessibilityIdentifier("streamingReply")
-                            } else if book.working || book.state.busy { ProgressView(book.activity ?? "확인 중이에요").font(.footnote) }
+                            }
+                            if let activity = book.activity {
+                                Text(activity).font(.footnote).foregroundStyle(Ink.muted)
+                            } else if book.partial.isEmpty && (book.delivery == "읽음" || book.decidingId != nil || book.state.replying == true) {
+                                ReplyIndicator().transition(.opacity)
+                            }
                             Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
                                 Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
                             })
@@ -247,6 +257,14 @@ struct ContentView: View {
     }
     private var sendable: Bool {
         outgoing == nil && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !book.working && !book.state.busy && book.state.approvals.isEmpty
+    }
+    private func sentBubble(_ message: Entry, delivery: String) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            bubble(message)
+            Text(delivery).font(.caption2).foregroundStyle(Ink.muted)
+                .padding(.trailing, 3).accessibilityIdentifier("messageDelivery")
+                .contentTransition(.opacity).animation(motion, value: delivery)
+        }
     }
     @ViewBuilder private func bubble(_ entry: Entry) -> some View {
         if entry.role == "status" {

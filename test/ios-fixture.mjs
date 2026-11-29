@@ -24,6 +24,7 @@ const model = streamModel((request) =>
     : {
         chunks: ['먼저 도착했어요.', ' 답변이 완성됐어요.'],
         output: textReply('먼저 도착했어요. 답변이 완성됐어요.'),
+        beforeText: () => delay(4600),
         afterFirst: () => delay(3500),
       },
 );
