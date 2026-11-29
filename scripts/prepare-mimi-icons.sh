@@ -15,7 +15,7 @@ magick "$source" -resize x384 -strip PNG32:"$desktop/ui/mimi-room.png"
 magick "$stage/portrait.png" -background '#f6eee3' -alpha remove -alpha off -resize 1024x1024 -strip PNG24:"$catalog/AppIcon.appiconset/Icon.png"
 magick "$catalog/AppIcon.appiconset/Icon.png" -resize 824x824 \
   \( -size 824x824 xc:none -fill white -draw 'roundrectangle 0,0 823,823 170,170' \) \
-  -compose CopyOpacity -composite -gravity center -background none -extent 1024x1024 "$stage/tile.png"
+  -compose CopyOpacity -composite -compose Over -gravity center -background none -extent 1024x1024 "$stage/tile.png"
 for size in 16 32 128 256 512; do
   magick "$stage/tile.png" -resize "${size}x${size}" "$stage/Mimi.iconset/icon_${size}x${size}.png"
   double=$((size * 2))
