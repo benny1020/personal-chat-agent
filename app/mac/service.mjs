@@ -1,7 +1,7 @@
 import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
 import { peerDirectory } from "./peers.mjs";
-import { fileLimit,documentTools,validatePDF } from "./documents.mjs";
+import { fileLimit, documentTools, validatePDF } from "./documents.mjs";
 import { organizeTool } from "./organizer.mjs";
 import { startWatches } from "./watches.mjs";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -38,16 +38,68 @@ const receiptFields = z.object({
   evidence: z.string().trim().min(3).max(450),
 });
 const manage = z.discriminatedUnion("action", [
-  z.object({id:z.uuid(),action:z.literal("profile"),name:z.string().trim().min(1).max(28),color:z.enum(["leaf","berry","sky"])}),
-  z.object({id:z.uuid(),action:z.literal("forgetGoogle")}),
-  z.object({id:z.uuid(),action:z.literal("feedConfig"),preference:z.string().trim().max(500)}),
-  z.object({id:z.uuid(),action:z.literal("shareTimes"),contact:z.string().max(64),times:z.string().max(1500)}),
-  z.object({id:z.uuid(),action:z.literal("phoneAlerts"),device:z.string().regex(/^(?:[a-f0-9]{64,200})?$/)}),
-  z.object({id:z.uuid(),action:z.literal("spaceCreate"),title:z.string().trim().min(1).max(100)}),
-  z.object({id:z.uuid(),action:z.literal("spaceOpen"),space:z.string().max(64)}),
-  z.object({id:z.uuid(),action:z.literal("jobCancel"),job:z.uuid()}),
-  z.object({id:z.uuid(),action:z.literal("preset"),level:z.enum(["low","balanced","high"])}),
-  z.object({id:z.uuid(),action:z.literal("itemUpdate"),item:z.uuid(),expected:z.string().max(40),body:z.string().max(12000),status:z.enum(["open","done"])}),
+  z.object({
+    id: z.uuid(),
+    action: z.enum(["sessionSave", "sessionForget"]),
+    origin: z.url().max(2000),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("spendLimit"),
+    perOrder: z.coerce.number().int().positive(),
+    budget: z.coerce.number().int().positive(),
+    expires: z.iso.datetime({ offset: true }),
+    merchant: z.string(),
+    currency: z.string(),
+  }),
+  z.object({ id: z.uuid(), action: z.literal("spendRevoke") }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("profile"),
+    name: z.string().trim().min(1).max(28),
+    color: z.enum(["leaf", "berry", "sky"]),
+  }),
+  z.object({ id: z.uuid(), action: z.literal("forgetGoogle") }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("feedConfig"),
+    preference: z.string().trim().max(500),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("shareTimes"),
+    contact: z.string().max(64),
+    times: z.string().max(1500),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("phoneAlerts"),
+    device: z.string().regex(/^(?:[a-f0-9]{64,200})?$/),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("spaceCreate"),
+    title: z.string().trim().min(1).max(100),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("spaceOpen"),
+    space: z.string().max(64),
+  }),
+  z.object({ id: z.uuid(), action: z.literal("jobCancel"), job: z.uuid() }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("preset"),
+    level: z.enum(["low", "balanced", "high"]),
+  }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("itemUpdate"),
+    item: z.uuid(),
+    expected: z.string().max(40),
+    body: z.string().max(12000),
+    status: z.enum(["open", "done"]),
+  }),
   receiptFields.extend({ id: z.uuid(), action: z.literal("browserReceipt") }),
   browserOpen.extend({ id: z.uuid(), action: z.literal("browserOpen") }),
   z.object({ id: z.uuid(), action: z.literal("browserRead") }),
@@ -84,21 +136,25 @@ export function createService({
   analyze = analyzeText,
   extensions = [],
   browserOptions,
-  notify, peers=[],
+  notify,
+  peers = [],
+  modelSource,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("연결 키는 32자 이상이어야 합니다.");
   const authorization = Buffer.from("Bearer " + token);
   const store = suppliedStore ?? openStore();
   notes ??= store;
-  let googleContext=false;
-  const directory=peerDirectory(peers,store,token);
+  let googleContext = false;
+  const directory = peerDirectory(peers, store, token);
   let revision = 0;
   let userLinks = [],
     browserUsed = false,
     browserStopped = false;
   const browser = createBrowserSandbox({
     ...browserOptions,
+    sessions: store.siteSessions,
+    claimCheckout: (digest) => store.claimCheckout(digest),
     onChange: () => revision++,
   });
   const browserOps = {
@@ -113,8 +169,15 @@ export function createService({
           .some((message) => message.role === "status" && message.text === text)
       )
         store.entry("status", text);
-      const existing=store.organizer.find({query:result.reference}).some(i=>i.kind==="receipt" && i.body===text);
-      if(!existing) store.organizer.addItem({kind:"receipt",title:result.reference,body:text});
+      const existing = store.organizer
+        .find({ query: result.reference })
+        .some((i) => i.kind === "receipt" && i.body === text);
+      if (!existing)
+        store.organizer.addItem({
+          kind: "receipt",
+          title: result.reference,
+          body: text,
+        });
       return result;
     },
     browser_open: (args, owner) =>
@@ -145,15 +208,78 @@ export function createService({
       },
     };
   }
-  const schedulable = new Set(["mail_send","calendar_add","booking_create","booking_cancel","checkout_pay"]);
+  const schedulable = new Set([
+    "mail_send",
+    "calendar_add",
+    "booking_create",
+    "booking_cancel",
+    "checkout_pay",
+  ]);
   function scheduledAction(input) {
-    const def=extensions.find(d=>d.name===input.tool && schedulable.has(d.name));
-    if(!def || store.mode(def.name)==="off") throw Error("연결된 작업과 권한을 확인해 주세요.");
-    const args=def.parameters.parse(JSON.parse(input.arguments));
-    const detail=def.summary(args);
-    return {def,args,detail};
+    const def = extensions.find(
+      (d) => d.name === input.tool && schedulable.has(d.name),
+    );
+    if (!def || store.mode(def.name) === "off")
+      throw Error("연결된 작업과 권한을 확인해 주세요.");
+    const args = def.parameters.parse(JSON.parse(input.arguments));
+    const detail = def.summary(args);
+    return { def, args, detail };
   }
+  const payment = extensions.find(
+    (d) => d.name === "checkout_pay" && d.spending && d.quoteTerms,
+  );
+  const hasWebCheckout = Boolean(
+    browserOptions?.sites?.some((s) => s.checkout),
+  );
   const definitions = [
+    ...(payment
+      ? [
+          {
+            name: "checkout_delegated",
+            title: "위임 예산으로 결제",
+            summary: payment.summary,
+            description:
+              "사용자가 설정에서 직접 위임한 매장 예산으로 현재 견적 한 건을 결제한다. 한도가 없거나 조건이 바뀌면 건별 승인을 요청한다.",
+            parameters: payment.parameters,
+            run: async (args) => {
+              if (store.mode("checkout_pay") === "off")
+                throw Error("결제 권한이 꺼져 있어요.");
+              const terms = payment.quoteTerms(args.quote);
+              store.transaction(() =>
+                store.organizer.spend(payment.spending, terms),
+              );
+              const result = await payment.run(args);
+              store.organizer.addItem({
+                kind: "receipt",
+                title: payment.title,
+                body: JSON.stringify(result, null, 2),
+              });
+              return result;
+            },
+          },
+        ]
+      : []),
+    ...(hasWebCheckout
+      ? [
+          {
+            name: "browser_quote",
+            description:
+              "등록된 매장 결제 페이지에서 실제 최종 합계와 주문번호를 읽어 견적을 발급한다.",
+            parameters: z.object({}),
+            run: () => browser.quote(),
+          },
+          {
+            name: "browser_checkout",
+            title: "웹 주문 결제",
+            description:
+              "현재 작업 창에서 변경되지 않은 견적을 1회 제출하고 browser_read로 결과를 확인한다.",
+            mustConfirm: true,
+            parameters: z.object({ quote: z.uuid() }),
+            summary: (a) => browser.checkoutDetail(a.quote),
+            run: (a) => browser.checkout(a.quote),
+          },
+        ]
+      : []),
     browserTool(
       "browser_handoff",
       z.object({}),
@@ -197,7 +323,7 @@ export function createService({
       name: "save_note",
       description: "사용자가 기억해 달라고 한 메모 한 개를 보관함에 저장한다.",
       parameters: z.object({ text: z.string().trim().min(1).max(4000) }),
-      run: ({ text }) => notes.save(text,googleContext?"google":"chat"),
+      run: ({ text }) => notes.save(text, googleContext ? "google" : "chat"),
     },
     {
       name: "analyze_text",
@@ -206,18 +332,46 @@ export function createService({
       parameters: z.object({ text: analyzeInput }),
       run: ({ text }) => analyze(text),
     },
-    {name:"schedule_action",title:"나중에 실행",mustConfirm:true,
-      description:"연결된 mail_send, calendar_add, booking_create, booking_cancel 또는 checkout_pay를 지정한 시간에 한 번 실행한다. arguments는 해당 도구의 정확한 JSON 인자. expires 이후에는 실행하지 않는다.",
-      parameters:z.object({at:z.iso.datetime({offset:true}),expires:z.iso.datetime({offset:true}),tool:z.string().max(32),arguments:z.string().max(18000)}),
-      summary:input=>{const {def,detail}=scheduledAction(input);return [def.title,input.at+" ~ "+input.expires,detail].join("\n");},
-      run:input=>{const {def,args}=scheduledAction(input);return store.organizer.scheduleAction({...input,args,title:def.title});}},
-    ...(peers.length?[directory.tool]:[]),
-    ...documentTools(store.organizer),...placeTools(store.organizer),
-    ...organizeTool.map(def=>({...def,run:args=>{
-      if(def.name==="schedule_task" && args.url && ![...userLinks,...browser.sites].includes(args.url))
-        throw Error("감시할 주소를 대화에 넣어 주세요.");
-      return store.organizer[def.method](args);
-    }})),
+    {
+      name: "schedule_action",
+      title: "나중에 실행",
+      mustConfirm: true,
+      description:
+        "연결된 mail_send, calendar_add, booking_create, booking_cancel 또는 checkout_pay를 지정한 시간에 한 번 실행한다. arguments는 해당 도구의 정확한 JSON 인자. expires 이후에는 실행하지 않는다.",
+      parameters: z.object({
+        at: z.iso.datetime({ offset: true }),
+        expires: z.iso.datetime({ offset: true }),
+        tool: z.string().max(32),
+        arguments: z.string().max(18000),
+      }),
+      summary: (input) => {
+        const { def, detail } = scheduledAction(input);
+        return [def.title, input.at + " ~ " + input.expires, detail].join("\n");
+      },
+      run: (input) => {
+        const { def, args } = scheduledAction(input);
+        return store.organizer.scheduleAction({
+          ...input,
+          args,
+          title: def.title,
+        });
+      },
+    },
+    ...(peers.length ? [directory.tool, directory.messageTool] : []),
+    ...documentTools(store.organizer),
+    ...placeTools(store.organizer),
+    ...organizeTool.map((def) => ({
+      ...def,
+      run: (args) => {
+        if (
+          def.name === "schedule_task" &&
+          args.url &&
+          ![...userLinks, ...browser.sites].includes(args.url)
+        )
+          throw Error("감시할 주소를 대화에 넣어 주세요.");
+        return store.organizer[def.method](args);
+      },
+    })),
     ...extensions,
   ];
   async function runTool(def, args, owner = false) {
@@ -227,14 +381,45 @@ export function createService({
     }
     store.event(def.name, "started");
     try {
-      const result = await def.run(args, owner, {files:store.organizer,space:store.organizer.active()});
-      if (/^(mail_|drive_|calendar_)/.test(def.name)) googleContext=true;
-      if (["list_notes","library_find"].includes(def.name) && Array.isArray(result) && result.some(row=>row.source==="google" || store.googleItem(row.id))) googleContext=true;
-      if (args.file && store.googleItem(args.file)) googleContext=true;
-      if (googleContext && result?.id && ["place_save","mail_import_pdf","pdf_fill","library_write","schedule_task","schedule_action"].includes(def.name)) store.tagGoogle(result.id);
-      if (def.mustConfirm && /^(order_|booking_|payment_|checkout_pay|calendar_add|mail_send)/.test(def.name)){
-        const item=store.organizer.addItem({kind:"receipt",title:def.title,body:JSON.stringify(result,null,2)});
-        if(googleContext)store.tagGoogle(item.id);
+      const result = await def.run(args, owner, {
+        files: store.organizer,
+        space: store.organizer.active(),
+      });
+      if (/^(mail_|drive_|calendar_)/.test(def.name)) googleContext = true;
+      if (
+        ["list_notes", "library_find"].includes(def.name) &&
+        Array.isArray(result) &&
+        result.some(
+          (row) => row.source === "google" || store.googleItem(row.id),
+        )
+      )
+        googleContext = true;
+      if (args.file && store.googleItem(args.file)) googleContext = true;
+      if (
+        googleContext &&
+        result?.id &&
+        [
+          "place_save",
+          "mail_import_pdf",
+          "pdf_fill",
+          "library_write",
+          "schedule_task",
+          "schedule_action",
+        ].includes(def.name)
+      )
+        store.tagGoogle(result.id);
+      if (
+        def.mustConfirm &&
+        /^(order_|booking_|payment_|checkout_pay|calendar_|mail_send|peer_message)/.test(
+          def.name,
+        )
+      ) {
+        const item = store.organizer.addItem({
+          kind: "receipt",
+          title: def.title,
+          body: JSON.stringify(result, null, 2),
+        });
+        if (googleContext) store.tagGoogle(item.id);
       }
       store.event(def.name, "done");
       return result;
@@ -252,7 +437,10 @@ export function createService({
     const tools = definitions
       .filter((def) => store.mode(def.name) !== "off")
       .map((def) => ({
-        access: def.mustConfirm || store.mode(def.name) === "ask" ? "confirm" : "auto",
+        access:
+          def.mustConfirm || store.mode(def.name) === "ask"
+            ? "confirm"
+            : "auto",
         tool: tool({
           name: def.name,
           description: def.description,
@@ -274,13 +462,36 @@ export function createService({
   let busy = false;
   const instance = randomUUID();
   const state = () => ({
+    savedSites: store.siteSessions.origins(),
+    connections: {
+      model: modelSource || (model ? "사용자 모델" : "연결 전"),
+      google: extensions.some((x) => x.name === "mail_read"),
+      shop: extensions.find((x) => x.name === "checkout_pay")?.scope ?? null,
+    },
+    allowance: payment
+      ? {
+          merchant: payment.spending.merchant,
+          currency: payment.spending.currency,
+          max: payment.spending.limit,
+          rule: store.organizer.allowance(payment.spending.location),
+        }
+      : null,
     organizer: store.organizer.list(),
-    pushAvailable:Boolean(notify),contacts:directory.list(),
+    pushAvailable: Boolean(notify),
+    contacts: directory.list(),
     messages: store.messages(),
     approvals,
     notes: notes.list(),
     busy,
-    tools: store.tools(),
+    tools: store
+      .tools()
+      .filter(
+        (t) =>
+          (payment || t.id !== "checkout_delegated") &&
+          (peers.length || !t.id.startsWith("peer_")) &&
+          (hasWebCheckout ||
+            !["browser_quote", "browser_checkout"].includes(t.id)),
+      ),
     activity: store.audit(),
     sandbox: sandboxInfo(),
     browser: browser.state(),
@@ -296,7 +507,7 @@ export function createService({
   const send = z.object({
     id: z.uuid(),
     text: z.string().trim().min(1).max(8000),
-    space:z.string().max(64).optional(),
+    space: z.string().max(64).optional(),
   });
   const decision = z.object({
     id: z.uuid(),
@@ -305,15 +516,27 @@ export function createService({
   });
 
   const server = createServer(async (req, res) => {
-    const peerRoute=req.url?.match(/^\/peer\/([a-z0-9_-]{1,64})$/);
-    if(peerRoute && req.method==="POST") {
-      if(!directory.authorize(peerRoute[1], req.headers.authorization))return respond(res,401,{error:"연결을 확인해 주세요."});
+    const peerRoute = req.url?.match(/^\/peer\/([a-z0-9_-]{1,64})$/);
+    if (peerRoute && req.method === "POST") {
+      if (!directory.authorize(peerRoute[1], req.headers.authorization))
+        return respond(res, 401, { error: "연결을 확인해 주세요." });
       try {
-        const parts=[];let length=0;
-        for await(const chunk of req){length+=chunk.length;if(length>4096)return respond(res,413,{});parts.push(chunk);}
-        const result=directory.receive(peerRoute[1],JSON.parse(Buffer.concat(parts)));revision++;
-        return respond(res,200,result);
-      } catch {return respond(res,400,{error:"제안을 접수할 수 없어요."});}
+        const parts = [];
+        let length = 0;
+        for await (const chunk of req) {
+          length += chunk.length;
+          if (length > 16384) return respond(res, 413, {});
+          parts.push(chunk);
+        }
+        const result = directory.receive(
+          peerRoute[1],
+          JSON.parse(Buffer.concat(parts)),
+        );
+        revision++;
+        return respond(res, 200, result);
+      } catch {
+        return respond(res, 400, { error: "제안을 접수할 수 없어요." });
+      }
     }
     const presented = Buffer.from(req.headers.authorization ?? "");
     if (
@@ -321,23 +544,57 @@ export function createService({
       !timingSafeEqual(presented, authorization)
     )
       return respond(res, 401, { error: "맥의 연결 키를 확인해 주세요." });
-    if(req.method==="GET" && /^\/files\/[0-9a-f-]{36}$/i.test(req.url)){
+    if (req.method === "GET" && /^\/files\/[0-9a-f-]{36}$/i.test(req.url)) {
       try {
-        const file=store.organizer.file(req.url.slice(7));
-        res.writeHead(200,{"content-type":"application/pdf","cache-control":"no-store","content-disposition":"attachment","x-content-type-options":"nosniff"});res.end(file.bytes);return;
-      } catch {return respond(res,404,{error:"파일을 찾을 수 없어요."});}
+        const file = store.organizer.file(req.url.slice(7));
+        res.writeHead(200, {
+          "content-type": "application/pdf",
+          "cache-control": "no-store",
+          "content-disposition": "attachment",
+          "x-content-type-options": "nosniff",
+        });
+        res.end(file.bytes);
+        return;
+      } catch {
+        return respond(res, 404, { error: "파일을 찾을 수 없어요." });
+      }
     }
-    if(req.method==="POST" && req.url==="/files"){
-      const space=req.headers["x-jjokji-space"];
+    if (req.method === "POST" && req.url === "/files") {
+      const space = req.headers["x-jjokji-space"];
       try {
-        const name=decodeURIComponent(req.headers["x-jjokji-title"]??"").trim();
-        if(!name||name.length>100||req.headers["content-type"]!=="application/pdf")return respond(res,400,{error:"PDF 이름을 확인해 주세요."});
-        const chunks=[];let size=0;
-        for await(const chunk of req){size+=chunk.length;if(size>fileLimit)return respond(res,413,{error:"8MB 이하 PDF를 선택해 주세요."});chunks.push(chunk);}
-        const bytes=Buffer.concat(chunks);await validatePDF(bytes);
-        if(space!==store.organizer.active())return respond(res,409,{error:"열려 있는 공간을 확인해 주세요."});
-        const result=store.organizer.saveFile(name,bytes);revision++;return respond(res,201,result);
-      } catch {return respond(res,400,{error:"PDF를 읽을 수 없어요. 암호와 파일 형식을 확인해 주세요."});}
+        const name = decodeURIComponent(
+          req.headers["x-jjokji-title"] ?? "",
+        ).trim();
+        if (
+          !name ||
+          name.length > 100 ||
+          req.headers["content-type"] !== "application/pdf"
+        )
+          return respond(res, 400, { error: "PDF 이름을 확인해 주세요." });
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > fileLimit)
+            return respond(res, 413, {
+              error: "8MB 이하 PDF를 선택해 주세요.",
+            });
+          chunks.push(chunk);
+        }
+        const bytes = Buffer.concat(chunks);
+        await validatePDF(bytes);
+        if (space !== store.organizer.active())
+          return respond(res, 409, {
+            error: "열려 있는 공간을 확인해 주세요.",
+          });
+        const result = store.organizer.saveFile(name, bytes);
+        revision++;
+        return respond(res, 201, result);
+      } catch {
+        return respond(res, 400, {
+          error: "PDF를 읽을 수 없어요. 암호와 파일 형식을 확인해 주세요.",
+        });
+      }
     }
     if (req.method === "GET" && req.url === "/state") {
       if (!busy) {
@@ -368,26 +625,46 @@ export function createService({
         chunks.push(chunk);
       }
       const schema =
-        req.url === "/control" ? controlRequest : req.url === "/messages"
-          ? send
-          : req.url === "/manage"
-            ? manage
-            : decision;
+        req.url === "/control"
+          ? controlRequest
+          : req.url === "/messages"
+            ? send
+            : req.url === "/manage"
+              ? manage
+              : decision;
       body = schema.parse(JSON.parse(Buffer.concat(chunks).toString()));
     } catch {
       return respond(res, 400, { error: "입력 내용을 확인해 주세요." });
     }
 
     if (req.url === "/control") {
-      if (busy || !approvals.some(a => a.id === body.approval && a.tool === "browser_handoff") || store.mode("browser_handoff") === "off")
+      if (
+        busy ||
+        !approvals.some(
+          (a) => a.id === body.approval && a.tool === "browser_handoff",
+        ) ||
+        store.mode("browser_handoff") === "off"
+      )
         return respond(res, 409, { error: "지금은 직접 조작할 수 없어요." });
       busy = true;
-      try { return respond(res, 200, await browser.control(body)); }
-      catch { return respond(res, 409, { error: "직접 조작할 수 없어요. 새 화면을 확인하거나 잠시 후 다시 열어 주세요." }); }
-      finally { busy = false; }
+      try {
+        return respond(res, 200, await browser.control(body));
+      } catch {
+        return respond(res, 409, {
+          error:
+            "직접 조작할 수 없어요. 새 화면을 확인하거나 잠시 후 다시 열어 주세요.",
+        });
+      } finally {
+        busy = false;
+      }
     }
-    if (browser.controlled() && (req.url === "/decisions" || body.action === "browserRead"))
-      return respond(res, 409, { error: "직접 조작 중인 기기에서 창을 닫은 뒤 계속해 주세요." });
+    if (
+      browser.controlled() &&
+      (req.url === "/decisions" || body.action === "browserRead")
+    )
+      return respond(res, 409, {
+        error: "직접 조작 중인 기기에서 창을 닫은 뒤 계속해 주세요.",
+      });
     const hash = createHash("sha256")
       .update(req.url + JSON.stringify(body))
       .digest("hex");
@@ -398,19 +675,32 @@ export function createService({
       if (previous.error) return respond(res, 409, { error: previous.error });
       return respond(res, 200, state());
     }
-    if (req.url === "/messages" && body.space && body.space !== store.organizer.active())
-      return respond(res,409,{error:"열려 있는 대화가 바뀌었어요. 새로고침해 주세요."});
+    if (
+      req.url === "/messages" &&
+      body.space &&
+      body.space !== store.organizer.active()
+    )
+      return respond(res, 409, {
+        error: "열려 있는 대화가 바뀌었어요. 새로고침해 주세요.",
+      });
     if (busy)
       return respond(res, 409, { error: "앞선 요청을 처리하고 있어요." });
     if (req.url === "/messages" && !model)
       return respond(res, 503, {
-        error: "GPT 대화는 맥에 API 키와 모델을 설정한 뒤 사용할 수 있어요.",
+        error: "맥에서 쪽지의 ChatGPT 구독 또는 OpenAI API를 연결해 주세요.",
       });
     if (
       approvals.length &&
       (req.url === "/messages" ||
         (req.url === "/manage" &&
-          !["policy", "browserRead", "browserClose"].includes(body.action)))
+          ![
+            "policy",
+            "sessionSave",
+            "sessionForget",
+            "spendRevoke",
+            "browserRead",
+            "browserClose",
+          ].includes(body.action)))
     )
       return respond(res, 409, {
         error: "대기 중인 승인을 먼저 처리해 주세요.",
@@ -438,7 +728,12 @@ export function createService({
     activeStream = stream;
     try {
       if (req.url === "/manage") {
-        if (body.action.startsWith("browser")) {
+        if (body.action === "sessionSave" || body.action === "sessionForget") {
+          if (body.action === "sessionSave")
+            await browser.remember(body.origin);
+          else store.siteSessions.remove(body.origin);
+          store.claim(body.id, hash);
+        } else if (body.action.startsWith("browser")) {
           const toolName = {
             browserOpen: "browser_open",
             browserRead: "browser_read",
@@ -498,18 +793,53 @@ export function createService({
           });
         } else
           store.transaction(() => {
-            if(body.action==="profile")store.organizer.set("profile",JSON.stringify({name:body.name,color:body.color}));
-            else if(body.action==="forgetGoogle")store.forgetGoogle();
-            else if(body.action==="feedConfig")store.organizer.configureFeed(body.preference);
-            else if(body.action==="shareTimes"){
-              if(!directory.list().some(p=>p.id===body.contact))throw Error("등록된 연락처를 확인해 주세요.");
-              const times=body.times.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
-              z.array(z.iso.datetime({offset:true})).max(32).parse(times);
-              store.organizer.shareTimes(body.contact,times);
-            } else if (body.action === "phoneAlerts") store.organizer.set("phoneDevice",body.device);
+            if (body.action === "spendLimit" || body.action === "spendRevoke") {
+              if (!payment) throw Error("등록된 결제 매장이 없어요.");
+              if (body.action === "spendRevoke")
+                store.organizer.revokeBudget(payment.spending.location);
+              else {
+                if (
+                  body.merchant !== payment.spending.merchant ||
+                  body.currency !== payment.spending.currency
+                )
+                  throw Error("매장과 통화를 다시 확인해 주세요.");
+                store.organizer.spending(
+                  payment.spending,
+                  body.perOrder,
+                  body.budget,
+                  Date.parse(body.expires),
+                );
+              }
+            } else if (body.action === "profile")
+              store.organizer.set(
+                "profile",
+                JSON.stringify({ name: body.name, color: body.color }),
+              );
+            else if (body.action === "forgetGoogle") store.forgetGoogle();
+            else if (body.action === "feedConfig")
+              store.organizer.configureFeed(body.preference);
+            else if (body.action === "shareTimes") {
+              if (!directory.list().some((p) => p.id === body.contact))
+                throw Error("등록된 연락처를 확인해 주세요.");
+              const times = body.times
+                .split(/[,\n]/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+              z.array(z.iso.datetime({ offset: true }))
+                .max(32)
+                .parse(times);
+              store.organizer.shareTimes(body.contact, times);
+            } else if (body.action === "phoneAlerts")
+              store.organizer.set("phoneDevice", body.device);
             else if (body.action === "preset") store.preset(body.level);
-            else if (["spaceOpen","spaceCreate","jobCancel","itemUpdate"].includes(body.action)) store.organizer.manage(body);
-            else if (body.action === "policy") store.policy(body.tool, body.mode);
+            else if (
+              ["spaceOpen", "spaceCreate", "jobCancel", "itemUpdate"].includes(
+                body.action,
+              )
+            )
+              store.organizer.manage(body);
+            else if (body.action === "policy")
+              store.policy(body.tool, body.mode);
             else if (body.action === "clearChat") store.clearChat();
             else
               store.revise(
@@ -526,7 +856,7 @@ export function createService({
         });
         let result;
         if (req.url === "/messages") {
-          googleContext=store.historyUsesGoogle();
+          googleContext = store.historyUsesGoogle();
           question = body.text;
           userLinks = linksInMessage(question);
           browserUsed = false;
@@ -576,9 +906,24 @@ export function createService({
                       "\n아이폰에서 브라우저를 열거나 맥의 Chrome에서 입력한 뒤 계속해 주세요.",
                   };
                 }
-                const definition = definitions.find(d=>d.name===item.tool);
+                const definition = definitions.find(
+                  (d) => d.name === item.tool,
+                );
                 if (definition?.summary) {
-                  try {return {...item,title:definition.title,display:definition.summary(JSON.parse(item.arguments))};} catch {return {...item,title:definition.title,display:"확인할 수 없는 요청이에요. 거절하고 다시 요청해 주세요."};}
+                  try {
+                    return {
+                      ...item,
+                      title: definition.title,
+                      display: definition.summary(JSON.parse(item.arguments)),
+                    };
+                  } catch {
+                    return {
+                      ...item,
+                      title: definition.title,
+                      display:
+                        "확인할 수 없는 요청이에요. 거절하고 다시 요청해 주세요.",
+                    };
+                  }
                 }
                 if (item.tool !== "browser_act") return item;
                 let display;
@@ -601,8 +946,13 @@ export function createService({
           for (const item of approvals)
             if (!old.has(item.id)) store.event(item.tool, "requested");
           if (result.status === "answered") {
-            store.entry("assistant", result.text,store.organizer.active(),googleContext);
-            store.finish(question, result.text,googleContext);
+            store.entry(
+              "assistant",
+              result.text,
+              store.organizer.active(),
+              googleContext,
+            );
+            store.finish(question, result.text, googleContext);
             chat = undefined;
             question = undefined;
           }
@@ -634,17 +984,41 @@ export function createService({
     if (stream) stream.finish(state());
     else respond(res, 200, state());
   });
-  const sendNotice=async(title,message)=>{
-    try { await notify?.(store.organizer.device(),title,message); }
-    catch {store.event("runtime","notification_failed");revision++;}
+  const sendNotice = async (title, message) => {
+    try {
+      await notify?.(store.organizer.device(), title, message);
+    } catch {
+      store.event("runtime", "notification_failed");
+      revision++;
+    }
   };
-  const stopFeed=startFeed(store,model,()=>revision++,sendNotice);
-  const stopWatches=startWatches(store,browserOptions,()=>revision++,sendNotice,async job=>{
-    if(store.mode("schedule_action")==="off") throw Error("예약 실행 권한이 꺼져 있어요.");
-    const {def,args}=scheduledAction({tool:job.tool,arguments:job.arguments});
-    return def.run(args,false,{files:store.organizer,space:job.space});
-  });
-  server.once("close", () => { stopFeed(); void stopWatches(); void browser.close(); });
-  if (!suppliedStore) server.once("close", () => store.close());
+  const stopFeed = startFeed(store, model, () => revision++, sendNotice);
+  const stopWatches = startWatches(
+    store,
+    { ...browserOptions, sessions: store.siteSessions },
+    () => revision++,
+    sendNotice,
+    async (job) => {
+      if (store.mode("schedule_action") === "off")
+        throw Error("예약 실행 권한이 꺼져 있어요.");
+      const { def, args } = scheduledAction({
+        tool: job.tool,
+        arguments: job.arguments,
+      });
+      return def.run(args, false, { files: store.organizer, space: job.space });
+    },
+  );
+  server.resourcesClosed = new Promise((resolve) =>
+    server.once("close", () => {
+      void Promise.allSettled([
+        stopFeed(),
+        stopWatches(),
+        browser.close(),
+      ]).then(() => {
+        if (!suppliedStore) store.close();
+        resolve();
+      });
+    }),
+  );
   return server;
 }

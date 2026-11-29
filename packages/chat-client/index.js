@@ -62,17 +62,53 @@ export function createChatClient({
     return value;
   }
   return {
-    async importPDF(title,bytes,space,{signal}={}) {
-      if(!(bytes instanceof Uint8Array) || bytes.byteLength>8*1024*1024) throw Error("8MB 이하 PDF를 선택해 주세요.");
-      const response=await transport(new URL("files",base),{method:"POST",signal,redirect:"error",headers:{
-        ...(token?{authorization:"Bearer "+token}:{}),"content-type":"application/pdf","x-jjokji-title":encodeURIComponent(title),"x-jjokji-space":space},body:bytes});
-      if(!response.ok)throw new ChatHttpError(response.status,"PDF를 저장하지 못했어요.");
-      tag=undefined;generation++;return response.json();
+    async control(command, { signal } = {}) {
+      const response = await transport(new URL("control", base), {
+        method: "POST",
+        signal,
+        redirect: "error",
+        cache: "no-store",
+        headers: {
+          "content-type": "application/json",
+          ...(token ? { authorization: "Bearer " + token } : {}),
+        },
+        body: JSON.stringify(command),
+      });
+      if (!response.ok)
+        throw new ChatHttpError(response.status, "직접 조작을 확인해 주세요.");
+      return response.json();
     },
-    async downloadPDF(id,{signal}={}) {
-      if(!/^[a-f0-9-]{36}$/i.test(id))throw Error("파일 번호를 확인해 주세요.");
-      const response=await transport(new URL("files/"+id,base),{signal,redirect:"error",headers:token?{authorization:"Bearer "+token}:{}});
-      if(!response.ok)throw new ChatHttpError(response.status,"PDF를 열 수 없어요.");
+    async importPDF(title, bytes, space, { signal } = {}) {
+      if (!(bytes instanceof Uint8Array) || bytes.byteLength > 8 * 1024 * 1024)
+        throw Error("8MB 이하 PDF를 선택해 주세요.");
+      const response = await transport(new URL("files", base), {
+        method: "POST",
+        signal,
+        redirect: "error",
+        headers: {
+          ...(token ? { authorization: "Bearer " + token } : {}),
+          "content-type": "application/pdf",
+          "x-jjokji-title": encodeURIComponent(title),
+          "x-jjokji-space": space,
+        },
+        body: bytes,
+      });
+      if (!response.ok)
+        throw new ChatHttpError(response.status, "PDF를 저장하지 못했어요.");
+      tag = undefined;
+      generation++;
+      return response.json();
+    },
+    async downloadPDF(id, { signal } = {}) {
+      if (!/^[a-f0-9-]{36}$/i.test(id))
+        throw Error("파일 번호를 확인해 주세요.");
+      const response = await transport(new URL("files/" + id, base), {
+        signal,
+        redirect: "error",
+        headers: token ? { authorization: "Bearer " + token } : {},
+      });
+      if (!response.ok)
+        throw new ChatHttpError(response.status, "PDF를 열 수 없어요.");
       return new Uint8Array(await response.arrayBuffer());
     },
     state: (options) => request("state", undefined, options),
@@ -128,7 +164,8 @@ async function consume(response, onEvent, onActivity) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.type === "state") return event.state;
-        if (event.type === "activity" && typeof event.label === "string") onActivity?.(event.label);
+        if (event.type === "activity" && typeof event.label === "string")
+          onActivity?.(event.label);
         if (
           event.type === "reset" ||
           (event.type === "text" && typeof event.delta === "string")

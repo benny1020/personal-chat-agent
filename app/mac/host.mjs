@@ -8,8 +8,17 @@ const descriptor = z.object({
   scope: z.string().trim().min(1),
   description: z.string().trim().min(1),
   initial: z.enum(["off", "ask", "auto"]).default("ask"),
-  mustConfirm:z.boolean().optional(),
-  summary:z.custom(value=>typeof value==="function").optional(),
+  mustConfirm: z.boolean().optional(),
+  spending: z
+    .object({
+      merchant: z.string(),
+      location: z.string(),
+      currency: z.string(),
+      limit: z.number().int().positive(),
+    })
+    .optional(),
+  quoteTerms: z.custom((value) => typeof value === "function").optional(),
+  summary: z.custom((value) => typeof value === "function").optional(),
   parameters: z.instanceof(z.ZodObject),
   run: z.custom((value) => typeof value === "function"),
 });
@@ -24,7 +33,10 @@ export function createChatHost({
   model,
   database = ":memory:",
   tools = [],
-  browser, notify, peers,
+  browser,
+  notify,
+  peers,
+  modelSource,
 }) {
   const extensions = tools.map(defineHostTool);
   const names = new Set(catalog.map((item) => item.id));
@@ -38,7 +50,8 @@ export function createChatHost({
       id,
       title,
       scope,
-      initial, mustConfirm,
+      initial,
+      mustConfirm,
     })),
   );
   try {
@@ -47,9 +60,12 @@ export function createChatHost({
       token,
       store,
       extensions,
-      browserOptions: browser,notify,peers,
+      browserOptions: browser,
+      notify,
+      peers,
+      modelSource,
     });
-    server.once("close", () => store.close());
+    void server.resourcesClosed.then(() => store.close());
     return server;
   } catch (error) {
     store.close();

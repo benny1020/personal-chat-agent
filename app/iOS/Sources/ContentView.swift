@@ -92,9 +92,13 @@ struct ContentView: View {
             if let token=note.object as? String { Task { _ = await book.manage(["action":"phoneAlerts","device":token]) } }
         }
         .onReceive(NotificationCenter.default.publisher(for:.init("JjokjiPushIssue"))) { note in book.error=note.object as? String }
-        .task { await book.refresh() }
-        .onChange(of: scene) { _, phase in
-            if phase == .active { Task { await book.refresh() } }
+        .task(id:scene) {
+            guard scene == .active else { return }
+            await book.refresh()
+            while !Task.isCancelled {
+                do {try await Task.sleep(for:.seconds(5))}catch{return}
+                if handoff == nil {await book.refresh(silent:true)}
+            }
         }
     }
 
@@ -102,7 +106,7 @@ struct ContentView: View {
         ZStack {
             Button { typing = false; shelf = .me } label: {
                 HStack(spacing: 5) {
-                    Companion().frame(width: 31, height: 31)
+                    Companion().hueRotation(.degrees(book.state.organizer?.profile?.color == "berry" ? 215 : book.state.organizer?.profile?.color == "sky" ? 95 : 0)).frame(width: 31, height: 31)
                     Text(book.state.organizer?.profile?.name ?? "쪽지").font(.subheadline.weight(.semibold))
                 }.frame(minHeight: 44)
             }.accessibilityLabel("쪽지 프로필")
@@ -332,6 +336,7 @@ struct ContentView: View {
                 ForEach(book.state.notes) { note in
                     SoftCard {
                         VStack(alignment:.leading,spacing:8) {
+                            if note.source=="google" {Text("Google에서 가져온 기억").font(.caption).foregroundStyle(Ink.muted)}
                             Label { Text(note.text).textSelection(.enabled) } icon: { Image(systemName:"bookmark") }
                             Button("기억 편집") { editNote = note }.buttonStyle(PillAction())
                         }
@@ -369,6 +374,9 @@ struct ContentView: View {
                         }
                     }
                 }
+                if let allowance=book.state.allowance {SpendingPanel(book:book,allowance:allowance)}
+                if let sites=book.state.savedSites, !sites.isEmpty {DisclosureGroup("기억한 사이트 로그인"){ForEach(sites,id:\.self){origin in Button(origin+" 연결 지우기"){Task {_ = await book.manage(["action":"sessionForget","origin":origin])}}}}}
+                if let c=book.state.connections {DisclosureGroup("연결 서비스"){ VStack(alignment:.leading,spacing:6){Text(c.model);Text(c.google ? "Google · 맥에서 설정됨" : "Google · 설정 전");Text(c.shop ?? "결제 매장 · 설정 전")}.frame(maxWidth:.infinity,alignment:.leading) }}
                 if let profile=book.state.organizer?.profile {ProfilePanel(book:book,profile:profile)}
                 if !book.demo { DisclosureGroup("계정에서 가져온 기억") {Button("Google 자료와 관련 기억 지우기",role:.destructive){forgetGoogle=true}}.confirmationDialog("Google에서 가져온 문서·기억과 관련 대화를 지울까요?",isPresented:$forgetGoogle){Button("지우기",role:.destructive){Task {_ = await book.manage(["action":"forgetGoogle"])}}} }
                 ForEach(book.state.contacts ?? []) { contact in ContactRow(book:book,contact:contact) }

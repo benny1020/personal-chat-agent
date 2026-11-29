@@ -45,7 +45,9 @@
     "app/mac/feed.mjs",
     "app/mac/chatgpt-account.mjs",
     "app/mac/chatgpt-model.mjs",
-    "app/mac/places.mjs"
+    "app/mac/places.mjs",
+    "app/mac/web-checkout.mjs",
+    "app/mac/site-sessions.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -58,7 +60,8 @@
     "google:disconnect": "node app/mac/google-account.mjs disconnect",
     "sandbox": "node app/mac/start.mjs",
     "chatgpt:connect": "node app/mac/chatgpt-account.mjs",
-    "chatgpt:disconnect": "node app/mac/chatgpt-account.mjs disconnect"
+    "chatgpt:disconnect": "node app/mac/chatgpt-account.mjs disconnect",
+    "chatgpt:models": "node app/mac/chatgpt-account.mjs models"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",

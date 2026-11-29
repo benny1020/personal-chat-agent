@@ -531,3 +531,10 @@ textarea {
 .setting .management { padding: 2px 2px 16px; margin: 0; border: 0; border-radius: 0; }
 .setting .tool-row:first-child { border: 0; }
 .clear-history { margin: 12px 0; padding: 7px 0; color: var(--quiet); }
+
+.companion-room { display:grid; place-items:center; perspective:420px; min-height:134px; border-radius:14px; background:radial-gradient(ellipse at 50% 80%,#e3ecdf 0%,#f4f6f1 48%,#fafbf9 85%); }
+.companion-room img { width:90px; height:90px; object-fit:contain; transition:transform .32s ease-out; }
+.companion-room:active img,.companion-room:focus-visible img { transform:rotateY(24deg) translateY(-4px); }
+.tone-berry { filter:hue-rotate(215deg); }
+.tone-sky { filter:hue-rotate(95deg); }
+@media (prefers-reduced-motion:reduce){.companion-room img { transition:none; }}

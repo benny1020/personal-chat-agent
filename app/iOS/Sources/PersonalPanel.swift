@@ -1,181 +1,213 @@
-import SwiftUI
-import SceneKit
-import Speech
 import AVFoundation
 import MapKit
+import SceneKit
+import Speech
+import SwiftUI
 
-struct AssistantProfile: Codable { var name: String; var color: String }
+struct AssistantProfile: Codable {
+  var name: String
+  var color: String
+}
 struct SavedPlace: Decodable {
-    let latitude, longitude: Double
-    let reason: String
-    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
+  let latitude, longitude: Double
+  let reason: String
+  var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 }
 struct PlacePreview: View {
-    let title: String
-    let place: SavedPlace
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Map(initialPosition: .region(.init(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500))) {
-                Marker(title, coordinate: place.coordinate)
-            }.clipShape(RoundedRectangle(cornerRadius: 14))
-            Text(place.reason)
-            Button("지도에서 열기") {
-                let item = MKMapItem(placemark: .init(coordinate: place.coordinate))
-                item.name = title
-                item.openInMaps()
-            }
-        }
+  let title: String
+  let place: SavedPlace
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Map(
+        initialPosition: .region(
+          .init(center: place.coordinate, latitudinalMeters: 1500, longitudinalMeters: 1500))
+      ) {
+        Marker(title, coordinate: place.coordinate)
+      }.clipShape(RoundedRectangle(cornerRadius: 14))
+      Text(place.reason)
+      Button("지도에서 열기") {
+        let item = MKMapItem(placemark: .init(coordinate: place.coordinate))
+        item.name = title
+        item.openInMaps()
+      }
     }
+  }
 }
 
 private struct CompanionRoom: UIViewRepresentable {
-    let color: String
-    func makeUIView(context: Context) -> SCNView {
-        let view = SCNView()
-        let scene = SCNScene()
-        let body = SCNNode(geometry: SCNSphere(radius: 0.85))
-        body.name = "body"
-        body.scale = SCNVector3(1, 0.92, 0.85)
-        scene.rootNode.addChildNode(body)
-        for x: Float in [-0.32, 0.32] {
-            let eye = SCNNode(geometry: SCNSphere(radius: 0.075))
-            eye.geometry?.firstMaterial?.diffuse.contents = UIColor.label
-            eye.position = SCNVector3(x, 0.06, 0.67)
-            scene.rootNode.addChildNode(eye)
-        }
-        let floor = SCNNode(geometry: SCNCylinder(radius: 1.6, height: 0.09))
-        floor.position.y = -0.82
-        floor.geometry?.firstMaterial?.diffuse.contents = UIColor.systemGray5
-        scene.rootNode.addChildNode(floor)
-        let camera = SCNNode()
-        camera.camera = SCNCamera()
-        camera.position = SCNVector3(0, 0.5, 4.2)
-        camera.look(at: SCNVector3Zero)
-        scene.rootNode.addChildNode(camera)
-        view.scene = scene
-        view.pointOfView = camera
-        view.autoenablesDefaultLighting = true
-        view.allowsCameraControl = true
-        view.backgroundColor = .clear
-        view.accessibilityLabel = "손으로 돌려 보는 비서의 방"
-        return view
+  let color: String
+  func makeUIView(context: Context) -> SCNView {
+    let view = SCNView()
+    let scene = SCNScene()
+    let body = SCNNode(geometry: SCNSphere(radius: 0.85))
+    body.name = "body"
+    body.scale = SCNVector3(1, 0.92, 0.85)
+    scene.rootNode.addChildNode(body)
+    for x: Float in [-0.32, 0.32] {
+      let eye = SCNNode(geometry: SCNSphere(radius: 0.075))
+      eye.geometry?.firstMaterial?.diffuse.contents = UIColor.label
+      eye.position = SCNVector3(x, 0.06, 0.67)
+      scene.rootNode.addChildNode(eye)
     }
-    func updateUIView(_ view: SCNView, context: Context) {
-        view.scene?.rootNode.childNode(withName: "body", recursively: false)?.geometry?.firstMaterial?.diffuse.contents =
-            color == "berry" ? UIColor.systemPink : color == "sky" ? UIColor.systemTeal : UIColor.systemGreen
-    }
+    let floor = SCNNode(geometry: SCNCylinder(radius: 1.6, height: 0.09))
+    floor.position.y = -0.82
+    floor.geometry?.firstMaterial?.diffuse.contents = UIColor.systemGray5
+    scene.rootNode.addChildNode(floor)
+    let camera = SCNNode()
+    camera.camera = SCNCamera()
+    camera.position = SCNVector3(0, 0.5, 4.2)
+    camera.look(at: SCNVector3Zero)
+    scene.rootNode.addChildNode(camera)
+    view.scene = scene
+    view.pointOfView = camera
+    view.autoenablesDefaultLighting = true
+    view.allowsCameraControl = true
+    view.backgroundColor = .clear
+    view.accessibilityLabel = "손으로 돌려 보는 비서의 방"
+    return view
+  }
+  func updateUIView(_ view: SCNView, context: Context) {
+    view.scene?.rootNode.childNode(withName: "body", recursively: false)?.geometry?.firstMaterial?
+      .diffuse.contents =
+      color == "berry"
+      ? UIColor.systemPink : color == "sky" ? UIColor.systemTeal : UIColor.systemGreen
+  }
 }
 struct ProfilePanel: View {
-    @ObservedObject var book: Notebook
-    let profile: AssistantProfile
-    @State private var name = ""
-    @State private var color = "leaf"
-    @State private var expanded = false
-    var body: some View {
-        DisclosureGroup("비서의 방", isExpanded: $expanded) {
-            if expanded {
-                VStack(alignment: .leading, spacing: 12) {
-                    CompanionRoom(color: color).frame(height: 160)
-                    TextField("비서 이름", text: $name)
-                    Picker("캐릭터 색", selection: $color) {
-                        Text("풀잎").tag("leaf"); Text("산딸기").tag("berry"); Text("하늘").tag("sky")
-                    }.pickerStyle(.segmented)
-                    Button("프로필 저장") { Task { _ = await book.manage(["action":"profile","name":name,"color":color]) } }
-                        .disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }.padding(.vertical, 8)
-            }
-        }.onChange(of:profile.name,initial:true){_,value in name=value}
-            .onChange(of:profile.color,initial:true){_,value in color=value}
-    }
+  @ObservedObject var book: Notebook
+  let profile: AssistantProfile
+  @State private var name = ""
+  @State private var color = "leaf"
+  @State private var expanded = false
+  var body: some View {
+    DisclosureGroup("비서의 방", isExpanded: $expanded) {
+      if expanded {
+        VStack(alignment: .leading, spacing: 12) {
+          CompanionRoom(color: color).frame(height: 160)
+          TextField("비서 이름", text: $name)
+          Picker("캐릭터 색", selection: $color) {
+            Text("풀잎").tag("leaf")
+            Text("산딸기").tag("berry")
+            Text("하늘").tag("sky")
+          }.pickerStyle(.segmented)
+          Button("프로필 저장") {
+            Task { _ = await book.manage(["action": "profile", "name": name, "color": color]) }
+          }
+          .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.padding(.vertical, 8)
+      }
+    }.onChange(of: profile.name, initial: true) { _, value in name = value }
+      .onChange(of: profile.color, initial: true) { _, value in color = value }
+  }
 }
 
 // Recording lives only in this sheet. Text is sent when the user presses the usual send button.
 @MainActor private final class VoiceInput: ObservableObject {
-    @Published var text = ""
-    @Published var issue: String?
-    @Published var recording = false
-    private let engine = AVAudioEngine()
-    private var request: SFSpeechAudioBufferRecognitionRequest?
-    private var task: SFSpeechRecognitionTask?
-    private var tapped = false
-    private var generation = UUID()
-    private let speaker = AVSpeechSynthesizer()
-    func start() async {
-        stop()
-        let attempt = generation
-        let permission = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+  @Published var text = ""
+  @Published var issue: String?
+  @Published var recording = false
+  private let engine = AVAudioEngine()
+  private var request: SFSpeechAudioBufferRecognitionRequest?
+  private var task: SFSpeechRecognitionTask?
+  private var tapped = false
+  private var generation = UUID()
+  private let speaker = AVSpeechSynthesizer()
+  func start() async {
+    stop()
+    let attempt = generation
+    let permission = await withCheckedContinuation { continuation in
+      SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+    }
+    let allowed = await AVAudioApplication.requestRecordPermission()
+    guard attempt == generation else { return }
+    guard permission == .authorized, allowed,
+      let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "ko-KR")),
+      recognizer.isAvailable, recognizer.supportsOnDeviceRecognition
+    else {
+      issue = "설정에서 마이크와 음성 인식을 허용하고 한국어 기기 내 음성 인식 지원을 확인해 주세요."
+      return
+    }
+    do {
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.record, mode: .measurement)
+      try session.setActive(true)
+      let req = SFSpeechAudioBufferRecognitionRequest()
+      req.requiresOnDeviceRecognition = true
+      req.shouldReportPartialResults = true
+      request = req
+      let node = engine.inputNode
+      let format = node.outputFormat(forBus: 0)
+      guard format.sampleRate > 0, format.channelCount > 0 else {
+        throw NSError(domain: "Microphone", code: 1)
+      }
+      node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer)
+      }
+      tapped = true
+      engine.prepare()
+      try engine.start()
+      text = ""
+      issue = nil
+      recording = true
+      task = recognizer.recognitionTask(with: req) { result, error in
+        Task { @MainActor in
+          guard self.generation == attempt else { return }
+          if let result { self.text = result.bestTranscription.formattedString }
+          if result?.isFinal == true || error != nil { self.stop() }
         }
-        let allowed = await AVAudioApplication.requestRecordPermission()
-        guard attempt == generation else { return }
-        guard permission == .authorized, allowed,
-              let recognizer = SFSpeechRecognizer(locale: Locale(identifier:"ko-KR")), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            issue = "설정에서 마이크와 음성 인식을 허용하고 한국어 기기 내 음성 인식 지원을 확인해 주세요."
-            return
-        }
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode:.measurement)
-            try session.setActive(true)
-            let req = SFSpeechAudioBufferRecognitionRequest()
-            req.requiresOnDeviceRecognition = true
-            req.shouldReportPartialResults = true
-            request = req
-            let node = engine.inputNode
-            let format = node.outputFormat(forBus: 0)
-            guard format.sampleRate > 0, format.channelCount > 0 else { throw NSError(domain:"Microphone",code:1) }
-            node.installTap(onBus:0, bufferSize:1024, format:format) { buffer,_ in req.append(buffer) }
-            tapped = true
-            engine.prepare()
-            try engine.start()
-            text = ""; issue = nil; recording = true
-            task = recognizer.recognitionTask(with:req) { result,error in
-                Task { @MainActor in
-                    guard self.generation == attempt else { return }
-                    if let result { self.text = result.bestTranscription.formattedString }
-                    if result?.isFinal == true || error != nil { self.stop() }
-                }
-            }
-        } catch { stop(); issue = "마이크를 시작할 수 없어요." }
+      }
+    } catch {
+      stop()
+      issue = "마이크를 시작할 수 없어요."
     }
-    func stop() {
-        generation = UUID()
-        speaker.stopSpeaking(at:.immediate)
-        engine.stop()
-        if tapped { engine.inputNode.removeTap(onBus:0); tapped=false }
-        request?.endAudio(); task?.cancel(); request=nil; task=nil; recording=false
-        try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
+  }
+  func stop() {
+    generation = UUID()
+    speaker.stopSpeaking(at: .immediate)
+    engine.stop()
+    if tapped {
+      engine.inputNode.removeTap(onBus: 0)
+      tapped = false
     }
-    func speak(_ text: String) {
-        stop()
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setCategory(.playback,mode:.spokenAudio)
-        let utterance = AVSpeechUtterance(string:text)
-        utterance.voice = AVSpeechSynthesisVoice(language:"ko-KR")
-        speaker.speak(utterance)
-    }
+    request?.endAudio()
+    task?.cancel()
+    request = nil
+    task = nil
+    recording = false
+    try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+  }
+  func speak(_ text: String) {
+    stop()
+    let audio = AVAudioSession.sharedInstance()
+    try? audio.setCategory(.playback, mode: .spokenAudio)
+    let utterance = AVSpeechUtterance(string: text)
+    utterance.voice = AVSpeechSynthesisVoice(language: "ko-KR")
+    speaker.speak(utterance)
+  }
 }
 struct VoicePanel: View {
-    @ObservedObject var book: Notebook
-    @Binding var draft: String
-    @StateObject private var voice = VoiceInput()
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.scenePhase) private var phase
-    var body: some View {
-        NavigationStack {
-            VStack(alignment:.leading,spacing:20) {
-                Text(voice.text.isEmpty ? "말한 내용이 여기에 표시돼요." : voice.text)
-                Button(voice.recording ? "녹음 끝내기" : "말하기") {
-                    if voice.recording { voice.stop() } else { Task { await voice.start() } }
-                }
-                if let answer = book.state.messages.last(where:{$0.role=="assistant"}) {
-                    Button("최근 답변 듣기") { voice.speak(answer.text) }
-                }
-                if let issue=voice.issue {Text(issue).font(.footnote)}
-                Spacer()
-                Button("대화에 넣기") { draft=voice.text; dismiss() }.disabled(voice.text.isEmpty)
-            }.padding().navigationTitle("음성 대화").navigationBarTitleDisplayMode(.inline)
-                .toolbar {Button("닫기"){ dismiss() }}
-        }.onDisappear { voice.stop() }.onChange(of:phase) { _,v in if v != .active { voice.stop() } }
-    }
+  @ObservedObject var book: Notebook
+  @Binding var draft: String
+  @StateObject private var voice = VoiceInput()
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
+  var body: some View {
+    NavigationStack {
+      VStack(alignment: .leading, spacing: 20) {
+        Text(voice.text.isEmpty ? "말한 내용이 여기에 표시돼요." : voice.text)
+        Button(voice.recording ? "녹음 끝내기" : "말하기") {
+          if voice.recording { voice.stop() } else { Task { await voice.start() } }
+        }
+        if let answer = book.state.messages.last(where: { $0.role == "assistant" }) {
+          Button("최근 답변 듣기") { voice.speak(answer.text) }
+        }
+        if let issue = voice.issue { Text(issue).font(.footnote) }
+        Spacer()
+        Button("대화에 넣기") {
+          draft = voice.text
+          dismiss()
+        }.disabled(voice.text.isEmpty)
+      }.padding().navigationTitle("음성 대화").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("닫기") { dismiss() } }
+    }.onDisappear { voice.stop() }.onChange(of: phase) { _, v in if v != .active { voice.stop() } }
+  }
 }

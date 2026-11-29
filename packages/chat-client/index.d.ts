@@ -41,9 +41,38 @@ export class ChatHttpError extends Error {
   readonly status: number;
   constructor(status: number, message: string);
 }
+export type OwnerControlCommand = { approval: string; lease: string } & (
+  | { action: "acquire" | "frame" | "release" }
+  | { action: "tap"; stamp: string; x: number; y: number }
+  | { action: "scroll"; stamp: string; dy: number }
+  | { action: "type"; stamp: string; text: string }
+  | {
+      action: "key";
+      stamp: string;
+      key: "Enter" | "Backspace" | "Tab" | "Escape";
+    }
+);
 export interface ChatClient<State extends ChatState> {
-  importPDF(title:string,bytes:Uint8Array,space:string,options?:{signal?:AbortSignal}):Promise<{id:string;title:string}>;
-  downloadPDF(id:string,options?:{signal?:AbortSignal}):Promise<Uint8Array>;
+  control(
+    command: OwnerControlCommand,
+    options?: { signal?: AbortSignal },
+  ): Promise<{
+    origin?: string;
+    stamp?: string;
+    image?: string;
+    width?: number;
+    height?: number;
+  }>;
+  importPDF(
+    title: string,
+    bytes: Uint8Array,
+    space: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ id: string; title: string }>;
+  downloadPDF(
+    id: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<Uint8Array>;
   state(options?: { signal?: AbortSignal }): Promise<State>;
   send(text: string, options?: TurnOptions): Promise<State>;
   decide(

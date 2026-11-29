@@ -155,12 +155,27 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
         app.buttons["tab.대화"].tap()
         let open=app.buttons["브라우저 열기"]
-        XCTAssertTrue(open.waitForExistence(timeout:10));open.tap()
+        XCTAssertTrue(open.waitForExistence(timeout:10))
+        print("JJOKJI_HANDOFF_START \(Date().timeIntervalSince1970)")
+        open.tap()
         let next=app.buttons["다음 칸"]
         XCTAssertTrue(next.waitForExistence(timeout:10));next.tap()
         attach(app,"owner-browser")
         app.buttons["다 했어요"].tap()
         XCTAssertTrue(app.staticTexts["같은 작업 창을 이어받았어요."].waitForExistence(timeout:12))
+        print("JJOKJI_HANDOFF_END \(Date().timeIntervalSince1970)")
+    }
+
+    @MainActor func testVoiceSheetOpensOnRequest() {
+        let app=XCUIApplication()
+        app.launchArguments += ["-ui-test","-AppleLanguages","(ko)","-AppleLocale","ko_KR"]
+        app.launch()
+        app.buttons["대화 도구"].tap()
+        app.buttons["음성으로 대화"].tap()
+        XCTAssertTrue(app.buttons["말하기"].waitForExistence(timeout:8))
+        XCTAssertFalse(app.buttons["대화에 넣기"].isEnabled)
+        app.buttons["닫기"].tap()
+        XCTAssertTrue(app.buttons["대화 도구"].waitForExistence(timeout:5))
     }
 
     @MainActor private func attach(_ app: XCUIApplication, _ name: String) {

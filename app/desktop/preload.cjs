@@ -5,10 +5,12 @@ contextBridge.exposeInMainWorld("notebook", {
     ipcRenderer.on("chat-progress", handle);
     return () => ipcRenderer.removeListener("chat-progress", handle);
   },
+  openMap: (place) => ipcRenderer.invoke("notebook", "openMap", place),
   poll: () => ipcRenderer.invoke("notebook", "poll"),
-  importPDF:space=>ipcRenderer.invoke("notebook","importPDF",{space}),
-  downloadPDF:id=>ipcRenderer.invoke("notebook","downloadPDF",{id}),
-  exportText: (title,text) => ipcRenderer.invoke("notebook","exportText",{title,text}),
+  importPDF: (space) => ipcRenderer.invoke("notebook", "importPDF", { space }),
+  downloadPDF: (id) => ipcRenderer.invoke("notebook", "downloadPDF", { id }),
+  exportText: (title, text) =>
+    ipcRenderer.invoke("notebook", "exportText", { title, text }),
   state: () => ipcRenderer.invoke("notebook", "state"),
   send: (text) => ipcRenderer.invoke("notebook", "send", { text }),
   decide: (id, decision) =>

@@ -1,5 +1,13 @@
-import { writeFile,readFile,stat } from "node:fs/promises";
-import { app, BrowserWindow, ipcMain, dialog, Menu, session } from "electron";
+import { writeFile, readFile, stat } from "node:fs/promises";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  dialog,
+  shell,
+  Menu,
+  session,
+} from "electron";
 import { fileURLToPath } from "node:url";
 import { openNotebook } from "./notebook.mjs";
 
@@ -62,24 +70,65 @@ else {
       )
         throw new Error("등록되지 않은 화면입니다.");
       try {
-        if (action==="importPDF") {
-          const result=await dialog.showOpenDialog(window,{properties:["openFile"],filters:[{name:"PDF",extensions:["pdf"]}]});
-          if(result.canceled)return {};
-          const file=result.filePaths[0];
-          if((await stat(file)).size>8*1024*1024)throw Error("8MB 이하 PDF를 선택해 주세요.");
-          return {state:await perform("importPDF",{space:input.space,title:file.split("/").pop().slice(0,100),bytes:await readFile(file)})};
+        if (action === "openMap") {
+          const { latitude, longitude, name } = input;
+          if (
+            !Number.isFinite(latitude) ||
+            Math.abs(latitude) > 90 ||
+            !Number.isFinite(longitude) ||
+            Math.abs(longitude) > 180 ||
+            typeof name !== "string" ||
+            name.length > 100
+          )
+            throw Error("지도 위치를 확인해 주세요.");
+          const map = new URL("https://maps.apple.com/");
+          map.search = new URLSearchParams({
+            ll: latitude + "," + longitude,
+            q: name,
+          });
+          await shell.openExternal(map.href);
+          return {};
         }
-        if(action==="downloadPDF"){
-          const data=await perform("downloadPDF",{id:input.id});
-          const result=await dialog.showSaveDialog(window,{defaultPath:"쪽지-"+input.id+".pdf",filters:[{name:"PDF",extensions:["pdf"]}]});
-          if(!result.canceled)await writeFile(result.filePath,data,{mode:0o600});
+        if (action === "importPDF") {
+          const result = await dialog.showOpenDialog(window, {
+            properties: ["openFile"],
+            filters: [{ name: "PDF", extensions: ["pdf"] }],
+          });
+          if (result.canceled) return {};
+          const file = result.filePaths[0];
+          if ((await stat(file)).size > 8 * 1024 * 1024)
+            throw Error("8MB 이하 PDF를 선택해 주세요.");
+          return {
+            state: await perform("importPDF", {
+              space: input.space,
+              title: file.split("/").pop().slice(0, 100),
+              bytes: await readFile(file),
+            }),
+          };
+        }
+        if (action === "downloadPDF") {
+          const data = await perform("downloadPDF", { id: input.id });
+          const result = await dialog.showSaveDialog(window, {
+            defaultPath: "쪽지-" + input.id + ".pdf",
+            filters: [{ name: "PDF", extensions: ["pdf"] }],
+          });
+          if (!result.canceled)
+            await writeFile(result.filePath, data, { mode: 0o600 });
           return {};
         }
         if (action === "exportText") {
-          if(typeof input?.text!=="string" || input.text.length>12000)throw Error("저장할 문서를 확인해 주세요.");
-          const name=String(input.title??"쪽지").replace(/[^\p{L}\p{N} _-]/gu,"").slice(0,80) || "쪽지";
-          const file=await dialog.showSaveDialog(window,{defaultPath:name+".md",filters:[{name:"Markdown",extensions:["md"]}]});
-          if(!file.canceled) await writeFile(file.filePath,input.text,{mode:0o600});
+          if (typeof input?.text !== "string" || input.text.length > 12000)
+            throw Error("저장할 문서를 확인해 주세요.");
+          const name =
+            String(input.title ?? "쪽지")
+              .replace(/[^\p{L}\p{N} _-]/gu, "")
+              .slice(0, 80) || "쪽지";
+          const file = await dialog.showSaveDialog(window, {
+            defaultPath: name + ".md",
+            filters: [{ name: "Markdown", extensions: ["md"] }],
+          });
+          if (!file.canceled)
+            await writeFile(file.filePath, input.text, { mode: 0o600 });
           return {};
         }
         if (action === "openReading") {

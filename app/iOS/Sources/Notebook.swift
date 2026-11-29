@@ -3,7 +3,7 @@ import SwiftUI
 import Security
 
 struct Entry: Codable, Identifiable { let id: String; let role: String; let text: String }
-struct Note: Codable, Identifiable { let id: String; let text: String }
+struct Note: Codable, Identifiable { let id: String; let text: String; var source: String? }
 struct Permission: Codable, Identifiable {
     let id: String
     let tool: String
@@ -47,7 +47,11 @@ private struct TurnFrame: Decodable {
     let delta: String?
     let state: NotebookState?
 }
+struct AccountsSummary: Codable {let model:String; let google:Bool; let shop:String?}
 struct NotebookState: Codable {
+    var allowance:Allowance?
+    var savedSites:[String]?
+    var connections:AccountsSummary?
     var organizer: Organizer?
     var contacts:[PeerContact]?
     var tools: [ManagedTool]?
@@ -115,6 +119,8 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
     private var token = ""
     private var cachedRead: (url: URL, key: String, tag: String, state: NotebookState)?
+    private var readGeneration=0
+    private var refreshing=false
     private var needsRefresh = false
     var demo: Bool { endpoint == nil }
 
@@ -170,6 +176,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         var request = URLRequest(url: base.appendingPathComponent(path))
         request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
         request.timeoutInterval = 135
+        let generation=readGeneration
         let previous = cachedRead
         if path == "state", let previous, previous.url == base, previous.key == secret {
             request.setValue(previous.tag, forHTTPHeaderField: "If-None-Match")
@@ -210,6 +217,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
             return previous.state
         }
         let value = try decodeState(data, response)
+        if generation != readGeneration {return value}
         if path == "state", let tag = http?.value(forHTTPHeaderField: "ETag") {
             cachedRead = (base, secret, tag, value)
         } else { cachedRead = nil }
@@ -227,6 +235,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         guard let url = Self.address(address), key.count >= 32 else {
             error = "맥의 HTTPS 주소와 연결 키를 확인해 주세요."; return false
         }
+        readGeneration += 1
         working = true
         defer { working = false }
         do {
@@ -240,15 +249,24 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func disconnect() {
         guard !working else { return }
         cachedRead = nil
+        readGeneration += 1
         Credential.remove(); defaults.removeObject(forKey: "mac")
         endpoint = nil; token = ""; needsRefresh = false; loadDemo()
     }
-    func refresh() async {
-        guard !working, let endpoint else { return }
-        working = true
-        defer { working = false }
-        do { state = try await read(endpoint, token, "state"); needsRefresh = false }
-        catch { needsRefresh = true; self.error = error.localizedDescription }
+    func refresh(silent: Bool = false) async {
+        guard !working, !refreshing, let endpoint else { return }
+        let generation = readGeneration
+        let oldTag = cachedRead?.tag
+        refreshing = true
+        defer { refreshing = false }
+        do {
+            let updated = try await read(endpoint, token, "state")
+            guard generation == readGeneration, self.endpoint == endpoint, !working else { return }
+            if oldTag == nil || oldTag != cachedRead?.tag || !silent { state = updated }
+            needsRefresh = false
+        } catch {
+            if !silent && !Task.isCancelled && generation == readGeneration { needsRefresh = true; self.error = error.localizedDescription }
+        }
     }
     func send(_ raw: String) async -> Bool {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -284,6 +302,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     private func change(_ path: String, _ fields: [String: String]) async -> Bool {
         guard let endpoint else { return false }
         if needsRefresh { await refresh(); return false }
+        readGeneration += 1
         working = true
         defer { working = false }
         decidingId = fields["approvalId"]

@@ -7,6 +7,7 @@ import { googleAccess } from "./google-account.mjs";
 import { googleTools } from "./google-tools.mjs";
 import { appleNotifier } from "./notifications.mjs";
 import { squareTools } from "./square-tools.mjs";
+import { hasChatGPTAccount } from "./chatgpt-account.mjs";
 import { personalPlanModel } from "./chatgpt-model.mjs";
 import OpenAI from "openai";
 import { OpenAIResponsesModel } from "@personal-assistant/chat-agent";
@@ -18,8 +19,12 @@ const directory =
 mkdirSync(directory, { recursive: true, mode: 0o700 });
 const path = join(directory, "notes.sqlite");
 const token = process.env.CHAT_APP_TOKEN || randomBytes(32).toString("hex");
-const model =
-  process.env.JJOKJI_MODEL_AUTH==="chatgpt" && modelName ? personalPlanModel(modelName) : apiKey && modelName
+const usePlan =
+  process.env.JJOKJI_MODEL_AUTH === "chatgpt" ||
+  (!process.env.JJOKJI_MODEL_AUTH && hasChatGPTAccount());
+const model = usePlan
+  ? personalPlanModel(modelName || "gpt-6.2-sol")
+  : apiKey && modelName
     ? new OpenAIResponsesModel(new OpenAI({ apiKey }), modelName)
     : undefined;
 const sites = JSON.parse(process.env.JJOKJI_BROWSER_SITES || "[]");
@@ -27,15 +32,32 @@ const server = createChatHost({
   model,
   token,
   database: path,
-  peers:JSON.parse(process.env.JJOKJI_PEERS||"[]"),
-  notify:appleNotifier({team:process.env.JJOKJI_APNS_TEAM,keyId:process.env.JJOKJI_APNS_KEY_ID,keyFile:process.env.JJOKJI_APNS_KEY_FILE,topic:process.env.JJOKJI_APNS_TOPIC,production:process.env.JJOKJI_APNS_ENV==="production"}),
+  modelSource: model ? (usePlan ? "ChatGPT 구독" : "OpenAI API") : "연결 전",
+  peers: JSON.parse(process.env.JJOKJI_PEERS || "[]"),
+  notify: appleNotifier({
+    team: process.env.JJOKJI_APNS_TEAM,
+    keyId: process.env.JJOKJI_APNS_KEY_ID,
+    keyFile: process.env.JJOKJI_APNS_KEY_FILE,
+    topic: process.env.JJOKJI_APNS_TOPIC,
+    production: process.env.JJOKJI_APNS_ENV === "production",
+  }),
   tools: [
     ...(process.env.JJOKJI_GOOGLE_CLIENT_ID ? googleTools(googleAccess()) : []),
-    ...(process.env.JJOKJI_SQUARE_TOKEN ? squareTools({
-      token:process.env.JJOKJI_SQUARE_TOKEN,location:process.env.JJOKJI_SQUARE_LOCATION,customer:process.env.JJOKJI_SQUARE_CUSTOMER,
-      merchant:process.env.JJOKJI_SQUARE_MERCHANT,currency:process.env.JJOKJI_SQUARE_CURRENCY,limit:Number(process.env.JJOKJI_SQUARE_LIMIT),
-      source:process.env.JJOKJI_SQUARE_SOURCE,products:JSON.parse(process.env.JJOKJI_SQUARE_PRODUCTS||"[]"),services:JSON.parse(process.env.JJOKJI_SQUARE_SERVICES || "[]"),production:process.env.JJOKJI_SQUARE_ENV==="production",signingKey:token,
-    }) : []),
+    ...(process.env.JJOKJI_SQUARE_TOKEN
+      ? squareTools({
+          token: process.env.JJOKJI_SQUARE_TOKEN,
+          location: process.env.JJOKJI_SQUARE_LOCATION,
+          customer: process.env.JJOKJI_SQUARE_CUSTOMER,
+          merchant: process.env.JJOKJI_SQUARE_MERCHANT,
+          currency: process.env.JJOKJI_SQUARE_CURRENCY,
+          limit: Number(process.env.JJOKJI_SQUARE_LIMIT),
+          source: process.env.JJOKJI_SQUARE_SOURCE,
+          products: JSON.parse(process.env.JJOKJI_SQUARE_PRODUCTS || "[]"),
+          services: JSON.parse(process.env.JJOKJI_SQUARE_SERVICES || "[]"),
+          production: process.env.JJOKJI_SQUARE_ENV === "production",
+          signingKey: token,
+        })
+      : []),
   ],
   browser: { sites },
 });

@@ -1,3 +1,4 @@
+import { webCheckout, checkoutRules } from "./web-checkout.mjs";
 import { ownerControl } from "./owner-control.mjs";
 import { randomUUID, createHash } from "node:crypto";
 import { chromium } from "playwright-core";
@@ -38,14 +39,19 @@ export function linksInMessage(message) {
 
 export function createBrowserSandbox({
   sites = [],
+  claimCheckout,
+  sessions,
   headless = false,
   onChange = () => {},
 } = {}) {
-  const entries = sites.map(({ url, resources = [], navigation = [] }) => ({
-    url: new URL(url),
-    navigation: navigation.map((value) => new URL(value).origin),
-    resources: resources.map((value) => new URL(value).origin),
-  }));
+  const entries = sites.map(
+    ({ url, resources = [], navigation = [], checkout }) => ({
+      url: new URL(url),
+      checkout: checkout && checkoutRules.parse(checkout),
+      navigation: navigation.map((value) => new URL(value).origin),
+      resources: resources.map((value) => new URL(value).origin),
+    }),
+  );
   // Loopback is available only for an exact, operator-configured local booking service.
   const localOrigins = entries
     .flatMap((site) => [
@@ -69,9 +75,11 @@ export function createBrowserSandbox({
     timer = setTimeout(() => void close(), ttl);
     timer.unref();
   }
+  const checkout = webCheckout(entries, enabled, needsOwner, claimCheckout);
   const control = ownerControl(enabled, pageAllowed, touch);
   async function close() {
     control.release();
+    checkout.reset();
     epoch++;
     clearTimeout(timer);
     const prior = session;
@@ -252,7 +260,12 @@ export function createBrowserSandbox({
       await proxy.close();
       throw Error("열기 요청이 취소됐어요.");
     }
-    const s = { proxy, navigation, clicks: new Set() };
+    const s = {
+      proxy,
+      navigation,
+      clicks: new Set(),
+      registered: entry && url.origin,
+    };
     session = s;
     try {
       const browser = await chromium.launch({
@@ -295,6 +308,10 @@ export function createBrowserSandbox({
         serviceWorkers: "block",
         permissions: [],
       });
+      if (s.registered && url.protocol === "https:" && sessions) {
+        const cookies = await sessions.read(s.registered);
+        if (cookies.length) await context.addCookies(cookies);
+      }
       context.setDefaultTimeout(5500);
       await context.route("**/*", (route) => {
         const request = route.request();
@@ -316,7 +333,9 @@ export function createBrowserSandbox({
       function activate(page) {
         s.page = page;
         s.documentVersion = randomUUID();
-        page.on("framenavigated", () => { if (s.page === page) s.documentVersion = randomUUID(); });
+        page.on("framenavigated", () => {
+          if (s.page === page) s.documentVersion = randomUUID();
+        });
         latest = undefined;
         page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
         page.once("close", () => {
@@ -360,14 +379,14 @@ export function createBrowserSandbox({
   }
   function describe(args) {
     const control = target(args);
-    const field = '‘' + control.label + '’';
-    const value = '‘' + (args.value ?? '') + '’';
+    const field = "‘" + control.label + "’";
+    const value = "‘" + (args.value ?? "") + "’";
     const action = {
-      fill: field + ' 칸에 ' + value + ' 입력',
-      select: field + '에서 ' + value + ' 선택',
-      click: field + ' 누르기',
-      check: field + ' 체크',
-      uncheck: field + ' 체크 해제',
+      fill: field + " 칸에 " + value + " 입력",
+      select: field + "에서 " + value + " 선택",
+      click: field + " 누르기",
+      check: field + " 체크",
+      uncheck: field + " 체크 해제",
     }[args.operation];
     let excerpt = "";
     if (args.operation === "click" && view.excerpt) {
@@ -379,6 +398,10 @@ export function createBrowserSandbox({
   }
   async function act(args) {
     const s = enabled();
+    if (checkout.ruleFor(new URL(s.page.url())))
+      throw Error(
+        "등록된 결제 화면은 견적을 확인하고 browser_checkout으로 제출해 주세요.",
+      );
     target(args);
     touch();
     const before = latest;
@@ -464,10 +487,33 @@ export function createBrowserSandbox({
   return {
     open: exclusive(open),
     read: exclusive(read),
+    quote: exclusive(checkout.prepare),
+    checkout: exclusive(checkout.submit),
+    checkoutDetail: checkout.describe,
     control: exclusive(control.command),
     controlled: control.held,
+    remember: exclusive(async (origin) => {
+      const s = enabled(),
+        url = pageAllowed(s);
+      if (
+        url.protocol !== "https:" ||
+        origin !== url.origin ||
+        s.registered !== origin ||
+        !sessions
+      )
+        throw Error("등록한 HTTPS 사이트에서 로그인한 뒤 저장해 주세요.");
+      await sessions.save(origin, await s.page.context().cookies([url.href]));
+    }),
     handoff() {
       enabled().handoff = true;
+      checkout.reset();
+      publish({
+        active: true,
+        origin: pageAllowed(enabled()).origin,
+        title: "직접 조작",
+        excerpt: "사용자가 작업 화면을 보고 있어요.",
+        controls: [],
+      });
       touch();
     },
     describe,

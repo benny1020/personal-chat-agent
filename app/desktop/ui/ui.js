@@ -46,6 +46,9 @@ function notice(text = "") {
   $("#notice").hidden = !text;
 }
 function controls() {
+  $("#profile span").textContent = state.organizer?.profile?.name || "쪽지";
+  $("#profile img").className =
+    "tone-" + (state.organizer?.profile?.color || "leaf");
   $("#send").disabled =
     !draft.value.trim() || working || state.busy || state.approvals.length > 0;
   $("#refresh").disabled = working;
@@ -95,7 +98,17 @@ function approval(item) {
   const display = item.display || detail;
   const siteAction = item.tool === "browser_act" && item.display;
   const lines = siteAction ? display.split("\n") : [];
-  card.append(element("h3", siteAction ? lines.shift() : item.title || titles[item.tool] || state.tools?.find(t=>t.id===item.tool)?.title || item.tool));
+  card.append(
+    element(
+      "h3",
+      siteAction
+        ? lines.shift()
+        : item.title ||
+            titles[item.tool] ||
+            state.tools?.find((t) => t.id === item.tool)?.title ||
+            item.tool,
+    ),
+  );
   const context = siteAction ? lines.join("\n") : display;
   if (context) card.append(element("p", context));
   if (siteAction && state.browser?.image) {
@@ -131,7 +144,9 @@ function showChat() {
     const suggestion = content.querySelector(".suggestions button");
     suggestion.dataset.prompt = live ? "booking" : "remember";
     suggestion.textContent = live ? "예약 맡기기" : "내 취향 기억하기";
-    content.querySelector(".welcome h2").textContent = live ? "무엇을 맡길까요?" : "무엇을 기억해 둘까요?";
+    content.querySelector(".welcome h2").textContent = live
+      ? "무엇을 맡길까요?"
+      : "무엇을 기억해 둘까요?";
     return;
   }
   let feed = content.querySelector(".feed");
@@ -221,7 +236,12 @@ function manageDialog(title, body, onConfirm, value, fieldLabel = "기억 내용
   if (value !== undefined) {
     input = element("textarea");
     input.value = value;
-    input.maxLength = fieldLabel === "분석할 글" ? 32768 : fieldLabel === "문서 내용" ? 12000 : 4000;
+    input.maxLength =
+      fieldLabel === "분석할 글"
+        ? 32768
+        : fieldLabel === "문서 내용"
+          ? 12000
+          : 4000;
     input.required = true;
     input.setAttribute("aria-label", fieldLabel);
     form.append(input);
@@ -368,7 +388,7 @@ function workBrowser(view) {
 }
 
 const expandedSettings = new Set();
-function setting(title, body, key=title) {
+function setting(title, body, key = title) {
   const row = element("details", "", "setting");
   const label = element("summary", title);
   row.open = expandedSettings.has(key);
@@ -383,14 +403,13 @@ function setting(title, body, key=title) {
 }
 function managePanel() {
   const panel = element("section", "", "panel management");
-  const clearChat =
-    button("대화 기록 지우기", "secondary", () =>
-      manageDialog(
-        "대화 기록 지우기",
-        "화면의 대화와 다음 답변에 쓰는 대화 문맥을 지웁니다. 보관함의 기억은 따로 관리합니다.",
-        () => perform("manage", { action: "clearChat" }),
-      ),
-    );
+  const clearChat = button("대화 기록 지우기", "secondary", () =>
+    manageDialog(
+      "대화 기록 지우기",
+      "화면의 대화와 다음 답변에 쓰는 대화 문맥을 지웁니다. 보관함의 기억은 따로 관리합니다.",
+      () => perform("manage", { action: "clearChat" }),
+    ),
+  );
   const reader = element("form", "", "panel management");
   reader.append(
     element(
@@ -417,7 +436,8 @@ function managePanel() {
       open.disabled = false;
     }
   };
-  if (state.browser) content.append(setting("작업 브라우저", workBrowser(state.browser)));
+  if (state.browser)
+    content.append(setting("작업 브라우저", workBrowser(state.browser)));
   content.append(setting("격리 브라우저", reader));
   clearChat.className = "clear-history";
   content.append(clearChat);
@@ -427,15 +447,24 @@ function managePanel() {
     panel.append(
       element("p", "로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요."),
     );
-  if(state.organizer) {
-    const row=element("label","","tool-row");
-    const select=element("select");select.setAttribute("aria-label","자율성");
-    for(const [id,name] of Object.entries({custom:"사용자 설정",low:"최소",balanced:"기본",high:"높음"})) {
-      const option=new Option(name,id,false,state.organizer.preset===id);
-      option.disabled=id==="custom";select.add(option);
+  if (state.organizer) {
+    const row = element("label", "", "tool-row");
+    const select = element("select");
+    select.setAttribute("aria-label", "자율성");
+    for (const [id, name] of Object.entries({
+      custom: "사용자 설정",
+      low: "최소",
+      balanced: "기본",
+      high: "높음",
+    })) {
+      const option = new Option(name, id, false, state.organizer.preset === id);
+      option.disabled = id === "custom";
+      select.add(option);
     }
-    select.onchange=()=>perform("manage",{action:"preset",level:select.value});
-    row.append(element("strong","자율성"),select);panel.append(row);
+    select.onchange = () =>
+      perform("manage", { action: "preset", level: select.value });
+    row.append(element("strong", "자율성"), select);
+    panel.append(row);
   }
   for (const tool of state.tools) {
     const row = element("label", "", "tool-row");
@@ -505,51 +534,154 @@ function managePanel() {
   clearChat.before(setting("최근 실행 기록", events));
 }
 function libraryRows(data) {
-  content.append(button("PDF 가져오기","secondary",async()=>{
-    const result=await window.notebook.importPDF(data.active);
-    if(result.error)notice(result.error);
-    if(result.state){state=result.state;showOther();}
-  }));
+  content.append(
+    button("PDF 가져오기", "secondary", async () => {
+      const result = await window.notebook.importPDF(data.active);
+      if (result.error) notice(result.error);
+      if (result.state) {
+        state = result.state;
+        showOther();
+      }
+    }),
+  );
   for (const job of data.jobs) {
     const row = element("article", "", "panel");
-    row.append(element("h3", job.title), element("p", new Date(job.at).toLocaleString("ko-KR") + " · " + (job.result || ({waiting:"대기 중", running:"확인 중", cancelled:"취소됨"}[job.status] || job.status))));
-    if (["waiting","running"].includes(job.status))
-      row.append(button("예약 작업 취소","secondary",()=>perform("manage",{action:"jobCancel",job:job.id})));
+    row.append(
+      element("h3", job.title),
+      element(
+        "p",
+        new Date(job.at).toLocaleString("ko-KR") +
+          " · " +
+          (job.result ||
+            { waiting: "대기 중", running: "확인 중", cancelled: "취소됨" }[
+              job.status
+            ] ||
+            job.status),
+      ),
+    );
+    if (["waiting", "running"].includes(job.status))
+      row.append(
+        button("예약 작업 취소", "secondary", () =>
+          perform("manage", { action: "jobCancel", job: job.id }),
+        ),
+      );
     content.append(row);
   }
   for (const item of data.items) {
     const box = element("div", "", "management");
-    box.append(element("p", item.body));
-    const actions = element("div","","actions");
-    if(!["receipt","pdf"].includes(item.kind)) {
-      const update=(body,status)=>perform("manage",{action:"itemUpdate",item:item.id,expected:item.updated,body,status});
-      actions.append(button("수정","secondary",()=>manageDialog(item.title,"내용을 수정해 주세요.",value=>update(value,item.status),item.body,"문서 내용")));
-      if(item.kind==="goal") actions.append(button(item.status==="done"?"다시 열기":"완료","secondary",()=>update(item.body,item.status==="done"?"open":"done")));
+    if (item.kind === "place") {
+      try {
+        const place = JSON.parse(item.body);
+        box.append(
+          element("p", place.reason),
+          button("지도에서 열기", "secondary", async () => {
+            const result = await window.notebook.openMap({
+              ...place,
+              name: item.title,
+            });
+            if (result.error) notice(result.error);
+          }),
+        );
+      } catch {
+        box.append(element("p", "저장한 위치를 읽을 수 없어요."));
+      }
+    } else box.append(element("p", item.body));
+    const actions = element("div", "", "actions");
+    if (!["receipt", "pdf", "place"].includes(item.kind)) {
+      const update = (body, status) =>
+        perform("manage", {
+          action: "itemUpdate",
+          item: item.id,
+          expected: item.updated,
+          body,
+          status,
+        });
+      actions.append(
+        button("수정", "secondary", () =>
+          manageDialog(
+            item.title,
+            "내용을 수정해 주세요.",
+            (value) => update(value, item.status),
+            item.body,
+            "문서 내용",
+          ),
+        ),
+      );
+      if (item.kind === "goal")
+        actions.append(
+          button(
+            item.status === "done" ? "다시 열기" : "완료",
+            "secondary",
+            () => update(item.body, item.status === "done" ? "open" : "done"),
+          ),
+        );
     }
-    actions.append(button("파일 저장","secondary",async()=>{
-      const result=item.kind==="pdf"?await window.notebook.downloadPDF(item.id):await window.notebook.exportText(item.title,item.body);
-      if(result?.error)notice(result.error);
-    }));
+    actions.append(
+      button("파일 저장", "secondary", async () => {
+        const result =
+          item.kind === "pdf"
+            ? await window.notebook.downloadPDF(item.id)
+            : await window.notebook.exportText(item.title, item.body);
+        if (result?.error) notice(result.error);
+      }),
+    );
     box.append(actions);
-    content.append(setting(item.title,box,"library-"+item.id));
+    content.append(setting(item.title, box, "library-" + item.id));
   }
 }
 function spaceChoices() {
-  const box=$("#space-choices");box.replaceChildren();
+  const box = $("#space-choices");
+  box.replaceChildren();
   if (!state.organizer) return;
-  for (const space of state.organizer.spaces) box.append(button((space.id===state.organizer.active?"✓ ":"")+space.title,"",()=>perform("manage",{action:"spaceOpen",space:space.id})));
-  box.append(button("새 대화 공간","",()=>manageDialog("새 대화 공간","공간 이름을 입력해 주세요.",title=>perform("manage",{action:"spaceCreate",title}),"","공간 이름")));
+  for (const space of state.organizer.spaces)
+    box.append(
+      button(
+        (space.id === state.organizer.active ? "✓ " : "") + space.title,
+        "",
+        () => perform("manage", { action: "spaceOpen", space: space.id }),
+      ),
+    );
+  box.append(
+    button("새 대화 공간", "", () =>
+      manageDialog(
+        "새 대화 공간",
+        "공간 이름을 입력해 주세요.",
+        (title) => perform("manage", { action: "spaceCreate", title }),
+        "",
+        "공간 이름",
+      ),
+    ),
+  );
 }
 function showOther() {
   if (tab === "discover") {
     section("둘러보기", "골라서 내 말로 바꿔 보세요.");
-    if(state.organizer) {
-      const data=state.organizer;
-      const box=element("div","","management");
-      box.append(button("제안 설정","secondary",()=>manageDialog("나에게 맞는 제안","진행 중인 목표를 바탕으로 하루에 한 번 제안해요.",preference=>perform("manage",{action:"feedConfig",preference}),data.feed||"","제안 기준")));
-      if(data.feed)box.append(button("제안 끄기","secondary",()=>perform("manage",{action:"feedConfig",preference:""})));
-      data.items.filter(i=>i.kind==="idea").slice(0,3).forEach(i=>box.append(element("p",i.body)));
-      content.append(setting("나에게 맞는 제안",box));
+    if (state.organizer) {
+      const data = state.organizer;
+      const box = element("div", "", "management");
+      box.append(
+        button("제안 설정", "secondary", () =>
+          manageDialog(
+            "나에게 맞는 제안",
+            "진행 중인 목표를 바탕으로 하루에 한 번 제안해요.",
+            (preference) =>
+              perform("manage", { action: "feedConfig", preference }),
+            data.feed || "",
+            "제안 기준",
+          ),
+        ),
+      );
+      if (data.feed)
+        box.append(
+          button("제안 끄기", "secondary", () =>
+            perform("manage", { action: "feedConfig", preference: "" }),
+          ),
+        );
+      data.items
+        .filter((i) => i.kind === "idea")
+        .slice(0, 3)
+        .forEach((i) => box.append(element("p", i.body)));
+      content.append(setting("나에게 맞는 제안", box));
     }
     for (const [key, title, description] of [
       ["remember", "내 취향 기억하기", "다음에도 기억해 뒀으면 하는 것"],
@@ -561,13 +693,19 @@ function showOther() {
     }
   } else if (tab === "archive") {
     section("보관함", "승인해서 저장한 메모 " + state.notes.length + "개");
-    if(state.organizer) libraryRows(state.organizer);
-    if (!state.notes.length && !state.organizer?.items.length && !state.organizer?.jobs.length)
+    if (state.organizer) libraryRows(state.organizer);
+    if (
+      !state.notes.length &&
+      !state.organizer?.items.length &&
+      !state.organizer?.jobs.length
+    )
       content.append(
         button("첫 메모 작성", "panel secondary", () => fill("remember")),
       );
     for (const note of state.notes) {
       const card = element("article", "", "panel note");
+      if (note.source === "google")
+        card.append(element("small", "Google에서 가져온 기억"));
       card.append(element("p", note.text));
       const actions = element("div", "", "actions");
       const base = { noteId: note.id, expected: note.text };
@@ -619,10 +757,192 @@ function showOther() {
         perform("connect", Number($("#port").value), token);
       });
     }
-    for(const person of state.contacts??[]) {
-      const box=element("div","","management");
-      box.append(element("p",person.shared.join("\n") || "공유한 시간이 없어요."),button("공유 시간 수정","secondary",()=>manageDialog(person.name,"시간대를 포함한 ISO 시각을 한 줄에 하나씩 입력해 주세요.",times=>perform("manage",{action:"shareTimes",contact:person.id,times}),person.shared.join("\n"),"공유 시간")),button("공유 해제","secondary",()=>perform("manage",{action:"shareTimes",contact:person.id,times:""})));
-      content.append(setting(person.name,box,"contact-"+person.id));
+    if (state.allowance) {
+      const a = state.allowance,
+        box = element("div", "", "management");
+      box.append(
+        element(
+          "p",
+          a.merchant +
+            " · " +
+            a.currency +
+            " 최소 통화 단위 · 매장 건별 한도 " +
+            a.max,
+        ),
+      );
+      if (a.rule)
+        box.append(
+          element(
+            "p",
+            "남은 예산 " +
+              a.rule.remaining +
+              " · " +
+              new Date(a.rule.expires).toLocaleString("ko-KR") +
+              "까지",
+          ),
+          button("자동 결제 중지", "secondary", () =>
+            perform("manage", { action: "spendRevoke" }),
+          ),
+        );
+      const form = element("form", "", "management"),
+        single = element("input"),
+        budget = element("input"),
+        expires = element("input");
+      single.type = budget.type = "number";
+      single.min = budget.min = "1";
+      single.max = String(a.max);
+      expires.type = "datetime-local";
+      for (const [input, title] of [
+        [single, "건별 한도"],
+        [budget, "총 예산"],
+        [expires, "만료 시각"],
+      ]) {
+        const label = element("label", title);
+        input.required = true;
+        label.append(input);
+        form.append(label);
+      }
+      const submit = element("button", "예산 위임", "secondary");
+      submit.type = "submit";
+      form.append(submit);
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const fields = {
+          action: "spendLimit",
+          perOrder: single.value,
+          budget: budget.value,
+          expires: new Date(expires.value).toISOString(),
+          merchant: a.merchant,
+          currency: a.currency,
+        };
+        manageDialog(
+          "자동 결제 위임",
+          a.merchant +
+            " · 건당 " +
+            single.value +
+            ", 총 " +
+            budget.value +
+            " (" +
+            a.currency +
+            " 최소 단위), " +
+            expires.value +
+            "까지 자동 결제합니다.",
+          () => perform("manage", fields),
+        );
+      };
+      box.append(form);
+      content.append(setting("자동 결제 예산", box));
+    }
+    if (
+      state.savedSites?.length ||
+      state.browser?.origin?.startsWith("https://")
+    ) {
+      const box = element("div", "", "management");
+      if (state.browser?.origin?.startsWith("https://")) {
+        const origin = state.browser.origin;
+        box.append(
+          button("현재 사이트 로그인 기억", "secondary", () =>
+            manageDialog(
+              "사이트 로그인 기억",
+              origin + "의 로그인 쿠키를 맥에 암호화해 보관할까요?",
+              () => perform("manage", { action: "sessionSave", origin }),
+            ),
+          ),
+        );
+      }
+      for (const origin of state.savedSites || [])
+        box.append(
+          button(origin + " 연결 지우기", "secondary", () =>
+            perform("manage", { action: "sessionForget", origin }),
+          ),
+        );
+      content.append(setting("기억한 사이트 로그인", box));
+    }
+    if (state.connections) {
+      const c = state.connections,
+        box = element("div", "", "management");
+      box.append(
+        element("p", c.model),
+        element("p", c.google ? "Google · 맥에서 설정됨" : "Google · 설정 전"),
+        element("p", c.shop || "결제 매장 · 설정 전"),
+      );
+      content.append(setting("연결 서비스", box));
+    }
+    if (state.organizer?.profile) {
+      const { name, color } = state.organizer.profile;
+      const room = element("div", "", "management"),
+        stage = element("div", "", "companion-room");
+      const avatar = element("img");
+      avatar.src = "avatar.png";
+      avatar.alt = name;
+      avatar.className = "tone-" + color;
+      stage.append(avatar);
+      stage.tabIndex = 0;
+      stage.setAttribute("aria-label", "비서의 방");
+      const palette = element("select");
+      palette.setAttribute("aria-label", "캐릭터 색");
+      for (const [id, label] of [
+        ["leaf", "풀잎"],
+        ["berry", "산딸기"],
+        ["sky", "하늘"],
+      ])
+        palette.add(new Option(label, id, false, color === id));
+      palette.onchange = () =>
+        perform("manage", { action: "profile", name, color: palette.value });
+      room.append(
+        stage,
+        palette,
+        button("이름 바꾸기", "secondary", () =>
+          manageDialog(
+            "비서 이름",
+            "대화에서 부를 이름을 입력해 주세요.",
+            (value) =>
+              perform("manage", { action: "profile", name: value, color }),
+            name,
+            "비서 이름",
+          ),
+        ),
+      );
+      content.append(setting("비서의 방", room));
+      const privacy = element("div", "", "management");
+      privacy.append(
+        button("Google 자료와 관련 기억 지우기", "secondary", () =>
+          manageDialog(
+            "Google에서 가져온 자료 지우기",
+            "관련 문서·기억과 대화, Google 예약 작업을 지웁니다.",
+            () => perform("manage", { action: "forgetGoogle" }),
+          ),
+        ),
+      );
+      content.append(setting("계정에서 가져온 기억", privacy));
+    }
+    for (const person of state.contacts ?? []) {
+      const box = element("div", "", "management");
+      box.append(
+        element("p", person.shared.join("\n") || "공유한 시간이 없어요."),
+        button("공유 시간 수정", "secondary", () =>
+          manageDialog(
+            person.name,
+            "시간대를 포함한 ISO 시각을 한 줄에 하나씩 입력해 주세요.",
+            (times) =>
+              perform("manage", {
+                action: "shareTimes",
+                contact: person.id,
+                times,
+              }),
+            person.shared.join("\n"),
+            "공유 시간",
+          ),
+        ),
+        button("공유 해제", "secondary", () =>
+          perform("manage", {
+            action: "shareTimes",
+            contact: person.id,
+            times: "",
+          }),
+        ),
+      );
+      content.append(setting(person.name, box, "contact-" + person.id));
     }
     managePanel();
   }
@@ -708,7 +1028,8 @@ async function perform(action, ...args) {
           JSON.stringify([old.tools, old.activity]) !==
             JSON.stringify([state.tools, state.activity]))) ||
       ((tab === "archive" || tab === "discover") &&
-        JSON.stringify([old.notes,old.organizer]) !== JSON.stringify([state.notes,state.organizer]))
+        JSON.stringify([old.notes, old.organizer]) !==
+          JSON.stringify([state.notes, state.organizer]))
     )
       showOther();
     controls();
@@ -777,8 +1098,11 @@ setInterval(async () => {
       scrollToLatest = nearEnd();
       showChat();
     } else if (
-      ((tab === "archive" || tab === "discover") && JSON.stringify([previous.notes,previous.organizer]) !== JSON.stringify([next.notes,next.organizer])) ||
-      (tab === "settings" && !content.contains(document.activeElement) &&
+      ((tab === "archive" || tab === "discover") &&
+        JSON.stringify([previous.notes, previous.organizer]) !==
+          JSON.stringify([next.notes, next.organizer])) ||
+      (tab === "settings" &&
+        !content.contains(document.activeElement) &&
         (previous.browser?.stamp !== next.browser?.stamp ||
           JSON.stringify(previous.activity) !== JSON.stringify(next.activity) ||
           JSON.stringify(previous.tools) !== JSON.stringify(next.tools)))
