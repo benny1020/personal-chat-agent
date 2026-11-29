@@ -49,3 +49,5 @@ console.log(state.messages, state.approvals);
 ## 작업 브라우저
 
 샌드박스에 연결한 앱은 `state.browser`에서 활성 상태, 화면 버전, 사이트 주소, 조작 가능한 항목과 JPEG 미리보기를 읽을 수 있다. `chat.manage({action:'browserOpen', url})`로 열고, 화면에 표시된 `stamp`와 대상의 `ref`를 `browserAct`에 함께 전달한다. 허용 동작은 click, fill, select, check, uncheck다. 사용자가 명시적으로 누른 조작 한 건에 요청 UUID 하나를 사용한다. `browserRead`는 최근 화면을 갱신하고 `browserClose`는 작업을 끝낸다. `BrowserView`, `BrowserControl` 타입을 함께 제공한다.
+
+브라우저 작업의 진행 문구가 필요하면 `send`나 `decide`의 옵션으로 `onActivity(label)`를 등록한다. 맥 호스트가 실제 실행을 시작할 때 한 줄을 보내며, 대화 본문과 별도로 표시할 수 있다.
