@@ -17,6 +17,7 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY,space TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,status TEXT NOT NULL,updated TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,space TEXT NOT NULL,title TEXT NOT NULL,at INTEGER NOT NULL,url TEXT,phrase TEXT,until_at INTEGER,status TEXT NOT NULL,last_result TEXT);
     CREATE TABLE IF NOT EXISTS feeds(space TEXT PRIMARY KEY,preference TEXT NOT NULL,next_at INTEGER NOT NULL,revision TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS google_items(id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,bytes BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS peer_receipts(contact TEXT,id TEXT,hash TEXT,reply TEXT,PRIMARY KEY(contact,id));
     CREATE TABLE IF NOT EXISTS peer_times(contact TEXT,time INTEGER,PRIMARY KEY(contact,time));
@@ -47,7 +48,7 @@ export function openOrganizer(db) {
   }
   function list() {
     return {
-      active:active(),feed:sql("SELECT preference FROM feeds WHERE space=?").get(active())?.preference ?? "",spaces:sql("SELECT id,title FROM spaces ORDER BY rowid").all(),
+      profile:JSON.parse(sql("SELECT value FROM preferences WHERE key='profile'").get()?.value ?? '{"name":"쪽지","color":"leaf"}'),active:active(),feed:sql("SELECT preference FROM feeds WHERE space=?").get(active())?.preference ?? "",spaces:sql("SELECT id,title FROM spaces ORDER BY rowid").all(),
       preset:sql("SELECT value FROM preferences WHERE key='preset'").get()?.value ?? "custom",
       items:sql("SELECT id,kind,title,body,status,updated FROM library WHERE space=? ORDER BY updated DESC LIMIT 100").all(active()),
       jobs:sql("SELECT id,title,at,status,last_result AS result FROM jobs WHERE space=? ORDER BY at DESC LIMIT 100").all(active()),
@@ -69,11 +70,14 @@ export function openOrganizer(db) {
       const due=sql("SELECT f.* FROM feeds f WHERE preference<>'' AND next_at<=? AND EXISTS(SELECT 1 FROM library l WHERE l.space=f.space AND kind='goal' AND status='open') ORDER BY next_at LIMIT 1").get(now);
       if(!due)return;
       sql("UPDATE feeds SET next_at=? WHERE space=?").run(now+600000,due.space);
-      return {...due,goals:sql("SELECT title,substr(body,1,1200) AS notes FROM library WHERE space=? AND kind='goal' AND status='open' ORDER BY updated DESC LIMIT 8").all(due.space)};
+      return {...due,goals:sql("SELECT id,title,substr(body,1,1200) AS notes FROM library WHERE space=? AND kind='goal' AND status='open' ORDER BY updated DESC LIMIT 8").all(due.space)};
     },
     saveIdea(due,text) {
       if(!sql("UPDATE feeds SET next_at=? WHERE space=? AND revision=? AND preference<>''").run(Date.now()+86400000,due.space,due.revision).changes)return false;
-      addItem({kind:"idea",title:"오늘의 제안",body:text.slice(0,4000)},due.space);return true;
+      if(due.goals.some(g=>!sql("SELECT 1 FROM library WHERE id=? AND status='open'").get(g.id)))return false;
+      const item=addItem({kind:"idea",title:"오늘의 제안",body:text.slice(0,4000)},due.space);
+      if(due.goals.some(g=>sql("SELECT 1 FROM google_items WHERE id=?").get(g.id)))sql("INSERT OR IGNORE INTO google_items VALUES(?)").run(item.id);
+      return true;
     },
     delayFeed(due){sql("UPDATE feeds SET next_at=? WHERE space=? AND revision=?").run(Date.now()+3600000,due.space,due.revision);},
     device:()=>sql("SELECT value FROM preferences WHERE key='phoneDevice'").get()?.value,
@@ -83,17 +87,17 @@ export function openOrganizer(db) {
       sql("INSERT INTO jobs(id,space,title,at,until_at,status,tool,arguments) VALUES(?,?,?,?,?,'waiting',?,?)").run(id,active(),title,start,end,tool,JSON.stringify(args));
       return {id,at,expires};
     },
-    saveFile(title,bytes) {
+    saveFile(title,bytes,space=active()) {
       if(bytes.length>8*1024*1024)throw Error("8MB 이하 PDF를 선택해 주세요.");
       db.exec("SAVEPOINT save_pdf");
       try {
-        const result=addItem({kind:"pdf",title,body:"PDF 문서"});
+        const result=addItem({kind:"pdf",title,body:"PDF 문서"},space);
         sql("INSERT INTO files VALUES(?,?)").run(result.id,bytes);
         db.exec("RELEASE save_pdf");return result;
       } catch(e){db.exec("ROLLBACK TO save_pdf; RELEASE save_pdf");throw e;}
     },
-    file(id) {
-      const file=sql("SELECT l.title,f.bytes FROM library l JOIN files f ON l.id=f.id WHERE l.space=? AND l.id=?").get(active(),id);
+    file(id,space=active()) {
+      const file=sql("SELECT l.title,f.bytes FROM library l JOIN files f ON l.id=f.id WHERE l.space=? AND l.id=?").get(space,id);
       if(!file)throw Error("현재 공간에서 파일을 찾을 수 없어요.");
       return file;
     },
@@ -107,7 +111,7 @@ export function openOrganizer(db) {
       } else if(body.action==="jobCancel"){
         if(!sql("UPDATE jobs SET status='cancelled' WHERE id=? AND space=? AND (status='waiting' OR (status='running' AND tool IS NULL))").run(body.job,active()).changes) throw Error("이미 끝난 작업이에요.");
       } else if(body.action==="itemUpdate"){
-        if(!sql("UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf')").run(body.body,body.status,new Date().toISOString(),body.item,active(),body.expected).changes) throw Error("다른 기기의 변경 내용을 먼저 확인해 주세요.");
+        if(!sql("UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf','place')").run(body.body,body.status,new Date().toISOString(),body.item,active(),body.expected).changes) throw Error("다른 기기의 변경 내용을 먼저 확인해 주세요.");
       }
     },
     due(now) {

@@ -1,3 +1,4 @@
+import { placeCatalog } from "./places.mjs";
 import { peerSpec } from "./peers.mjs";
 import { pdfCatalog } from "./documents.mjs";
 import { openOrganizer, organizeTool } from "./organizer.mjs";
@@ -5,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 
 export const catalog = [
-  ...pdfCatalog,peerSpec,
+  ...pdfCatalog,...placeCatalog,peerSpec,
   {id:"schedule_action",title:"나중에 실행",scope:"승인한 계정 작업을 정해진 시간에 실행",initial:"ask",mustConfirm:true},
   ...organizeTool.map(t=>({id:t.name,title:t.title,scope:t.description,initial:t.initial})),
   {
@@ -96,6 +97,10 @@ export function openStore(path = ":memory:", extensions = []) {
       db.exec("ALTER TABLE notes ADD COLUMN source TEXT DEFAULT 'legacy'");
   });
   const organizer = openOrganizer(db);
+  for (const table of ["entries","turns"]) {
+    if (!sql("PRAGMA table_info("+table+")").all().some(c=>c.name==="from_google"))
+      db.exec("ALTER TABLE "+table+" ADD COLUMN from_google INTEGER NOT NULL DEFAULT 0");
+  }
   const mode = (name) =>
     sql("SELECT mode FROM policies WHERE id=?").get(name)?.mode ??
     registered.find((x) => x.id === name)?.initial ??
@@ -111,8 +116,8 @@ export function openStore(path = ":memory:", extensions = []) {
       "DELETE FROM audit WHERE rowid NOT IN (SELECT rowid FROM audit ORDER BY rowid DESC LIMIT 500)",
     );
   }
-  function entry(role, text, space=organizer.active()) {
-    sql("INSERT INTO entries(id,role,text,space) VALUES(?,?,?,?)").run(randomUUID(),role,text,space);
+  function entry(role, text, space=organizer.active(), fromGoogle=false) {
+    sql("INSERT INTO entries(id,role,text,space,from_google) VALUES(?,?,?,?,?)").run(randomUUID(),role,text,space,Number(fromGoogle));
     sql("DELETE FROM entries WHERE space=? AND rowid NOT IN (SELECT rowid FROM entries WHERE space=? ORDER BY rowid DESC LIMIT 200)").run(space,space);
   }
   if (sql("SELECT phase FROM runtime").get())
@@ -150,7 +155,7 @@ export function openStore(path = ":memory:", extensions = []) {
     },
     policy(name, value) {
       if (registered.find(t=>t.id===name)?.mustConfirm && value === "auto")
-        throw Error("사용자가 입력을 마친 뒤에 재개할 수 있어요.");
+        throw Error("이 작업은 건별 승인이 필요해요.");
       if (
         !registered.some((tool) => tool.id === name) ||
         !["off", "ask", "auto"].includes(value)
@@ -171,10 +176,17 @@ export function openStore(path = ":memory:", extensions = []) {
           { role: "user", content: question },
           { role: "assistant", content: answer },
         ]),
-    finish(question, answer) {
-      sql("INSERT INTO turns(question,answer,space) VALUES(?,?,?)").run(
+    historyUsesGoogle: () => Boolean(sql("SELECT 1 FROM turns WHERE space=? AND from_google=1 LIMIT 1").get(organizer.active())),
+    googleItem: id=>Boolean(sql("SELECT 1 FROM google_items WHERE id=?").get(id)),
+    tagGoogle(id){sql("INSERT OR IGNORE INTO google_items VALUES(?)").run(id);},
+    forgetGoogle(){
+      db.exec("DELETE FROM notes WHERE source='google'; DELETE FROM entries WHERE from_google=1; DELETE FROM turns WHERE from_google=1; DELETE FROM files WHERE id IN (SELECT id FROM google_items); DELETE FROM library WHERE id IN (SELECT id FROM google_items); DELETE FROM jobs WHERE id IN (SELECT id FROM google_items) OR tool IN ('mail_send','calendar_add'); DELETE FROM google_items");
+      event("memory","google_forgotten");
+    },
+    finish(question, answer, fromGoogle=false) {
+      sql("INSERT INTO turns(question,answer,space,from_google) VALUES(?,?,?,?)").run(
         question.slice(0, 2000),
-        answer.slice(0, 2000),organizer.active(),
+        answer.slice(0, 2000),organizer.active(),Number(fromGoogle),
       );
       sql("DELETE FROM turns WHERE space=? AND rowid NOT IN (SELECT rowid FROM turns WHERE space=? ORDER BY rowid DESC LIMIT 12)").run(organizer.active(),organizer.active());
     },
@@ -204,14 +216,14 @@ export function openStore(path = ":memory:", extensions = []) {
       ).all(),
     search: (query = "") =>
       sql(
-        "SELECT id,text FROM notes WHERE instr(lower(text), lower(?)) > 0 ORDER BY rowid DESC LIMIT 20",
+        "SELECT id,text,source FROM notes WHERE instr(lower(text), lower(?)) > 0 ORDER BY rowid DESC LIMIT 20",
       ).all(query),
-    save(text) {
+    save(text,source="chat") {
       const id = randomUUID();
       sql("INSERT INTO notes(id,text,source,updatedAt) VALUES(?,?,?,?)").run(
         id,
         text,
-        "chat",
+        source,
         new Date().toISOString(),
       );
       return { id, text };

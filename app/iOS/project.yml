@@ -12,6 +12,8 @@ targets:
         TARGETED_DEVICE_FAMILY: 1
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: 음성으로 메시지를 입력할 때 마이크를 사용합니다.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: 사용자가 말한 한국어를 아이폰에서 글로 변환합니다.
         INFOPLIST_KEY_CFBundleDisplayName: 쪽지
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

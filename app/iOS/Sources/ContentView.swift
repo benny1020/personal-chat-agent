@@ -26,6 +26,8 @@ struct ContentView: View {
     @State private var showBrowser = false
     @State private var showSandbox = false
     @State private var showActivity = false
+    @State private var showingVoice = false
+    @State private var forgetGoogle = false
     @State private var clearChat = false
     @State private var sampleText = ""
     @State private var quickActions = false
@@ -77,6 +79,7 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { panel == .connection }, set: { if !$0 { panel = nil } })) {
             ConnectionSheet(book: book)
         }
+        .sheet(isPresented:$showingVoice){ VoicePanel(book:book,draft:$draft) }
         .sheet(item: $handoff) { BrowserControlSheet(book: book, permission: $0) }
         .sheet(item: $editNote) { note in MemoryEditor(book:book, note:note) }
         .confirmationDialog("대화 기록을 지울까요?", isPresented:$clearChat, titleVisibility:.visible) {
@@ -100,7 +103,7 @@ struct ContentView: View {
             Button { typing = false; shelf = .me } label: {
                 HStack(spacing: 5) {
                     Companion().frame(width: 31, height: 31)
-                    Text("쪽지").font(.subheadline.weight(.semibold))
+                    Text(book.state.organizer?.profile?.name ?? "쪽지").font(.subheadline.weight(.semibold))
                 }.frame(minHeight: 44)
             }.accessibilityLabel("쪽지 프로필")
             HStack {
@@ -209,6 +212,7 @@ struct ContentView: View {
                 Image(systemName: "plus").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("대화 도구")
                 .confirmationDialog("대화 도구", isPresented: $quickActions) {
+                    Button("음성으로 대화") { showingVoice=true }
                     Button("내 취향 기억하기") { fill(remember) }
                     Button("저장한 메모 꺼내기") { fill(recall) }
                     Button("맥 연결") { panel = .connection }
@@ -365,6 +369,8 @@ struct ContentView: View {
                         }
                     }
                 }
+                if let profile=book.state.organizer?.profile {ProfilePanel(book:book,profile:profile)}
+                if !book.demo { DisclosureGroup("계정에서 가져온 기억") {Button("Google 자료와 관련 기억 지우기",role:.destructive){forgetGoogle=true}}.confirmationDialog("Google에서 가져온 문서·기억과 관련 대화를 지울까요?",isPresented:$forgetGoogle){Button("지우기",role:.destructive){Task {_ = await book.manage(["action":"forgetGoogle"])}}} }
                 ForEach(book.state.contacts ?? []) { contact in ContactRow(book:book,contact:contact) }
                 management
             }.padding(23)

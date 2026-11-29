@@ -9,6 +9,7 @@ struct ScheduledItem: Codable, Identifiable { let id, title, status: String; let
 struct PeerContact: Codable, Identifiable {let id,name:String;let shared:[String]}
 struct Organizer: Codable {
     let active, preset: String
+    var profile: AssistantProfile?
     var feed:String?
     let spaces: [SpaceInfo]
     let items: [LibraryItem]
@@ -79,13 +80,14 @@ private struct LibraryEditor: View {
         NavigationStack {
             VStack {
                 if item.kind == "pdf" { if let pdf {PDFPreview(data:pdf)} else {ProgressView()} }
+                else if item.kind == "place", let place = try? JSONDecoder().decode(SavedPlace.self,from:Data(item.body.utf8)) {PlacePreview(title:item.title,place:place)}
                 else if item.kind == "receipt" { ScrollView { Text(draft).textSelection(.enabled) } }
                 else { TextEditor(text:$draft) }
                 if item.kind == "goal" { Toggle("완료",isOn:$done) }
                 HStack {
                     Button("파일 저장") { if item.kind=="pdf" {pdfExport=true} else {export=true} }.disabled(item.kind=="pdf" && pdf==nil)
                     Spacer()
-                    if !["receipt","pdf"].contains(item.kind) {
+                    if !["receipt","pdf","place"].contains(item.kind) {
                         Button("변경 저장") { Task {
                             if await book.manage(["action":"itemUpdate","item":item.id,"expected":item.updated,"body":draft,"status":done ? "done":"open"]) { dismiss() }
                         }}

@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import { PDFDocument } from "pdf-lib";
+import { openStore } from "../app/mac/store.mjs";
+import { documentTools, validatePDF } from "../app/mac/documents.mjs";
+import { squareTools } from "../app/mac/square-tools.mjs";
+import { googleTools } from "../app/mac/google-tools.mjs";
+import { peerDirectory } from "../app/mac/peers.mjs";
+import { createService } from "../app/mac/service.mjs";
+
+const registry = defs => Object.fromEntries(defs.map(d => [d.name, args => d.run(d.parameters.parse(args))]));
+const after = ms => new Date(Date.now()+ms).toISOString();
+const json = body => Response.json(body);
+test("reservations, price changes, owned orders, stable payment IDs and refunds follow the seller contract", async () => {
+  const config={token:"demo",location:"here",customer:"me",merchant:"shop",currency:"USD",limit:5000,source:"fixture-token",signingKey:"test",services:[{name:"cut",staff:"staff",variation:"v"}]};
+  const cash=amount=>({amount,currency:"USD"});
+  const order={id:"order",version:1,state:"OPEN",customer_id:"me",location_id:"here",total_money:cash(1000),line_items:[{name:"gift",quantity:"1",total_money:cash(1000)}]};
+  const start=after(86400000),booking={id:"b",status:"ACCEPTED",start_at:start,version:2,location_id:"here",customer_id:"me"};
+  const writes=[];
+  const tools=registry(squareTools(config,async(url,opts)=>{
+    assert.ok(url.startsWith("https://connect.squareupsandbox.com/v2/"));
+    const path=new URL(url).pathname.slice(4),data=opts.body&&JSON.parse(opts.body);
+    if(data)writes.push({path,data});
+    if(path==="bookings/availability/search")return json({availabilities:[{start_at:start,appointment_segments:[{service_variation_version:1}]}]});
+    if(path==="bookings"||path==="bookings/b")return json({booking});
+    if(path==="bookings/b/cancel")return json({booking:{...booking,status:"CANCELLED_BY_CUSTOMER"}});
+    if(path==="orders/order")return json({order});
+    if(path==="payments"||path==="payments/p")return json({payment:{id:"p",order_id:"order",customer_id:"me",location_id:"here",amount_money:cash(1000),status:"COMPLETED"}});
+    if(path==="refunds")return json({refund:{id:"r",status:"PENDING"}});
+    throw Error("unexpected "+path);
+  }));
+  assert.equal((await tools.booking_slots({service:"cut",from:start,to:after(172800000)}))[0].start,start);
+  assert.equal((await tools.booking_create({service:"cut",start,version:1})).id,"b");
+  assert.equal((await tools.booking_status({booking:"b"})).version,2);
+  await assert.rejects(tools.booking_cancel({booking:"b",start,version:1}));
+  assert.match((await tools.booking_cancel({booking:"b",start,version:2})).status,/CANCELLED/);
+  const q=(await tools.checkout_quote({order:"order"})).quote;
+  order.version++;
+  await assert.rejects(tools.checkout_pay({quote:q}));
+  await assert.rejects(tools.checkout_pay({quote:q+"x"}));
+  const fresh=(await tools.checkout_quote({order:"order"})).quote;
+  await tools.checkout_pay({quote:fresh});await tools.checkout_pay({quote:fresh});
+  const charges=writes.filter(x=>x.path==="payments");
+  assert.equal(charges.length,2);
+  assert.equal(charges[0].data.idempotency_key,charges[1].data.idempotency_key);
+  assert.equal(charges[0].data.amount_money.amount,1000);
+  await assert.rejects(tools.payment_refund({payment:"p",order:"else",amount:100,reason:"return"}));
+  assert.equal((await tools.payment_refund({payment:"p",order:"order",amount:100,reason:"return"})).refund,"r");
+  order.total_money.amount=5001;await assert.rejects(tools.checkout_quote({order:"order"}));
+  order.customer_id="someone";await assert.rejects(tools.order_status({order:"order"}));
+});
+
+test("PDF fields, files and feed revisions stay inside their space",async t=>{
+  const db=openStore();t.after(()=>db.close());const lib=db.organizer;
+  const pdf=await PDFDocument.create(),page=pdf.addPage(),field=pdf.getForm().createTextField("name");
+  field.addToPage(page);const input=Buffer.from(await pdf.save());
+  await validatePDF(input);await assert.rejects(validatePDF(Buffer.from("invalid")));
+  const original=lib.saveFile("신청",input);
+  const tools=registry(documentTools(lib));
+  assert.equal((await tools.pdf_fields({file:original.id}))[0].name,"name");
+  const text=process.platform==="darwin"?"홍길동":"Test Name";
+  const copy=await tools.pdf_fill({file:original.id,title:"Completed",fields:[{name:"name",value:text}]});
+  assert.equal((await PDFDocument.load(lib.file(copy.id).bytes)).getForm().getTextField("name").getText(),text);
+  assert.equal((await PDFDocument.load(lib.file(original.id).bytes)).getForm().getTextField("name").getText(),undefined);
+  lib.addItem({kind:"goal",title:"주말",body:"산책"});lib.configureFeed("주말 준비");
+  const work=lib.nextFeed(Date.now());assert.equal(work.goals.length,1);
+  lib.configureFeed("");assert.equal(lib.saveIdea(work,"old suggestion"),false);
+  lib.manage({action:"spaceCreate",title:"새 공간"});
+  assert.throws(()=>lib.file(copy.id));assert.deepEqual(lib.find({query:""}),[]);assert.equal(lib.nextFeed(Date.now()),undefined);
+});
+
+test("timed external writes survive shutdown without a double execution", async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"jjokji-test-"));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const path=join(dir,"test.sqlite");let db=openStore(path);
+  db.organizer.scheduleAction({tool:"mail_send",at:after(5000),expires:after(30000),args:{to:"fixture@example.com"},title:"편지"});
+  const claimed=db.organizer.due(Date.now()+7000);assert.equal(claimed.tool,"mail_send");db.close();db=openStore(path);t.after(()=>db.close());
+  assert.equal(db.organizer.list().jobs[0].status,"uncertain");
+  assert.equal(db.organizer.due(Date.now()+9000),undefined);
+});
+
+test("two assistants exchange only explicitly shared times and reject a different peer or replay",async t=>{
+  const receiver=openStore(),sender=openStore();t.after(()=>{receiver.close();sender.close()});
+  const key="test-peer-key".repeat(4),owner="main-owner-token".repeat(3);
+  const server=createService({store:receiver,token:owner,peers:[{id:"friend",name:"친구",key,url:"https://example.com/peer/self"}]}).listen(0,"127.0.0.1");await once(server,"listening");
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const url="http://127.0.0.1:"+server.address().port+"/peer/friend";
+  const peer=peerDirectory([{id:"other",name:"상대",key,url}],sender,owner);
+  const time=after(86400000);receiver.organizer.shareTimes("friend",[time]);
+  const args={id:randomUUID(),title:"산책",contact:"other",slots:[time]};
+  assert.deepEqual(await peer.tool.run(args),{id:args.id,selected:time});
+  assert.equal((await peer.tool.run(args)).selected,time);
+  await assert.rejects(peer.tool.run({...args,title:"다른 약속"}));
+  assert.deepEqual(receiver.organizer.share("friend"),[]);
+  assert.equal(receiver.organizer.list().items.length,1);
+  assert.equal((await fetch(url.replace("/peer/friend","/state"),{headers:{authorization:"Bearer "+key}})).status,401);
+  receiver.policy("peer_meet","off");await assert.rejects(peer.tool.run({...args,id:randomUUID()}));
+});

@@ -1,3 +1,4 @@
+import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
 import { peerDirectory } from "./peers.mjs";
 import { fileLimit,documentTools,validatePDF } from "./documents.mjs";
@@ -37,6 +38,8 @@ const receiptFields = z.object({
   evidence: z.string().trim().min(3).max(450),
 });
 const manage = z.discriminatedUnion("action", [
+  z.object({id:z.uuid(),action:z.literal("profile"),name:z.string().trim().min(1).max(28),color:z.enum(["leaf","berry","sky"])}),
+  z.object({id:z.uuid(),action:z.literal("forgetGoogle")}),
   z.object({id:z.uuid(),action:z.literal("feedConfig"),preference:z.string().trim().max(500)}),
   z.object({id:z.uuid(),action:z.literal("shareTimes"),contact:z.string().max(64),times:z.string().max(1500)}),
   z.object({id:z.uuid(),action:z.literal("phoneAlerts"),device:z.string().regex(/^(?:[a-f0-9]{64,200})?$/)}),
@@ -88,6 +91,7 @@ export function createService({
   const authorization = Buffer.from("Bearer " + token);
   const store = suppliedStore ?? openStore();
   notes ??= store;
+  let googleContext=false;
   const directory=peerDirectory(peers,store,token);
   let revision = 0;
   let userLinks = [],
@@ -193,7 +197,7 @@ export function createService({
       name: "save_note",
       description: "사용자가 기억해 달라고 한 메모 한 개를 보관함에 저장한다.",
       parameters: z.object({ text: z.string().trim().min(1).max(4000) }),
-      run: ({ text }) => notes.save(text),
+      run: ({ text }) => notes.save(text,googleContext?"google":"chat"),
     },
     {
       name: "analyze_text",
@@ -208,7 +212,7 @@ export function createService({
       summary:input=>{const {def,detail}=scheduledAction(input);return [def.title,input.at+" ~ "+input.expires,detail].join("\n");},
       run:input=>{const {def,args}=scheduledAction(input);return store.organizer.scheduleAction({...input,args,title:def.title});}},
     ...(peers.length?[directory.tool]:[]),
-    ...documentTools(store.organizer),
+    ...documentTools(store.organizer),...placeTools(store.organizer),
     ...organizeTool.map(def=>({...def,run:args=>{
       if(def.name==="schedule_task" && args.url && ![...userLinks,...browser.sites].includes(args.url))
         throw Error("감시할 주소를 대화에 넣어 주세요.");
@@ -223,7 +227,15 @@ export function createService({
     }
     store.event(def.name, "started");
     try {
-      const result = await def.run(args, owner);
+      const result = await def.run(args, owner, {files:store.organizer,space:store.organizer.active()});
+      if (/^(mail_|drive_|calendar_)/.test(def.name)) googleContext=true;
+      if (["list_notes","library_find"].includes(def.name) && Array.isArray(result) && result.some(row=>row.source==="google" || store.googleItem(row.id))) googleContext=true;
+      if (args.file && store.googleItem(args.file)) googleContext=true;
+      if (googleContext && result?.id && ["place_save","mail_import_pdf","pdf_fill","library_write","schedule_task","schedule_action"].includes(def.name)) store.tagGoogle(result.id);
+      if (def.mustConfirm && /^(order_|booking_|payment_|checkout_pay|calendar_add|mail_send)/.test(def.name)){
+        const item=store.organizer.addItem({kind:"receipt",title:def.title,body:JSON.stringify(result,null,2)});
+        if(googleContext)store.tagGoogle(item.id);
+      }
       store.event(def.name, "done");
       return result;
     } catch (error) {
@@ -486,7 +498,9 @@ export function createService({
           });
         } else
           store.transaction(() => {
-            if(body.action==="feedConfig")store.organizer.configureFeed(body.preference);
+            if(body.action==="profile")store.organizer.set("profile",JSON.stringify({name:body.name,color:body.color}));
+            else if(body.action==="forgetGoogle")store.forgetGoogle();
+            else if(body.action==="feedConfig")store.organizer.configureFeed(body.preference);
             else if(body.action==="shareTimes"){
               if(!directory.list().some(p=>p.id===body.contact))throw Error("등록된 연락처를 확인해 주세요.");
               const times=body.times.split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
@@ -512,6 +526,7 @@ export function createService({
         });
         let result;
         if (req.url === "/messages") {
+          googleContext=store.historyUsesGoogle();
           question = body.text;
           userLinks = linksInMessage(question);
           browserUsed = false;
@@ -586,8 +601,8 @@ export function createService({
           for (const item of approvals)
             if (!old.has(item.id)) store.event(item.tool, "requested");
           if (result.status === "answered") {
-            store.entry("assistant", result.text);
-            store.finish(question, result.text);
+            store.entry("assistant", result.text,store.organizer.active(),googleContext);
+            store.finish(question, result.text,googleContext);
             chat = undefined;
             question = undefined;
           }
@@ -627,7 +642,7 @@ export function createService({
   const stopWatches=startWatches(store,browserOptions,()=>revision++,sendNotice,async job=>{
     if(store.mode("schedule_action")==="off") throw Error("예약 실행 권한이 꺼져 있어요.");
     const {def,args}=scheduledAction({tool:job.tool,arguments:job.arguments});
-    return def.run(args);
+    return def.run(args,false,{files:store.organizer,space:job.space});
   });
   server.once("close", () => { stopFeed(); void stopWatches(); void browser.close(); });
   if (!suppliedStore) server.once("close", () => store.close());

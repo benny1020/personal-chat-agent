@@ -7,6 +7,7 @@ import { googleAccess } from "./google-account.mjs";
 import { googleTools } from "./google-tools.mjs";
 import { appleNotifier } from "./notifications.mjs";
 import { squareTools } from "./square-tools.mjs";
+import { personalPlanModel } from "./chatgpt-model.mjs";
 import OpenAI from "openai";
 import { OpenAIResponsesModel } from "@personal-assistant/chat-agent";
 
@@ -18,7 +19,7 @@ mkdirSync(directory, { recursive: true, mode: 0o700 });
 const path = join(directory, "notes.sqlite");
 const token = process.env.CHAT_APP_TOKEN || randomBytes(32).toString("hex");
 const model =
-  apiKey && modelName
+  process.env.JJOKJI_MODEL_AUTH==="chatgpt" && modelName ? personalPlanModel(modelName) : apiKey && modelName
     ? new OpenAIResponsesModel(new OpenAI({ apiKey }), modelName)
     : undefined;
 const sites = JSON.parse(process.env.JJOKJI_BROWSER_SITES || "[]");
@@ -33,7 +34,7 @@ const server = createChatHost({
     ...(process.env.JJOKJI_SQUARE_TOKEN ? squareTools({
       token:process.env.JJOKJI_SQUARE_TOKEN,location:process.env.JJOKJI_SQUARE_LOCATION,customer:process.env.JJOKJI_SQUARE_CUSTOMER,
       merchant:process.env.JJOKJI_SQUARE_MERCHANT,currency:process.env.JJOKJI_SQUARE_CURRENCY,limit:Number(process.env.JJOKJI_SQUARE_LIMIT),
-      source:process.env.JJOKJI_SQUARE_SOURCE,services:JSON.parse(process.env.JJOKJI_SQUARE_SERVICES || "[]"),production:process.env.JJOKJI_SQUARE_ENV==="production",signingKey:token,
+      source:process.env.JJOKJI_SQUARE_SOURCE,products:JSON.parse(process.env.JJOKJI_SQUARE_PRODUCTS||"[]"),services:JSON.parse(process.env.JJOKJI_SQUARE_SERVICES || "[]"),production:process.env.JJOKJI_SQUARE_ENV==="production",signingKey:token,
     }) : []),
   ],
   browser: { sites },

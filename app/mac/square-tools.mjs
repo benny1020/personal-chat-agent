@@ -57,6 +57,28 @@ export function squareTools(config,transport=fetch) {
     return {id:p.id,order:p.order_id,status:p.status,amount:p.amount_money,refunded:p.refunded_money??null,receipt:p.receipt_url??null};
   }
   return [
+    spec("shop_products","매장의 상품 찾기",{query:z.string().max(100)},async({query})=>(config.products??[]).filter(p=>p.name.toLowerCase().includes(query.toLowerCase())).slice(0,50).map(({name,variation})=>({name,variation}))),
+    spec("order_create","선택한 상품으로 주문 만들기",{request:z.uuid(),items:z.array(z.object({variation:id,quantity:z.number().int().min(1).max(25)})).min(1).max(20)},async a=>{
+      const line_items=a.items.map(item=>{
+        if(!(config.products??[]).some(p=>p.variation===item.variation))throw Error("이 매장의 상품을 선택해 주세요.");
+        return {catalog_object_id:item.variation,quantity:String(item.quantity)};
+      });
+      const r=await api("orders",{idempotency_key:stable(customer,location,a.request),order:{location_id:location,customer_id:customer,line_items}});
+      return {id:r.order.id,state:r.order.state,total:r.order.total_money};
+    },a=>[merchantName,...a.items.map(i=>((config.products??[]).find(p=>p.variation===i.variation)?.name??"미등록 상품")+" × "+i.quantity),"결제 전 주문 생성"].join("\n")),
+    spec("order_history","최근 내 주문 조회",{},async()=>{
+      const r=await api("orders/search",{location_ids:[location],limit:25,query:{filter:{customer_filter:{customer_ids:[customer]}},sort:{sort_field:"CREATED_AT",sort_order:"DESC"}}});
+      return (r.orders??[]).filter(o=>o.customer_id===customer&&o.location_id===location).map(o=>({id:o.id,state:o.state,total:o.total_money}));
+    }),
+    spec("order_cancel","미결제 주문 취소",{order:id,version:z.number().int().positive()},async a=>{
+      const {order:o}=await api("orders/"+a.order);
+      if(o.customer_id!==customer||o.location_id!==location||o.version!==a.version||o.state!=="OPEN"||o.tenders?.length)throw Error("취소할 미결제 주문과 버전을 확인해 주세요.");
+      const r=await api("orders/"+a.order,{idempotency_key:stable("cancel-order",a.order,a.version),order:{location_id:location,version:a.version,state:"CANCELED"}},"PUT");return {id:r.order.id,state:r.order.state};
+    },a=>[merchantName,"미결제 주문 "+a.order,"버전 "+a.version].join("\n")),
+    spec("booking_list","내 예약 목록",{},async()=>{
+      const r=await api("bookings?"+new URLSearchParams({location_id:location,customer_id:customer,limit:"50"}));
+      return (r.bookings??[]).filter(b=>b.customer_id===customer&&b.location_id===location).map(b=>({id:b.id,start:b.start_at,status:b.status,version:b.version}));
+    }),
     spec("shop_services","예약 가능한 서비스",{},async()=>({merchant:merchantName,services:(config.services??[]).map(s=>s.name)})),
     spec("booking_slots","예약 가능한 시간 조회",{service:services,from:iso,to:iso},async a=>{
       const s=service(a.service);
