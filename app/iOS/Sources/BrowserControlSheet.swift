@@ -66,6 +66,7 @@ struct BrowserControlSheet: View {
                   }
                 }
             }
+            .defaultScrollAnchor(.center)
           }
           HStack(spacing: 8) {
             SecureField("선택한 칸에 입력", text: $input)
@@ -95,7 +96,7 @@ struct BrowserControlSheet: View {
             }
           }
         } else if issue == nil {
-          ProgressView("작업 브라우저 여는 중")
+          ProgressView(closing ? "대화로 돌아가는 중" : "작업 브라우저 여는 중")
         }
         if let issue {
           Text(issue).font(.footnote)

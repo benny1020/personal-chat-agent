@@ -167,9 +167,12 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.buttons["축소"].waitForExistence(timeout:5))
         let next=app.buttons["다음 칸"]
         XCTAssertTrue(next.waitForExistence(timeout:10));next.tap()
+        tools.tap()
+        app.buttons["축소"].tap()
         attach(app,"owner-browser")
         app.buttons["다 했어요"].tap()
         XCTAssertTrue(app.staticTexts["같은 작업 창을 이어받았어요."].waitForExistence(timeout:12))
+        attach(app,"owner-resumed")
         print("JJOKJI_HANDOFF_END \(Date().timeIntervalSince1970)")
     }
 
