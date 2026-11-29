@@ -280,8 +280,10 @@ try {
   });
   assert.ok(Math.abs(await rowY() - before) < 2, "prepending history keeps the visible row fixed");
   assert.equal(await page.evaluate(() => getSelection().toString()), "이전 대화 75");
-  await jump.click();
+  await jump.focus();
+  await jump.press("Enter");
   assert.ok(await atEnd());
+  assert.ok(await feed.evaluate(el => el.matches(":focus")), "focus stays in the conversation");
   await input.fill("하나\n둘\n셋\n넷");
   await page.waitForFunction(() => {
     const feed = document.querySelector("main .agent-feed");

@@ -25,6 +25,7 @@ export function mountChat(container, options) {
   const root = node(doc, "section", "agent-chat");
   root.setAttribute("aria-label", labels.transcript);
   const feed = node(doc, "div", "agent-feed");
+  feed.tabIndex = -1;
   feed.setAttribute("role", "log");
   feed.setAttribute("aria-live", "polite");
   feed.setAttribute("aria-label", labels.transcript);

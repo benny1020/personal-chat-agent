@@ -45,6 +45,7 @@ export function followChat(scroller, jump, active = () => true) {
   const nearEnd = () => scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 48;
   function mark(value) {
     following = value;
+    if (value && jump.matches(":focus")) scroller.focus({ preventScroll: true });
     jump.hidden = value;
   }
   function latest() {
