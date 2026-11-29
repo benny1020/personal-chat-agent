@@ -1,3 +1,5 @@
+import { applyProgress, bindEnter, makeTurn, renderTranscript, settleTranscript } from "../node_modules/@personal-assistant/chat-client/ui/transcript.js";
+
 const $ = (selector) => document.querySelector(selector);
 const labels = {
   chat: "대화",
@@ -19,11 +21,7 @@ let state = {
 };
 let tab = "chat",
   working = false,
-  pending = "",
-  delivery = "",
-  partial = "",
-  activity = "",
-  decidingId = null,
+  progress = makeTurn(),
   scrollToLatest = false;
 const content = $("#content"),
   draft = $("#draft"),
@@ -80,11 +78,6 @@ function fill(which) {
     draft.focus();
   } else $(".approval button")?.focus();
   controls();
-}
-function turn(message) {
-  const node = element("div", "", "turn " + message.role);
-  node.append(document.createTextNode(message.text));
-  return node;
 }
 function approval(item) {
   const card = element("article", "", "panel approval");
@@ -151,19 +144,8 @@ function approval(item) {
   card.append(actions);
   return card;
 }
-function typingIndicator() {
-  const hint = element("div", "", "typing-indicator");
-  hint.setAttribute("role", "status");
-  hint.setAttribute("aria-label", "답장 작성 중");
-  for (let i = 0; i < 3; i++) {
-    const dot = element("span", "", "typing-dot");
-    dot.setAttribute("aria-hidden", "true");
-    hint.append(dot);
-  }
-  return hint;
-}
 function showChat() {
-  if (!state.messages.length && !state.approvals.length && !pending) {
+  if (!state.messages.length && !state.approvals.length && !progress.text && !state.replying) {
     if (!content.querySelector(".welcome"))
       content.replaceChildren($("#welcome").content.cloneNode(true));
     const live = state.mode === "live";
@@ -177,108 +159,27 @@ function showChat() {
   }
   let feed = content.querySelector(".feed");
   if (!feed) {
-    feed = element("div", "", "feed");
+    feed = element("div", "", "feed agent-feed");
     content.replaceChildren(feed);
   }
-  const nodes = new Map(
-    Array.from(feed.children, (node) => [node.dataset.key, node]),
-  );
-  const rows = [];
-  const lastUser = state.messages.findLast((message) => message.role === "user");
-  let receiptLabel = "";
-  function addReceipt(key, label) {
-    receiptLabel = label;
-    rows.push([key, () => {
-      const node = element("span", label, "delivery");
-      node.setAttribute("role", "status");
-      return node;
-    }]);
-  }
-  for (const message of state.messages) {
-    rows.push([message.id, () => turn(message)]);
-    if (!pending && message === lastUser && message.readAt)
-      addReceipt("receipt-" + message.id, "읽음");
-  }
-  if (pending) {
-    rows.push(["pending", () => turn({ role: "user", text: pending })]);
-    addReceipt("receipt-pending", delivery || "전송 중");
-  }
-  for (const item of state.approvals.filter((item) => item.id !== decidingId))
-    rows.push([item.id, () => approval(item)]);
-  if (partial)
-    rows.push(["partial", () => turn({ role: "assistant", text: partial })]);
-  if (activity) rows.push(["activity", () => element("span", activity, "waiting")]);
-  else if (!partial && (delivery === "읽음" || decidingId || state.replying))
-    rows.push(["typing", typingIndicator]);
-  const wanted = new Set(rows.map(([key]) => key));
-  for (const [key, node] of nodes) if (!wanted.has(key)) node.remove();
-  rows.forEach(([key, make], index) => {
-    const existing = nodes.get(key);
-    if (existing) {
-      if (existing.classList.contains("delivery") && existing.textContent !== receiptLabel) {
-        existing.textContent = receiptLabel;
-        if (!reduced.matches) existing.animate([{opacity: 0.45}, {opacity: 1}], {duration: 140});
-      }
-      if (existing.classList.contains("waiting") && existing.textContent !== activity)
-        existing.textContent = activity;
-      return;
-    }
-    const node = make();
-    node.dataset.key = key;
-    node.classList.add("fresh");
-    feed.insertBefore(node, feed.children[index] ?? null);
-  });
+  renderTranscript(feed, state, progress, approval);
   if (scrollToLatest) {
     scroller.scrollTo({
       top: scroller.scrollHeight,
-      behavior: reduced.matches || pending || decidingId ? "instant" : "smooth",
+      behavior: reduced.matches || progress.text || progress.decision ? "instant" : "smooth",
     });
     scrollToLatest = false;
-  }
-}
-// Keep the bubbles already on screen when the host supplies their durable IDs.
-function settleChatRows(previous, next) {
-  if (!pending && !partial) return;
-  const seen = new Set(previous.messages.map((message) => message.id));
-  const added = next.messages.filter((message) => !seen.has(message.id));
-  const sent = added.find((message) => message.role === "user");
-  const reply = added.findLast((message) => message.role === "assistant");
-  for (const [key, text, message] of [
-    ["pending", pending, sent],
-    ["partial", partial, reply],
-  ]) {
-    const node = content.querySelector(`[data-key="${key}"]`);
-    if (node && message && text === message.text) {
-      node.dataset.key = message.id;
-      if (key === "pending") {
-        const receipt = content.querySelector('[data-key="receipt-pending"]');
-        if (receipt) receipt.dataset.key = "receipt-" + message.id;
-      }
-    }
   }
 }
 const nearEnd = () =>
   scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
 window.notebook.onProgress((event) => {
   if (!working) return;
-  if (event.type === "receipt" || event.type === "activity") {
-    if (event.type === "activity") activity = event.label;
-    else if (pending) delivery = event.status === "read" ? "읽음" : "전송됨";
-    const follow = nearEnd();
-    if (tab === "chat") {
-      showChat();
-      if (follow) scroller.scrollTop = scroller.scrollHeight;
-    }
-    return;
-  }
   const follow = nearEnd();
-  activity = "";
-  partial = event.type === "reset" ? "" : partial + event.delta;
+  const feed = tab === "chat" ? content.querySelector(".feed") : null;
+  const appended = applyProgress(feed, progress, event);
   if (tab !== "chat") return;
-  const bubble = content.querySelector('[data-key="partial"]');
-  if (bubble && event.type === "text")
-    bubble.firstChild.appendData(event.delta);
-  else showChat();
+  if (!appended) showChat();
   if (follow) scroller.scrollTop = scroller.scrollHeight;
 });
 
@@ -1153,9 +1054,9 @@ async function perform(action, ...args) {
     scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
   const old = state;
   working = true;
-  if (action === "decide") decidingId = args[0];
+  if (action === "decide") progress = makeTurn("", args[0]);
   if (action === "send") {
-    pending = args[0];
+    progress = makeTurn(args[0]);
     draft.value = "";
   }
   if (action !== "state") {
@@ -1167,7 +1068,7 @@ async function perform(action, ...args) {
   try {
     const result = await window.notebook[action](...args);
     if (result.error) throw new Error(result.error);
-    if (tab === "chat") settleChatRows(old, result.state);
+    if (tab === "chat") settleTranscript(content.querySelector(".feed"), old, result.state, progress);
     state = result.state;
     spaceChoices();
     notice();
@@ -1175,11 +1076,7 @@ async function perform(action, ...args) {
     notice(error.message || "연결 상태를 확인해 주세요.");
     if (action === "send" && !draft.value) draft.value = args[0];
   } finally {
-    pending = "";
-    delivery = "";
-    partial = "";
-    activity = "";
-    decidingId = null;
+    progress = makeTurn();
     working = false;
     $("#mode-name").textContent =
       state.mode === "live" ? "맥에 연결됨" : "기기에서 체험 중";
@@ -1222,25 +1119,7 @@ $("#profile").addEventListener("click", () => navigate("settings"));
 $("#mode").addEventListener("click", () => navigate("settings"));
 $("#refresh").addEventListener("click", () => perform("state"));
 draft.addEventListener("input", controls);
-let composing = false;
-draft.addEventListener("compositionstart", () => {
-  composing = true;
-});
-draft.addEventListener("compositionend", () => {
-  composing = false;
-});
-draft.addEventListener("keydown", (e) => {
-  if (
-    e.key === "Enter" &&
-    !e.shiftKey &&
-    !e.isComposing &&
-    !composing &&
-    e.keyCode !== 229
-  ) {
-    e.preventDefault();
-    if (!$("#send").disabled) $("#message-form").requestSubmit();
-  }
-});
+bindEnter(draft, () => { if (!$("#send").disabled) $("#message-form").requestSubmit(); });
 $("#message-form").addEventListener("submit", (e) => {
   e.preventDefault();
   if (!$("#send").disabled) perform("send", draft.value.trim());

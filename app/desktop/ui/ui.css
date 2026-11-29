@@ -9,11 +9,9 @@
   --mine: #c3e6fa;
   --blue: #0866ff;
   --column: min(calc(100% - 64px), 650px);
-  font:
-    15px/1.42 -apple-system,
-    BlinkMacSystemFont,
-    "Apple SD Gothic Neo",
-    sans-serif;
+  --chat-outgoing: var(--mine);
+  --chat-surface: var(--surface);
+  --chat-muted: var(--quiet);
   background: var(--canvas);
   color: var(--ink);
 }
@@ -21,6 +19,7 @@
   box-sizing: border-box;
 }
 body {
+  font: .9375rem/1.42 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
   margin: 0;
   height: 100vh;
   display: grid;
@@ -247,64 +246,6 @@ body[data-view="chat"] #content {
 }
 .suggestions button::after { content: "↖"; margin-left: 7px; }
 .suggestions button:hover { color: var(--ink); text-decoration: underline; }
-.feed {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 4px 0;
-}
-.turn {
-  max-width: 84%;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  padding: 9px 13px;
-  border-radius: 17px;
-}
-.turn.user {
-  background: var(--mine);
-  align-self: flex-end;
-}
-.turn.assistant {
-  padding-inline: 4px;
-  align-self: flex-start;
-}
-.turn.status,
-.waiting {
-  align-self: center;
-  font-size: 12px;
-  color: var(--quiet);
-}
-.delivery {
-  align-self: flex-end;
-  margin: -8px 3px 0 0;
-  color: var(--quiet);
-  font-size: 11px;
-  line-height: 15px;
-}
-.typing-indicator {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding-inline: 14px;
-  border-radius: 20px;
-  background: var(--surface, #f3f4f4);
-}
-.typing-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--quiet);
-  opacity: .56;
-  animation: typing-pulse 1.08s ease-in-out infinite;
-}
-.typing-dot:nth-child(2) { animation-delay: .14s; }
-.typing-dot:nth-child(3) { animation-delay: .28s; }
-@keyframes typing-pulse {
-  0%, 40%, 100% { opacity: .56; transform: translateY(0); }
-  20% { opacity: 1; transform: translateY(-5px); }
-}
 .panel {
   margin-top: 12px;
   border: 1px solid var(--line);
@@ -446,19 +387,6 @@ textarea {
 }
 #disconnect {
   margin-top: 12px;
-}
-.fresh {
-  animation: arrive 0.16s ease-out;
-}
-@keyframes arrive {
-  from {
-    opacity: 0.35;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
 }
 @media (max-width: 780px) {
   :root {

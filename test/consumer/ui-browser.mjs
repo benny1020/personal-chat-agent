@@ -1,0 +1,157 @@
+// This module runs inside an external project with only the installed client tarball.
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
+const {
+  default: { chromium },
+} = await import(pathToFileURL(process.argv[2]));
+const ui = import.meta.resolve("@personal-assistant/chat-client/ui");
+const sources = new Map([
+  ["/index.js", import.meta.resolve("@personal-assistant/chat-client")],
+  ["/ui/index.js", ui],
+  ["/ui/transcript.js", new URL("transcript.js", ui)],
+  ["/ui.css", import.meta.resolve("@personal-assistant/chat-client/ui.css")],
+]);
+const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><link rel="stylesheet" href="/ui.css">
+<style>#app{height:24rem;--chat-font-size:18px}</style><main id="app"></main><aside></aside>
+<script type="module">
+import { mountChat } from '/ui/index.js';
+const options={baseURL:location.origin+'/api',refreshIntervalMs:0};
+window.chat=mountChat(document.querySelector('main'),options);
+window.second=mountChat(document.querySelector('aside'),options);
+</script></html>`;
+const question = "이번 주 예약해 줘";
+const gate = Promise.withResolvers(),
+  finish = Promise.withResolvers();
+let state = { messages: [], approvals: [], busy: false };
+let sends = 0,
+  decisions = 0;
+const server = createServer(async (req, res) => {
+  if (sources.has(req.url)) {
+    res.setHeader(
+      "Content-Type",
+      req.url.endsWith(".css") ? "text/css" : "text/javascript",
+    );
+    res.end(await readFile(new URL(sources.get(req.url))));
+  } else if (req.url === "/api/state") {
+    res
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify(state));
+  } else if (req.url === "/api/messages") {
+    sends++;
+    if (sends === 2) {
+      res.writeHead(503).end();
+      return;
+    }
+    res.setHeader("Content-Type", "application/x-ndjson");
+    res.write(
+      JSON.stringify({ type: "receipt", messageId: "one", status: "read" }) +
+        "\n",
+    );
+    await gate.promise;
+    res.write(JSON.stringify({ type: "text", delta: "확인 중" }) + "\n");
+    await finish.promise;
+    state = {
+      ...state,
+      messages: [
+        { id: "one", role: "user", text: question, readAt: "now" },
+        { id: "two", role: "assistant", text: "확인 중" },
+      ],
+      approvals: [
+        {
+          id: "request",
+          tool: "booking",
+          title: "예약 확인",
+          arguments: '{"people":1}',
+        },
+      ],
+    };
+    res.end(JSON.stringify({ type: "state", state }) + "\n");
+  } else if (req.url === "/api/decisions") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { approvalId, decision } = JSON.parse(body);
+    if (approvalId !== "request" || decision !== "approve") {
+      res.writeHead(400).end();
+      return;
+    }
+    decisions++;
+    state = {
+      ...state,
+      approvals: [],
+      messages: [
+        ...state.messages,
+        { id: "three", role: "assistant", text: "완료" },
+      ],
+    };
+    res
+      .writeHead(200, { "Content-Type": "application/json" })
+      .end(JSON.stringify(state));
+  } else if (req.url === "/") {
+    res.writeHead(200, { "Content-Type": "text/html;charset=utf-8" }).end(html);
+  } else res.writeHead(404).end();
+});
+let browser;
+try {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  browser = await chromium.launch({
+    executablePath: process.env.JJOKJI_TEST_CHROME,
+    headless: true,
+  });
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await page.evaluate(() => Promise.all([chat.ready, second.ready]));
+  const app = page.locator("main"),
+    input = app.getByRole("textbox");
+  await input.fill(question);
+  await input.dispatchEvent("compositionstart");
+  await input.press("Enter");
+  assert.equal(sends, 0);
+  await input.dispatchEvent("compositionend");
+  await input.fill(question);
+  await input.press("Enter");
+  const dots = app.getByRole("status", { name: "답장 작성 중" });
+  await dots.waitFor();
+  assert.equal(await app.getByText("읽음").count(), 1);
+  assert.equal(await page.locator("aside .turn").count(), 0);
+  gate.resolve();
+  const partial = app.getByText("확인 중", { exact: true });
+  await partial.waitFor();
+  const bubble = await partial.elementHandle();
+  assert.equal(
+    await partial.evaluate((el) => getComputedStyle(el).fontSize),
+    "18px",
+  );
+  assert.equal(await dots.count(), 0);
+  finish.resolve();
+  await app.getByRole("button", { name: "승인하기" }).click();
+  await app.getByText("완료", { exact: true }).waitFor();
+  assert.ok(await bubble.evaluate((el) => el.isConnected));
+  await input.fill("연결 오류 확인");
+  await input.press("Enter");
+  const reconnect = app.getByRole("button", { name: "다시 연결" });
+  await reconnect.waitFor();
+  assert.equal(await app.getByText("완료", { exact: true }).count(), 1);
+  await input.fill("새 메시지");
+  assert.ok(await app.getByRole("button", { name: "보내기" }).isDisabled());
+  await reconnect.click();
+  await app.getByText("완료", { exact: true }).waitFor();
+  assert.equal(sends, 2);
+  assert.equal(decisions, 1);
+  await page.evaluate(() => chat.destroy());
+  assert.equal(await app.locator(".agent-chat").count(), 0);
+  await page.evaluate(async () => {
+    await second.refresh();
+  });
+  await page.locator("aside").getByText("완료", { exact: true }).waitFor();
+  await page.evaluate(() => second.destroy());
+  console.log("Verified installed chat UI in Chromium");
+} finally {
+  gate.resolve();
+  finish.resolve();
+  await browser?.close();
+  await new Promise((resolve) => server.close(resolve));
+}

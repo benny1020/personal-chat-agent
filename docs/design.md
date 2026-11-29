@@ -50,3 +50,14 @@
 쪽지는 가장 최근에 보낸 말풍선 아래에 전송 상태 하나를 표시한다. 맥이 저장하면 ‘전송됨’, 모델의 응답 시작 신호를 받으면 ‘읽음’으로 전환한다. 첫 텍스트가 도착하면 바로 점을 치우고 문장을 보여준다. 도구 실행 중에는 현재 작업 문구를 보여주고, 승인이 필요하면 승인 카드가 이어진다. 응답을 늦추는 연출용 대기 시간은 없다.
 
 아이폰은 SwiftUI의 `KeyframeAnimator`, 맥 Electron은 CSS `@keyframes`로 점 세 개만 움직인다. 지름 8, 최대 이동 5, 점 사이의 시간차 140ms, 한 주기 1.08초는 쪽지에서 정한 값이다. 시스템의 동작 줄이기를 켜면 고정된 세 점을 표시한다. 스크린 리더에는 ‘답장 작성 중’이라는 상태 하나를 노출한다. 점의 위치·밝기는 레이아웃 크기에 영향을 주지 않는다. [Apple 키프레임 애니메이션](https://developer.apple.com/documentation/swiftui/keyframeanimator) · [Apple 동작 줄이기](https://developer.apple.com/documentation/swiftui/environmentvalues/accessibilityreducemotion) · [웹 애니메이션 성능](https://web.dev/articles/animations-guide) · [W3C 상태 메시지](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22)
+
+## 한글과 글자 크기
+
+피클의 예약 영상은 한국어 본문을 보통 굵기로, 보조 문구를 더 작게 표시한다. 뮤즈의 영문 쇼핑 영상도 대화 본문과 상품명 굵기에 차이를 둔다. 두 회사가 쓰는 정확한 폰트 파일·포인트 크기는 공개 영상에서 식별하기 어렵다. 아래 값은 쪽지에서 정하고 측정한 값이다. [피클 예약 영상](https://d3h202kifjtcwm.cloudfront.net/landing/pickle-com/2026-11-14-01/videos/intro_phone_booking-300.webm) · [뮤즈 쇼핑 영상](https://about.fb.com/wp-content/uploads/2026/09/Muse_Shopping.mp4)
+
+| 화면 | 대화 본문·입력창 | 읽음 |
+| --- | --- | --- |
+| macOS Electron · 웹 기본값 | 1rem, 행간 1.5배. 맥 패키지 실측 16px / 24px | 0.75rem. 맥 실측 12px |
+| iOS SwiftUI | 시스템 `.callout`, 기본 16pt. 추가 줄 간격은 기본 2pt이고 글자 크기 설정에 따라 확대 | 시스템 `.caption`, 기본 12pt |
+
+맥 패키지에서 한글과 영문·숫자가 섞인 문장을 렌더링한 뒤 실제 글리프에 쓰인 폰트를 조사했다. 한글은 Apple SD Gothic Neo Regular, 영문·숫자는 San Francisco Regular였다. iPhone 시뮬레이터의 Core Text도 한글에 Apple SD Gothic Neo, 시스템 본문에 SF를 선택했다. 큰 손쉬운 사용 크기로 다시 실행해 ‘읽음’의 실제 높이가 커지는 것을 검증했다. 웹의 한글 문장은 어절 단위로 줄을 바꾸며 긴 URL이나 한 덩어리로 붙인 글자는 말풍선 폭에 맞춰 나뉜다. 다른 운영체제에서는 해당 기기의 시스템 글꼴을 따른다. [Apple 시스템 글꼴](https://developer.apple.com/fonts/) · [Apple 타이포그래피](https://developer.apple.com/design/human-interface-guidelines/typography) · [W3C 한국어 조판 요구 사항](https://www.w3.org/TR/klreq/) · [iPhone 글자 확대 검증](https://github.com/benny1020/personal-chat-agent/actions/runs/46257246586)

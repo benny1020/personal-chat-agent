@@ -37,6 +37,9 @@ if (mode === 'client') {
     assert.equal(pending.requests[0].arguments, args);
     assert.equal((await chat.decide(pending.requests[0].id, 'approve')).text, 'T-123');
   } else {
+    const { mountChat } = await import('@personal-assistant/chat-agent/ui');
+    assert.equal(typeof mountChat, 'function');
+    assert.ok(import.meta.resolve('@personal-assistant/chat-agent/ui.css').endsWith('/ui/chat.css'));
     const { host } = await import('./build/host.js');
     const token = crypto.randomUUID();
     const server = host(model, token, createTicket);

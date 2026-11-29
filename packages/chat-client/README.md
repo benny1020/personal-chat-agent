@@ -9,7 +9,7 @@
 ```sh
 npm pack ./packages/chat-client --pack-destination /tmp
 cd /path/to/your-app
-npm install /tmp/personal-assistant-chat-client-0.3.0.tgz
+npm install /tmp/personal-assistant-chat-client-0.4.0.tgz
 ```
 
 엔진 패키지를 이미 사용하는 앱은 같은 함수를 `@personal-assistant/chat-agent/client`에서 가져올 수 있다. 단독 패키지는 모델 SDK까지 설치할 필요가 없다.
@@ -62,3 +62,18 @@ console.log(state.messages, state.approvals);
 ### 전송과 읽음
 
 `send(text, {onReceipt})`의 콜백은 `{messageId, status}`를 받는다. `received`는 맥이 메시지 행을 저장한 때, `read`는 모델 어댑터가 응답을 시작했다고 확인한 때다. 두 이벤트는 같은 저장 메시지 ID를 사용한다. 스트리밍이 없는 모델은 응답 또는 승인 요청이 반환됐을 때 읽음을 기록한다. 화면을 다시 열면 `state.messages`에 담긴 `readAt`을 사용한다. 과거 기록이나 모델 응답 전 실패에는 시각이 없다. 직접 HTTP를 구현하는 클라이언트는 NDJSON 요청에 `X-Chat-Receipts: 1`을 더해 이 이벤트를 구독한다.
+
+## 화면까지 붙이기
+
+번들러를 쓰는 앱에서 다음 두 모듈을 가져온다. `container`는 화면에 준비한 DOM 요소, `endpoint`는 사용자 인증을 처리하는 앱 백엔드의 채팅 URL이다.
+
+```js
+import { mountChat } from '@personal-assistant/chat-client/ui';
+import '@personal-assistant/chat-client/ui.css';
+
+const chat = mountChat(container, { baseURL: endpoint });
+// 화면을 닫을 때
+chat.destroy();
+```
+
+텍스트 입력, 읽음, 스트리밍, 도구 승인과 연결 복구가 포함된다. 기존 클라이언트는 `{ client }`로 넘긴다. [React, SwiftUI, 테마와 승인 카드 예제](https://github.com/benny1020/personal-chat-agent/blob/main/docs/embed-chat.md)

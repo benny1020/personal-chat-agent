@@ -38,6 +38,9 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: node --test test/api-endpoint.test.mjs
+      - name: Locate the runner's Chrome for the installed UI test
+        if: runner.os == 'Linux'
+        run: echo "JJOKJI_TEST_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: npm run test:packages -- "${{ runner.temp }}/sdk"
       - if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4

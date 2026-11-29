@@ -32,6 +32,8 @@ try {
   writeFileSync(join(consumer, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }));
   for (const [source, target] of [
     ['examples/ticket-plugin.ts', 'ticket-plugin.ts'],
+    ['test/consumer/ui.ts', 'ui.ts'],
+    ['test/consumer/ui-browser.mjs', 'ui-browser.mjs'],
     ['test/consumer/installed.mjs', 'installed.mjs'],
     ['test/consumer/host.ts', 'host.ts'],
     ['test/consumer/api-model.ts', 'api-model.ts'],
@@ -40,7 +42,12 @@ try {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
   install(archive('packages/chat-client'));
+  node(consumer, tsc, ...compiler, 'ui.ts');
+  node(consumer, 'build/ui.js');
   node(consumer, 'installed.mjs', 'client');
+  if (process.env.JJOKJI_TEST_CHROME) {
+    node(consumer, 'ui-browser.mjs', createRequire(import.meta.url).resolve('playwright-core'));
+  }
   install(archive('packages/chat-core'), 'zod@' + manifest.dependencies.zod);
   node(consumer, tsc, ...compiler, 'ticket-plugin.ts');
   node(consumer, 'installed.mjs', 'core');

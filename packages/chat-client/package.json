@@ -1,18 +1,26 @@
 {
   "name": "@personal-assistant/chat-client",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./index.d.ts",
       "import": "./index.js"
-    }
+    },
+    "./ui": {
+      "types": "./ui/index.d.ts",
+      "import": "./ui/index.js"
+    },
+    "./ui.css": "./ui/chat.css"
   },
   "files": [
     "index.js",
     "index.d.ts",
-    "README.md"
+    "README.md",
+    "ui"
   ]
 }

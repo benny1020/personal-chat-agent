@@ -2,10 +2,13 @@
 
 Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron에서는 같은 비서에 연결할 수 있는 공통 라이브러리다. 아이폰·맥 앱 **쪽지**가 이 라이브러리를 사용한다.
 
+**다른 앱에 채팅 화면 붙이기** · 웹은 `mountChat(element, { baseURL })`, 아이폰은 `AgentChatView(baseURL:token:)`로 기존 화면에 넣는다. 입력창, 읽음, 답장 스트리밍과 도구 승인까지 함께 들어간다. [설치와 React·SwiftUI 예제](docs/embed-chat.md)
+
 | 필요한 기능 | 설치할 패키지 |
 | --- | --- |
 | 내 모델과 도구로 비서 실행 | `@personal-assistant/chat-core` · 세션, 스트리밍, 승인, 도구 플러그인 |
 | 웹·Electron·Node 화면에서 기존 호스트 연결 | `@personal-assistant/chat-client` · Fetch 기반, 런타임 의존성 없음 |
+| 아이폰·맥 앱에 채팅 화면 넣기 | Swift Package `AgentChatUI` · SwiftUI 화면과 공통 테마 |
 | SQLite, 작업 브라우저, 도구 권한과 실행 기록이 있는 개인용 HTTP 서버 | `@personal-assistant/chat-agent/host` · 호스트 패키지 `@personal-assistant/chat-agent`에 포함 |
 
 ### 다른 프로젝트에 설치하기

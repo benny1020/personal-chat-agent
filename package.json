@@ -15,6 +15,11 @@
       "types": "./packages/chat-client/index.d.ts",
       "import": "./packages/chat-client/index.js"
     },
+    "./ui": {
+      "types": "./packages/chat-client/ui/index.d.ts",
+      "import": "./packages/chat-client/ui/index.js"
+    },
+    "./ui.css": "./packages/chat-client/ui/chat.css",
     "./host": {
       "types": "./app/mac/host.d.mts",
       "import": "./app/mac/host.mjs"
