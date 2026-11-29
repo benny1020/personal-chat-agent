@@ -10,7 +10,7 @@
 
 <img src="docs/iphone-booking-demo.gif" width="295" alt="아이폰 채팅에 한국어로 예약을 요청하고 사이트 미리보기를 확대해 확인한 뒤, 예약을 승인하고 접수번호를 받는 과정">
 
-iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였다. 이 영상과 아래 맥 시연은 테스트 모델과 무료 예약 연습장을 사용한다. 아이폰에서 확대되는 화면은 최근 사이트 캡처다. 로그인 중인 맥 브라우저를 아이폰에서 넘겨받아 비밀번호를 입력하는 기능은 [설계 문서](docs/chat-browser-handoff.md)에 정리했다.
+iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였다. 이 영상과 아래 맥 시연은 테스트 모델과 무료 예약 연습장을 사용한다. 아이폰에서 확대되는 화면은 최근 사이트 캡처다. 맥 브라우저를 직접 조작하는 장면은 아래의 [로그인 인계 시연](#내-아이폰에서-시작하기)에서 볼 수 있다.
 
 [아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46220493393)
 
@@ -55,13 +55,15 @@ Apple Silicon용 단독 앱은 `npm --prefix app/desktop run package:mac`으로 
 
 ## 맥의 GPT와 연결하기
 
-**기존 ChatGPT 구독으로 연결**하려면 맥에서 `npm ci`, `npm run chatgpt:connect`, `npm run sandbox` 순서로 실행한다. 브라우저에서 쪽지의 구독 사용을 승인한다. 모델은 OpenAI에서 추론하고 도구는 맥 미니에서 실행한다. [구독 연결과 모델 선택](docs/personal-assistant.md#chatgpt-구독으로-시작하기)
+**기존 ChatGPT 구독으로 연결**하려면 맥에서 `npm ci`, `npm run chatgpt:connect`, `npm run sandbox` 순서로 실행한다. 브라우저에서 쪽지의 구독 사용을 승인한다. 이 비공개 앱으로 자신의 플랜을 쓸 수 있는지는 첫 모델 응답까지 확인해야 한다. 모델은 OpenAI에서 추론하고 도구는 맥 미니에서 실행한다. [구독 연결과 모델 선택](docs/personal-assistant.md#chatgpt-구독으로-시작하기)
 
-**OpenAI API 키로 연결**하려면 맥에서 Node.js 24 이상으로 `npm ci`를 실행한다. `OPENAI_API_KEY`와 사용 가능한 `OPENAI_MODEL`을 설정한 뒤 `npm run sandbox`를 실행하면 맥의 작업 샌드박스가 `127.0.0.1:4317`에서 대기한다. API 키를 선택하면 해당 API 조직의 크레딧·요금이 적용된다. 키와 모델 없이도 내 비서의 작업 브라우저에서 사이트를 직접 조작할 수 있다.
+**OpenAI API 키로 연결**하려면 맥에서 Node.js 24 이상으로 `npm ci`를 실행한다. `JJOKJI_MODEL_AUTH=api`, `OPENAI_API_KEY`와 사용 가능한 `OPENAI_MODEL`을 설정한 뒤 `npm run sandbox`를 실행하면 맥의 작업 샌드박스가 `127.0.0.1:4317`에서 대기한다. API 키를 선택하면 해당 API 조직의 크레딧·요금이 적용된다. 키와 모델 없이도 내 비서의 작업 브라우저에서 사이트를 직접 조작할 수 있다.
 
 아이폰에서 접근하려면 개인 VPN의 HTTPS 프록시가 이 루프백 주소를 가리키도록 설정한다. **내 비서 → 맥 연결하기**에서 HTTPS 주소와 서버가 출력한 연결 키를 입력한다. 시뮬레이터는 맥의 루프백 HTTP 주소도 사용할 수 있다. 연결 키는 맥 재시작 뒤에도 유지한다. `npm run pairing:show`로 확인하거나 `CHAT_APP_TOKEN`으로 지정한다. 키는 아이폰 Keychain에 보관한다.
 
 GPT를 설정한 맥에 연결하면 실제 모델로 대화하고 도구별 권한에 따라 메모를 검색·저장하거나 글을 분석할 수 있다. 맥의 메모는 SQLite에 보존한다. 맥 서버는 최근 화면 기록 200개와 완료된 최근 12문답의 문맥을 복원한다. 재시작 전 대기 승인은 만료된다. 아이폰 체험 보관함과 맥 보관함은 각각 관리한다. 작업 브라우저는 사이트의 예약 폼을 제출할 수 있다. 상용 제공자별 예약 호환성과 실결제는 별도 검증이 필요하다.
+
+네이버 MY플레이스와 네이버 메일에서 시작하려면 [국내 사이트 설정](docs/personal-assistant.md#네이버-예약과-메일-열기)을 사용한다. 로그인 단계에서는 아이폰에서 직접 조작할 수 있다.
 
 ## 채팅 라이브러리
 
@@ -82,8 +84,6 @@ console.log(state.messages.at(-1)?.text);
 Node.js 24 이상에서 `npm ci`로 설치하고 `npm test`로 검증한다. 테스트는 모의 모델과 로컬 HTTP 응답을 사용한다. 인터넷으로 모델을 호출하지 않는다.
 
 실제 API 대화는 `OPENAI_API_KEY`와 계정에서 사용할 `OPENAI_MODEL`을 맥 환경에 설정한 뒤 `npm run chat:api`로 시작한다. 이 명령에는 API 사용료가 적용된다. 예제는 대화 기록을 메모리에 보관한다. 종료는 `/끝`이다.
-
-현재 맥 서버와 CLI는 OpenAI API 키를 사용한다. 자격을 충족하는 Pro·Business 구독은 API 조직에 구독 크레딧을 연결해 이 경로에 쓸 수 있다. Plus에서 구독 사용량을 직접 쓰려면 공식 연동 대상 앱의 등록과 사용자 동의가 필요하다. 개인 비공개 앱인 쪽지에는 이 로그인을 아직 연결하지 않았다. [구독 크레딧 조건](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) · [ChatGPT 구독 연동](https://developers.openai.com/siwc/quickstart)
 
 ## 첫 번째 도구 연결
 
@@ -119,7 +119,7 @@ export function openNotebook(model: Model) {
 | 일정·빈자리 조회 | 신뢰하는 애플리케이션 코드가 조회 도구를 `access: 'read'`로 등록한다. |
 | 예약·외부 전송 | `access: 'confirm'`으로 등록한다. 실행기는 모델이 제안한 정확한 인자를 승인받은 뒤 호출된다. |
 | 맥 재시작 후 대화 기록 복구 | SDK의 `Session` 저장소를 `session`에 주입한다. 기본은 `MemorySession`이다. |
-| 아이폰과 백그라운드 작업 | 현재 맥 서비스는 한 사람의 대화를 공유한다. 여러 대화가 필요한 호스트는 대화마다 엔진과 저장소를 따로 만든다. 처리 중인 대화에 새 요청을 보내면 충돌을 반환한다. |
+| 아이폰과 백그라운드 작업 | 연결된 기기는 한 소유자의 공간을 공유한다. 공간별로 대화 이력과 예약 작업을 보관한다. 실행 중인 대화와 충돌하는 요청은 완료 뒤 다시 보낸다. |
 
 개발자가 각 도구의 실제 효과를 확인하고 등록 권한을 정한다. 이 버전의 승인 대기는 프로세스 메모리에 있으므로 재시작 후에는 복원되지 않는다. 등록 매장 결제는 가격과 주문번호를 다시 확인한다. 자동 위임은 매장·통화·건별 한도·남은 예산·만료를 실행 시점에 검사한다.
 

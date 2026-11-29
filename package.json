@@ -24,6 +24,7 @@
     "dist",
     "README.md",
     "examples/chat.mjs",
+    "examples/naver-browser-sites.json",
     "packages/chat-client",
     "app/mac/host.mjs",
     "app/mac/host.d.mts",

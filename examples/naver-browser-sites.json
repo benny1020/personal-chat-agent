@@ -1,0 +1,12 @@
+[
+  {
+    "url": "https://m.place.naver.com/my",
+    "navigation": ["https://nid.naver.com", "https://m.booking.naver.com", "https://booking.naver.com", "https://ncpt.naver.com"],
+    "resources": ["https://g-myplace.pstatic.net", "https://ldb-phinf.pstatic.net", "https://phinf.pstatic.net", "https://ssl.pstatic.net"]
+  },
+  {
+    "url": "https://mail.naver.com/",
+    "navigation": ["https://nid.naver.com", "https://ncpt.naver.com"],
+    "resources": ["https://ssl.pstatic.net"]
+  }
+]

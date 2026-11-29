@@ -20,6 +20,8 @@
 
 ## ChatGPT 구독으로 시작하기
 
+OpenAI는 로컬 호스팅용 로그인 절차를 공개하며, 비공개 클라이언트의 구독 사용은 일부에 제공한다고 안내한다. 쪽지에는 로그인과 모델 호출을 구현했다. 이 비공개 저장소와 본인 계정 조합의 사용 가능 여부는 동의 후 첫 모델 응답이 완료되어야 확인된다. [OpenAI 적용 대상](https://developers.openai.com/siwc/quickstart) · [로컬 호스팅 안내](https://developers.openai.com/siwc/token-sharing-open-source)
+
 맥에 Node.js 24 이상과 Chrome을 준비한다. 명령은 저장소 루트에서 실행한다.
 
 ~~~sh
@@ -46,7 +48,7 @@ npm run sandbox
 - **로그인 유지.** 직접 조작 시 등록한 HTTPS 사이트의 로그인을 기억하도록 선택할 수 있다. 현재 호스트의 Secure 쿠키만 맥 Keychain의 키로 암호화해 보관한다. 다음 등록 사이트 방문 때 복원하고 설정에서 사이트별로 지운다. 앱이 비밀번호 원문을 저장하는 기능과 기기 간 비밀번호 동기화는 제공하지 않는다. 서버가 세션을 만료시키면 다시 로그인해야 한다.
 - **권한.** 전역 세 단계와 도구별 차단·건별 승인·자동 실행을 함께 적용한다. 이미 차단한 도구는 전역 설정으로 살아나지 않는다. 외부 발송·취소·통상 결제는 승인 화면에 상대와 내용을 표시한다. 예산 위임은 소유자 설정에서만 만들며, 모델은 잔액을 늘릴 수 없다.
 - **기억.** 소유자가 저장한 취향은 여러 공간에서 쓰고 대화·문서·PDF·목표·작업은 공간별로 관리한다. Google 도구에서 파생한 기록·문서 및 그 문맥을 통해 생성된 답변을 추적한다. ‘계정에서 가져온 기억’에서 관련 자료와 예약 작업을 지울 수 있다. 이미 전달한 편지나 외부 일정 삭제는 해당 서비스의 별도 작업이다.
-- **프로세스 종료.** 승인 전 대화는 재시작 후 다시 확인한다. 예약 큐는 디스크에서 복구한다. 진행 중이던 외부 쓰기는 ‘불확실’로 남기고 재전송하지 않는다. 결제 원장은 같은 주문의 재제출을 막는다. 화면 요청이 없는 작업 브라우저는 유휴 시간 후 닫힌다.
+- **프로세스 종료.** 맥을 재시작하면 대기 중이던 대화 승인은 만료된다. 실행 기록과 보관함에서 결과를 확인하고 필요한 작업을 다시 요청할 수 있다. 예약 큐는 디스크에서 복구한다. 진행 중이던 외부 쓰기는 ‘불확실’로 남기고 재전송하지 않는다. 결제 원장은 같은 주문의 재제출을 막는다. 화면 요청이 없는 작업 브라우저는 유휴 시간 후 닫힌다.
 
 ## 계정과 매장 설정
 
@@ -59,6 +61,18 @@ npm run sandbox
 | 아이폰 알림 | `JJOKJI_APNS_TEAM`, `JJOKJI_APNS_KEY_ID`, `JJOKJI_APNS_KEY_FILE`, `JJOKJI_APNS_TOPIC`을 설정한다. 배포 서명이면 `JJOKJI_APNS_ENV=production`을 사용한다. | Xcode 대상에 Push Notifications capability를 켜고, 번들 ID와 APNs topic을 맞춘 뒤 앱에서 알림을 허용한다. 토큰 등록과 실기기 배달 확인은 별개다. |
 
 Google 계정 연결에는 설치형 앱용 루프백 OAuth를 사용한다. 메일은 MIME 메시지를 만든 뒤 Google이 반환한 메시지 ID를 받는다. Square 요청은 거래별 멱등 키를 사용하며 환불 신청 상태를 결과에 보관한다. [Google OAuth](https://developers.google.com/identity/protocols/oauth2/native-app) · [Gmail 전송](https://developers.google.com/workspace/gmail/api/guides/sending) · [Square 주문](https://developer.squareup.com/reference/square/orders-api/create-order) · [Square 예약](https://developer.squareup.com/reference/square/bookings-api/create-booking) · [Square 결제](https://developer.squareup.com/reference/square/payments-api/create-payment) · [Square 환불](https://developer.squareup.com/reference/square/refunds-api/refund-payment) · [Apple APNs 등록](https://developer.apple.com/documentation/usernotifications/registering-your-app-with-apns)
+
+### 네이버 예약과 메일 열기
+
+[네이버 브라우저 설정 파일](../examples/naver-browser-sites.json)에는 MY플레이스와 네이버 메일의 시작 주소, 로그인 이동과 화면 표시에 필요한 호스트가 들어 있다. 맥에서 아래 명령으로 시작하면 “네이버 MY플레이스 열어 줘”처럼 링크 없이 요청할 수 있다. 기존 `JJOKJI_BROWSER_SITES`에 매장을 등록했다면 두 JSON 배열의 항목을 합쳐 사용한다.
+
+~~~sh
+JJOKJI_BROWSER_SITES="$(cat examples/naver-browser-sites.json)" npm run sandbox
+~~~
+
+개인 쿠키가 없는 실제 Chrome에서 MY플레이스의 ‘예약’ 탭을 눌러 네이버 로그인으로 이동했다. 네이버 메일도 같은 인증 화면으로 이동했다. 두 경우 모두 모델에는 직접 조작 요청만 전달됐다. 네이버 안내에 따르면 예약한 아이디로 들어가야 예약 상세와 취소 조건이 보인다. 계정 안의 예약·메일 조회, 실제 예약 확정과 발송은 검증 전이다. [네이버 공식 예약 내역 안내](https://help.naver.com/service/11713/bookmark/5733?lang=ko&osType=COMMONOS)
+
+쿠팡은 마이쿠팡에서 주문목록과 배송조회를 제공한다. 이번에 계정 없이 주문목록 주소를 요청했을 때는 HTTP 403이 돌아왔다. 쿠팡 주문 조회·결제는 검증된 서비스 목록에서 제외했다. [쿠팡 공식 주문·결제 안내](https://news.coupang.com/archives/64322/)
 
 ### 직접 등록하는 웹 결제 페이지
 

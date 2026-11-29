@@ -19,10 +19,10 @@ npm의 패키지별 안정판을 확인하고, 아래 링크의 소스에서 실
 
 | 기술 | 확인한 기능과 버전 | 쪽지에서 쓰는 시점 |
 | --- | --- | --- |
-| Playwright | 안정 릴리스 1.65.1. 브라우저 컨텍스트별 쿠키와 웹 저장소를 분리한다. [릴리스](https://github.com/microsoft/playwright/releases/tag/v1.65.1) · [컨텍스트 격리](https://playwright.dev/docs/browser-contexts) | 같은 버전으로 별도 Chromium 프로필과 패키징된 Electron을 실제 조작해 검증했다. 현재 작업 브라우저는 입력·선택·클릭과 사용자 인계·재개를 지원한다. 계정 세션은 작업 종료 시 폐기한다. 브라우저 컨텍스트에 OS 수준 권한 경계를 맡기지 않는다. |
+| Playwright | 안정 릴리스 1.65.1. 브라우저 컨텍스트별 쿠키와 웹 저장소를 분리한다. [릴리스](https://github.com/microsoft/playwright/releases/tag/v1.65.1) · [컨텍스트 격리](https://playwright.dev/docs/browser-contexts) | 같은 버전으로 별도 Chromium 프로필과 패키징된 Electron을 실제 조작해 검증했다. 현재 작업 브라우저는 입력·선택·클릭과 사용자 인계·재개를 지원한다. 작업 종료 시 브라우저 컨텍스트를 닫는다. 소유자가 로그인을 기억하도록 지정한 사이트는 해당 호스트의 Secure 쿠키를 암호화해 복원할 수 있다. 브라우저 컨텍스트에 OS 수준 권한 경계를 맡기지 않는다. |
 | SQLite FTS5 | 이 맥의 Node에 포함된 SQLite 3.53.3에서 trigram을 비교했다. ‘다음 기차는 창가 좌석’ 한 건에 구문 검색 `"창가"`는 0건, `"창가 좌석"`은 1건이었다. 토큰 최소 길이가 한국어 짧은 취향 검색에 영향을 준다. [SQLite 소스](https://github.com/sqlite/sqlite) · [FTS5 trigram 문서](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) | 현재 기억 도구는 두 글자 검색도 처리하는 부분 문자열 검색을 유지한다. 보관함이 커질 때 짧은 검색어의 보조 경로와 수정·삭제 동기화를 포함해 색인을 비교한다. |
 | Model Context Protocol TypeScript SDK | 안정 릴리스 2.4.0. 서버의 도구 목록·입력 스키마를 조회하고 도구를 이름과 인자로 호출할 수 있다. [SDK 릴리스](https://github.com/modelcontextprotocol/typescript-sdk/releases/tag/v2.4.0) · [2026-07-28 도구 규약](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) | 현재는 호스트 개발자가 직접 등록한 함수 도구를 지원한다. MCP 서버를 연결할 때는 허용한 서버·도구와 스키마를 호스트의 등록 도구로 매핑하고 같은 승인·기록 경로를 사용한다. |
-| Temporal TypeScript SDK | 안정 릴리스 1.27.0. 워크플로의 작업 이력을 보존하며 실패한 Activity를 재시도할 수 있다. 외부 효과를 가진 Activity는 멱등성이 필요하다. [SDK 릴리스](https://github.com/temporalio/sdk-typescript/releases/tag/v1.27.0) · [Activity 정의와 멱등성](https://docs.temporal.io/activity-definition) | 현재 맥 하나의 대화는 SQLite와 한 실행 핸들로 처리한다. 앱을 닫은 뒤 다음 날까지 감시하거나 다른 워커로 이어가는 요건에는 검토할 가치가 있다. 결제 응답이 끊기면 같은 거래 키로 공급자 상태부터 조회해야 한다. |
+| Temporal TypeScript SDK | 안정 릴리스 1.27.0. 워크플로의 작업 이력을 보존하며 실패한 Activity를 재시도할 수 있다. 외부 효과를 가진 Activity는 멱등성이 필요하다. [SDK 릴리스](https://github.com/temporalio/sdk-typescript/releases/tag/v1.27.0) · [Activity 정의와 멱등성](https://docs.temporal.io/activity-definition) | 현재 맥 하나의 대화는 SQLite와 한 실행 핸들로 처리한다. 앱을 닫아도 맥의 SQLite 큐가 감시와 예약 실행을 이어간다. 여러 맥의 워커로 확장할 때에는 Temporal 도입을 검토할 수 있다. 결제 응답이 끊기면 같은 거래 키로 공급자 상태부터 조회해야 한다. |
 
 ## 어디에 무엇을 설치할까
 
@@ -47,7 +47,7 @@ flowchart LR
   H -->|부분 답변 · 승인 · 결과| C
 ```
 
-맥 서비스는 현재 소유자 한 명과 공유 대화 하나를 전제로 한다. 여러 사람이 각자 쓰는 서비스는 사용자와 대화별로 인증, 저장소와 실행 핸들을 분리해야 한다. 웹에 연결할 때는 로그인한 사용자를 확인하는 같은 출처 백엔드가 요청을 전달하고 맥의 연결 키를 보관한다.
+맥 서비스는 소유자 한 명을 전제로 한다. 소유자의 여러 기기가 같은 호스트에 연결하고, 활성 공간에 해당하는 기록을 읽는다. 여러 사람이 각자 쓰는 서비스는 사용자와 대화별로 인증, 저장소와 실행 핸들을 분리해야 한다. 웹에 연결할 때는 로그인한 사용자를 확인하는 같은 출처 백엔드가 요청을 전달하고 맥의 연결 키를 보관한다.
 
 ## 예시 하나로 도구를 끝까지 연결하기
 
