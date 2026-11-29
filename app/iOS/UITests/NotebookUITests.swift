@@ -54,6 +54,7 @@ final class NotebookUITests: XCTestCase {
         key.tap(); key.typeText("ios-simulator-fixture-key-0000000000")
         app.buttons["연결 확인"].tap()
         XCTAssertTrue(app.buttons["연결 설정"].waitForExistence(timeout:10))
+        app.buttons["도구 권한"].tap()
         let search = app.segmentedControls["policy.list_notes"]
         if !search.isHittable { app.swipeUp() }
         search.buttons["차단"].tap()
@@ -64,10 +65,13 @@ final class NotebookUITests: XCTestCase {
         let payload = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
         let tools = try XCTUnwrap(payload["tools"] as? [[String:String]])
         XCTAssertEqual(tools.first(where:{$0["id"] == "list_notes"})?["mode"],"off")
+        if !app.buttons["도구 권한"].isHittable { app.swipeDown() }
+        app.buttons["도구 권한"].tap()
         app.buttons["tab.보관함"].tap()
         XCTAssertTrue(app.staticTexts["연결 확인용 기억"].waitForExistence(timeout:5))
         app.buttons["tab.대화"].tap()
-        app.buttons["suggestion.remember"].tap()
+        app.buttons["대화 도구"].tap()
+        app.buttons["내 취향 기억하기"].tap()
         app.buttons["send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label == %@", "먼저 도착했어요.")).firstMatch.waitForExistence(timeout:5))
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
@@ -77,7 +81,7 @@ final class NotebookUITests: XCTestCase {
         clearChat.tap()
         app.buttons["대화 지우기"].tap()
         app.buttons["tab.대화"].tap()
-        XCTAssertTrue(app.buttons["suggestion.remember"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["suggestion.booking"].waitForExistence(timeout: 8))
         let draft = app.descendants(matching:.any).matching(identifier:"draft").firstMatch
         print("JJOKJI_DEMO_BEGIN \(Date().timeIntervalSince1970)")
         draft.tap()
@@ -87,8 +91,9 @@ final class NotebookUITests: XCTestCase {
         XCTAssertEqual(draft.value as? String, prompt)
         app.buttons["send"].tap()
         for label in ["예약자", "빈 시간", "예약 검토", "예약 확정"] {
-            let detail = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@", "127.0.0.1", label)).firstMatch
+            let detail = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH %@", "‘" + label + "’")).firstMatch
             XCTAssertTrue(detail.waitForExistence(timeout:20), label)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "127.0.0.1")).firstMatch.exists)
             if label == "예약 확정" {
                 attach(app, "browser-approval")
                 let (current, _) = try await URLSession.shared.data(for: request)

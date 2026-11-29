@@ -19,8 +19,11 @@ struct ContentView: View {
     @State private var shelf: Shelf = .chat
     @State private var panel: Panel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var tabSelection
     @State private var editNote: Note?
+    @State private var showTools = false
+    @State private var showBrowser = false
+    @State private var showSandbox = false
+    @State private var showActivity = false
     @State private var clearChat = false
     @State private var sampleText = ""
     @State private var quickActions = false
@@ -86,23 +89,21 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        ZStack(alignment: .top) {
+        ZStack {
             Button { typing = false; shelf = .me } label: {
-                VStack(spacing: -2) {
-                    Companion().padding(5).frame(width: 47, height: 47).floatingChrome(Circle())
-                    Text("쪽지").font(.subheadline.weight(.semibold)).padding(.horizontal, 11)
-                        .padding(.vertical, 3).floatingChrome(Capsule())
-                }
+                HStack(spacing: 5) {
+                    Companion().frame(width: 31, height: 31)
+                    Text("쪽지").font(.subheadline.weight(.semibold))
+                }.frame(minHeight: 44)
             }.accessibilityLabel("쪽지 프로필")
             HStack {
                 Button { typing = false; panel = .history } label: {
-                    Image(systemName: "equal").font(.system(size: 16, weight: .medium))
-                        .frame(width: 40, height: 40).floatingChrome(Circle())
+                    Image(systemName: "line.3.horizontal").font(.body)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }.accessibilityLabel("활동 기록")
                 Spacer()
-            }.padding(.horizontal, 12)
-        }.buttonStyle(.plain).padding(.top, 4).padding(.bottom, 3)
+            }.padding(.horizontal, 8)
+        }.buttonStyle(.plain)
     }
 
     private var tabs: some View {
@@ -115,18 +116,13 @@ struct ContentView: View {
                     Image(systemName: item.icon + (shelf == item ? ".fill" : ""))
                         .font(.system(size: 19, weight: .semibold))
                         .frame(maxWidth: .infinity, minHeight: 44)
-                        .background {
-                            if shelf == item {
-                                Capsule().fill(Ink.surface)
-                                    .matchedGeometryEffect(id: "selectedTab", in: tabSelection)
-                            }
-                        }
+                        .foregroundStyle(shelf == item ? Ink.text : Ink.muted)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(item.rawValue)
                     .accessibilityIdentifier("tab." + item.id.rawValue)
                     .accessibilityAddTraits(shelf == item ? .isSelected : [])
             }
-        }.padding(4).frame(maxWidth: 280).floatingChrome(Capsule())
+        }.frame(maxWidth: 256)
             .padding(.horizontal, 16).padding(.top, 3).padding(.bottom, 1)
     }
 
@@ -135,7 +131,9 @@ struct ContentView: View {
             GeometryReader { viewport in
             ScrollViewReader { reader in
                 ScrollView {
-                    if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil { welcome }
+                    if book.state.messages.isEmpty && book.state.approvals.isEmpty && outgoing == nil {
+                        welcome.frame(minHeight: viewport.size.height, alignment: .bottomLeading)
+                    }
                     else {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             ForEach(book.state.messages) { message in bubble(message) }
@@ -147,11 +145,12 @@ struct ContentView: View {
                             }
                             if !book.partial.isEmpty {
                                 bubble(Entry(id:"partial",role:"assistant",text:book.partial)).accessibilityIdentifier("streamingReply")
-                            } else if book.working || book.state.busy { ProgressView("쪽지가 확인 중이에요").font(.footnote) }
+                            } else if book.working || book.state.busy { ProgressView("확인 중이에요").font(.footnote) }
                             Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
                                 Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
                             })
-                        }.padding(.horizontal, 12).padding(.vertical, 9)
+                        }.padding(.horizontal, 18).padding(.vertical, 12)
+                            .frame(minHeight: viewport.size.height, alignment: .bottomLeading)
                     }
                 }
                 .coordinateSpace(name:"chatScroll")
@@ -174,22 +173,21 @@ struct ContentView: View {
     }
 
     private var welcome: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(book.demo ? "지금은 체험 모드예요. 무엇을 기억해 둘까요?" : "무엇을 맡겨 볼까요?")
-                .padding(.horizontal, 14).padding(.vertical, 11)
-                .background(Ink.surface, in: RoundedRectangle(cornerRadius: 21))
-            HStack(spacing: 7) {
-                suggestion("내 취향 기억하기", remember)
-                suggestion("저장한 메모 꺼내기", recall)
-            }
-        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-    }
-    private func suggestion(_ label: String, _ text: String) -> some View {
-        Button { fill(text) } label: {
-            Text(label).font(.footnote.weight(.medium)).padding(.horizontal, 12)
-                .padding(.vertical, 9).floatingChrome(Capsule()).frame(minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-            .accessibilityIdentifier(text == remember ? "suggestion.remember" : "suggestion.recall")
+        VStack(alignment: .leading, spacing: 4) {
+            Text(book.demo ? "무엇을 기억해 둘까요?" : "무엇을 맡길까요?")
+                .font(.title2.weight(.semibold))
+            Button {
+                fill(book.demo ? remember : "저녁 6시 반에 한 명 예약해 줘.")
+            } label: {
+                HStack(spacing: 6) {
+                    Text(book.demo ? "내 취향 기억하기" : "예약 맡기기")
+                    Image(systemName: "arrow.up.left").font(.caption)
+                }.font(.subheadline).foregroundStyle(Ink.muted)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+                .accessibilityIdentifier(book.demo ? "suggestion.remember" : "suggestion.booking")
+        }.padding(.horizontal, 21).padding(.bottom, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func fill(_ text: String) {
@@ -229,7 +227,7 @@ struct ContentView: View {
                     .background(Ink.text.opacity(sendable ? 1 : 0.62), in: Circle()).frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!sendable).accessibilityLabel("메시지 보내기").accessibilityIdentifier("send")
-        }.padding(3).floatingChrome(RoundedRectangle(cornerRadius: 25))
+        }.padding(3).background(Ink.surface, in: RoundedRectangle(cornerRadius: 24))
             .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 5)
     }
     private var sendable: Bool {
@@ -243,7 +241,7 @@ struct ContentView: View {
                 if entry.role == "user" { Spacer(minLength: 35) }
                 Text(entry.text).textSelection(.enabled)
                     .padding(.horizontal, 13).padding(.vertical, 10)
-                    .background(entry.role == "user" ? Ink.outgoing : Ink.surface,
+                    .background(entry.role == "user" ? Ink.outgoing : .clear,
                                 in: RoundedRectangle(cornerRadius: 21))
                 if entry.role != "user" { Spacer(minLength: 35) }
             }
@@ -251,24 +249,29 @@ struct ContentView: View {
     }
     private func approval(_ item: Permission) -> some View {
         SoftCard {
-            VStack(alignment: .leading, spacing: 12) {
-                Label("승인 요청", systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold))
-                Text(item.title)
-                    .font(.subheadline).foregroundStyle(Ink.muted)
-                Text(item.detail).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                if item.tool == "browser_act", let encoded = book.state.browser?.image { BrowserPhoto(encoded:encoded, compact:true).equatable() }
-                HStack { decisions(item) }.disabled(book.working)
-            }
+            VStack(alignment: .leading, spacing: 10) {
+                if item.tool == "browser_act", item.display != nil {
+                    let lines = item.detail.split(separator: "\n", maxSplits: 1)
+                    Text(String(lines.first ?? "")).font(.headline)
+                    if lines.count > 1 {
+                        Text(String(lines[1])).font(.subheadline).foregroundStyle(Ink.muted).textSelection(.enabled)
+                    }
+                    if let encoded = book.state.browser?.image {
+                        BrowserPhoto(encoded: encoded, compact: true).equatable()
+                    }
+                } else {
+                    Text(item.title).font(.headline)
+                    Text(item.detail).font(.subheadline).textSelection(.enabled)
+                }
+                HStack(spacing: 14) {
+                    Button(item.tool == "browser_handoff" ? "입력 완료 · 계속" : "승인하기") {
+                        Task { await book.decide(item, approve: true) }
+                    }.buttonStyle(PillAction(prominent: true))
+                    Button("거절") { Task { await book.decide(item, approve: false) } }
+                        .font(.subheadline).frame(minHeight: 44)
+                }.disabled(book.working)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    @ViewBuilder private func decisions(_ item: Permission) -> some View {
-        Button { Task { await book.decide(item, approve: false) } } label: {
-            Text("거절").frame(maxWidth: .infinity)
-        }.buttonStyle(PillAction())
-        Button { Task { await book.decide(item, approve: true) } } label: {
-            Text(item.tool == "browser_handoff" ? "입력 완료 · 계속" : "승인하기").frame(maxWidth: .infinity)
-        }.buttonStyle(PillAction(prominent: true))
     }
 
     private func pageTitle(_ title: String, _ subtitle: String) -> some View {
@@ -326,35 +329,32 @@ struct ContentView: View {
     private var settings: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                pageTitle("내 비서", "쪽지가 일하는 곳을 관리해요.")
-                SoftCard(tint: Ink.surface) {
-                    HStack {
-                        Companion().frame(width: 48, height: 48)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("쪽지").font(.title2.bold())
-                            Text(book.demo ? "이 아이폰에서 체험 중" : "내 맥에서 실행 중").font(.footnote).foregroundStyle(Ink.muted)
+                Text("내 비서").font(.title2.weight(.bold))
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(book.demo ? "이 아이폰에서 체험 중" : "맥에 연결됨").font(.headline)
+                        if let endpoint = book.endpoint {
+                            Text(endpoint.host ?? endpoint.absoluteString).font(.footnote).foregroundStyle(Ink.muted)
                         }
                     }
-                }
-                SoftCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Label("맥 연결", systemImage: "desktopcomputer").font(.headline)
-                        Text(book.endpoint?.absoluteString ?? "맥의 작업 샌드박스를 연결하면 브라우저를 열고 예약을 맡길 수 있어요.")
-                            .font(.subheadline).foregroundStyle(Ink.muted)
-                        Button(book.demo ? "맥 연결하기" : "연결 설정") { panel = .connection }.buttonStyle(PillAction(prominent: true))
+                    Spacer()
+                    Button(book.demo ? "맥 연결하기" : "연결 설정") { panel = .connection }
+                        .buttonStyle(PillAction(prominent: book.demo))
+                }.padding(.vertical, 8)
+                if let browser = book.state.browser {
+                    DisclosureGroup("작업 브라우저", isExpanded: $showBrowser) {
+                        WorkBrowserPanel(book: book, view: browser)
                     }
                 }
-                if let browser = book.state.browser { WorkBrowserPanel(book:book, view:browser) }
                 management
             }.padding(23)
         }
     }
     @ViewBuilder private var management: some View {
-        SoftCard {
-            VStack(alignment:.leading,spacing:12) {
-                Text("기억과 도구").font(.headline)
-                Button("대화 기록 지우기") { clearChat = true }.buttonStyle(PillAction())
-                if let tools = book.state.tools {
+        Divider()
+        if let tools = book.state.tools {
+            DisclosureGroup("도구 권한", isExpanded: $showTools) {
+                VStack(alignment: .leading, spacing: 12) {
                     ForEach(tools) { tool in
                         Divider()
                         VStack(alignment:.leading,spacing:4) {
@@ -369,14 +369,16 @@ struct ContentView: View {
                                 .disabled(book.working)
                         }
                     }
-                } else { Text("작업 샌드박스에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.").font(.footnote) }
-                if book.state.chatAvailable == false { Text("로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요.").font(.footnote) }
+                }
             }
         }
+        if book.state.chatAvailable == false {
+            Text("GPT 대화를 쓰려면 맥에서 API를 연결해 주세요.").font(.footnote)
+        }
         if let sandbox = book.state.sandbox {
-            SoftCard {
-                VStack(alignment:.leading,spacing:8) {
-                    Label("샌드박스",systemImage:"shippingbox").font(.headline)
+            Divider()
+            DisclosureGroup("샌드박스", isExpanded: $showSandbox) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text([sandbox.engine,"네트워크 " + sandbox.network,sandbox.memory,sandbox.timeout].joined(separator:" · ")).font(.subheadline)
                     Text(sandbox.filesystem).font(.footnote)
                     TextField("분석할 글",text:$sampleText,axis:.vertical).textFieldStyle(.roundedBorder)
@@ -387,9 +389,9 @@ struct ContentView: View {
                     if let result = book.state.messages.last(where:{$0.role == "status" && $0.text.hasPrefix("격리 분석 결과")}) { Text(result.text).font(.footnote) }
                 }
             }
-            SoftCard {
+            Divider()
+            DisclosureGroup("최근 실행 기록", isExpanded: $showActivity) {
                 VStack(alignment:.leading,spacing:9) {
-                    Text("최근 실행 기록").font(.headline)
                     if book.state.activity?.isEmpty != false { Text("아직 실행한 작업이 없어요.").font(.footnote) }
                     ForEach(Array((book.state.activity ?? []).prefix(12))) { item in
                         let title = book.state.tools?.first(where:{$0.id == item.tool})?.title ?? (item.tool == "memory" ? "기억 관리" : "맥 서비스")
@@ -398,6 +400,9 @@ struct ContentView: View {
                 }
             }
         }
+        Divider()
+        Button("대화 기록 지우기") { clearChat = true }
+            .font(.subheadline).foregroundStyle(Ink.muted).frame(minHeight: 44)
     }
     private var history: some View {
         VStack(alignment: .leading, spacing: 14) {

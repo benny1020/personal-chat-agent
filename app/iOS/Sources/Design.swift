@@ -34,11 +34,3 @@ struct PillAction: ButtonStyle {
             .opacity(configuration.isPressed ? 0.70 : 1)
     }
 }
-
-extension View {
-    func floatingChrome<S: InsettableShape>(_ shape: S) -> some View {
-        background(Color.white, in: shape)
-            .overlay { shape.strokeBorder(Ink.line.opacity(0.82), lineWidth: 0.65) }
-            .shadow(color: .black.opacity(0.045), radius: 7, x: 0, y: 2)
-    }
-}
