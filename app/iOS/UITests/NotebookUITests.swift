@@ -102,6 +102,14 @@ final class NotebookUITests: XCTestCase {
                 preview.tap()
                 let close = app.buttons["closeBrowserPhoto"]
                 XCTAssertTrue(close.waitForExistence(timeout: 5))
+                let canvas = app.scrollViews["browserPhotoCanvas"]
+                XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+                let details = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.10))
+                XCTAssertEqual(canvas.value as? String, "100%")
+                details.doubleTap()
+                XCTAssertTrue(app.scrollViews.matching(NSPredicate(format: "identifier == %@ AND value == %@", "browserPhotoCanvas", "250%")).firstMatch.waitForExistence(timeout: 4))
+                details.doubleTap()
+                XCTAssertTrue(app.scrollViews.matching(NSPredicate(format: "identifier == %@ AND value == %@", "browserPhotoCanvas", "100%")).firstMatch.waitForExistence(timeout: 4))
                 close.tap()
                 XCTAssertTrue(close.waitForNonExistence(timeout: 5))
             }

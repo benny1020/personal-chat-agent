@@ -523,15 +523,68 @@ private struct BrowserPhoto: View, Equatable {
             .accessibilityLabel("작업 사이트 화면 확대").accessibilityIdentifier("browserScreenshot")
             .sheet(isPresented: $expanded) {
                 NavigationStack {
-                    ScrollView([.horizontal, .vertical]) {
-                        Image(uiImage: photo)
-                            .accessibilityLabel("작업 사이트의 최근 화면")
-                    }
+                    SitePhotoViewer(photo: photo).id(encoded)
                     .navigationTitle("작업 사이트").navigationBarTitleDisplayMode(.inline)
                     .toolbar { Button("닫기") { expanded = false }.accessibilityIdentifier("closeBrowserPhoto") }
                 }
                 .presentationDragIndicator(.visible)
             }
+        }
+    }
+}
+
+private struct SitePhotoViewer: UIViewRepresentable {
+    let photo: UIImage
+
+    func makeUIView(context: Context) -> ZoomView { ZoomView(photo: photo) }
+    func updateUIView(_ view: ZoomView, context: Context) {}
+
+    final class ZoomView: UIScrollView, UIScrollViewDelegate {
+        private let photoView: UIImageView
+        private var laidOutSize: CGSize = .zero
+
+        init(photo: UIImage) {
+            photoView = UIImageView(image: photo)
+            super.init(frame: .zero)
+            contentInsetAdjustmentBehavior = .never
+            delegate = self
+            photoView.frame = CGRect(origin: .zero, size: photo.size)
+            contentSize = photo.size
+            addSubview(photoView)
+            accessibilityIdentifier = "browserPhotoCanvas"
+            photoView.isAccessibilityElement = true
+            photoView.accessibilityLabel = "작업 사이트의 최근 화면"
+            let tap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
+            tap.numberOfTapsRequired = 2
+            addGestureRecognizer(tap)
+        }
+        required init?(coder: NSCoder) { fatalError("Use init(photo:)") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != laidOutSize, bounds.width > 0, bounds.height > 0,
+                  let size = photoView.image?.size else { return }
+            laidOutSize = bounds.size
+            let fit = min(bounds.width / size.width, bounds.height / size.height)
+            maximumZoomScale = max(1, fit * 3)
+            minimumZoomScale = fit
+            setZoomScale(fit, animated: false)
+            setContentOffset(.zero, animated: false)
+        }
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { photoView }
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            accessibilityValue = "\(Int((100 * zoomScale / minimumZoomScale).rounded()))%"
+        }
+        @objc private func toggleZoom(_ sender: UITapGestureRecognizer) {
+            if zoomScale > minimumZoomScale * 1.05 {
+                setZoomScale(minimumZoomScale, animated: true)
+                return
+            }
+            let anchor = sender.location(in: photoView)
+            let factor = min(maximumZoomScale, minimumZoomScale * 2.5)
+            let width = bounds.width / factor, height = bounds.height / factor
+            zoom(to: CGRect(x: anchor.x - width / 2, y: anchor.y - height / 2,
+                            width: width, height: height), animated: true)
         }
     }
 }
