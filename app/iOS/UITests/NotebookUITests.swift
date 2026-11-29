@@ -159,7 +159,12 @@ final class NotebookUITests: XCTestCase {
         print("JJOKJI_HANDOFF_START \(Date().timeIntervalSince1970)")
         open.tap()
         let tools = app.buttons["브라우저 도구"]
-        XCTAssertTrue(tools.waitForExistence(timeout:10)); tools.tap()
+        XCTAssertTrue(tools.waitForExistence(timeout:10))
+        let canvas = app.images["브라우저 화면"]
+        XCTAssertTrue(canvas.waitForExistence(timeout:10))
+        canvas.pinch(withScale: 1.7, velocity: 1.8)
+        tools.tap()
+        XCTAssertTrue(app.buttons["축소"].waitForExistence(timeout:5))
         let next=app.buttons["다음 칸"]
         XCTAssertTrue(next.waitForExistence(timeout:10));next.tap()
         attach(app,"owner-browser")

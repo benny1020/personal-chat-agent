@@ -23,6 +23,7 @@ struct BrowserControlSheet: View {
   @State private var acquired = false
   @State private var closing = false
   @State private var rememberLogin = false
+  @State private var showTools = false
   @State private var zoomScale: CGFloat = 1
   @GestureState private var pinchScale: CGFloat = 1
 
@@ -74,21 +75,24 @@ struct BrowserControlSheet: View {
               .background(Ink.surface, in: RoundedRectangle(cornerRadius: 14))
             Button("입력") { submitInput() }.disabled(input.isEmpty)
               .frame(minWidth: 44, minHeight: 44)
-            Menu {
-              Button(zoomScale > 1 ? "축소" : "확대", systemImage: zoomScale > 1 ? "minus.magnifyingglass" : "plus.magnifyingglass") { zoomScale = zoomScale > 1 ? 1 : 2 }
-              Button("위로", systemImage: "arrow.up") { Task { await send("scroll", ["dy": "-450"]) } }
-              Button("아래로", systemImage: "arrow.down") { Task { await send("scroll", ["dy": "450"]) } }
-              Divider()
-              Button("다음 칸", systemImage: "arrow.right.to.line") { Task { await send("key", ["key": "Tab"]) } }
-              Button("이전 글자 지우기", systemImage: "delete.left") { Task { await send("key", ["key": "Backspace"]) } }
-              Button("Enter", systemImage: "return") { Task { await send("key", ["key": "Enter"]) } }
-              if origin?.hasPrefix("https://") == true {
-                Divider()
-                Toggle("이 사이트 로그인 기억", isOn: $rememberLogin)
-              }
+            Button {
+              showTools = true
             } label: {
-              Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-            }.accessibilityLabel("브라우저 도구")
+              Label("브라우저 도구", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .confirmationDialog("브라우저 도구", isPresented: $showTools) {
+              Button("다음 칸") { Task { await send("key", ["key": "Tab"]) } }
+              Button("이전 글자 지우기") { Task { await send("key", ["key": "Backspace"]) } }
+              Button("Enter") { Task { await send("key", ["key": "Enter"]) } }
+              Button(zoomScale > 1 ? "축소" : "확대") { zoomScale = zoomScale > 1 ? 1 : 2 }
+              Button("위로") { Task { await send("scroll", ["dy": "-450"]) } }
+              Button("아래로") { Task { await send("scroll", ["dy": "450"]) } }
+              if origin?.hasPrefix("https://") == true {
+                Button(rememberLogin ? "로그인 기억 해제" : "이 사이트 로그인 기억") { rememberLogin.toggle() }
+              }
+              Button("취소", role: .cancel) {}
+            }
           }
         } else if issue == nil {
           ProgressView("작업 브라우저 여는 중")
