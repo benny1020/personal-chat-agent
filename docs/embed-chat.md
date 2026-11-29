@@ -66,7 +66,8 @@ export function AssistantChat({ endpoint }) {
   --chat-line-height: 1.5;
   --chat-caption-size: .75rem;
   --chat-bubble-radius: 1.1rem;
-  --chat-outgoing: light-dark(#d4efdf, #234d38);
+  --chat-outgoing: light-dark(#ebd2b9, #503d30);
+  --chat-action: light-dark(#795537, #ebd2b9);
 }
 ```
 
@@ -98,4 +99,4 @@ struct AssistantTab: View {
 
 `host`는 맥의 HTTPS 주소, `pairingKey`는 기기에서 읽은 연결 키다. 입력, 대화 기록, 읽음, 스트리밍, 승인과 다시 연결이 들어 있다. 외부 폰트 다운로드 없이 Dynamic Type과 동작 줄이기를 따른다.
 
-테마를 바꾸려면 `AgentChatTheme`의 `body`, `caption`, `outgoing`, `surface`, `muted`, `lineSpacing`을 설정하고 `.environment(\.agentChatTheme, theme)`으로 주입한다. 이미 채팅 상태를 관리하는 앱은 `AgentChatTranscript`와 `AgentChatComposer`를 따로 쓸 수 있다. 쪽지 아이폰 앱은 이 방식으로 승인 카드와 브라우저 인계 화면, 음성 입력을 연결한다. [아이폰 앱의 실제 사용 코드](../app/iOS/Sources/ContentView.swift)
+테마를 바꾸려면 `AgentChatTheme`의 `body`, `caption`, `outgoing`, `surface`, `muted`, `action`, `actionForeground`, `lineSpacing`을 설정하고 `.environment(\.agentChatTheme, theme)`으로 주입한다. 이미 채팅 상태를 관리하는 앱은 `AgentChatTranscript`와 `AgentChatComposer`를 따로 쓸 수 있다. 쪽지 아이폰 앱은 이 방식으로 승인 카드와 브라우저 인계 화면, 음성 입력을 연결한다. [아이폰 앱의 실제 사용 코드](../app/iOS/Sources/ContentView.swift)
