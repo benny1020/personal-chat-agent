@@ -6,6 +6,7 @@ const labels = {
   settings: "내 비서",
 };
 const prompts = {
+  booking: "저녁 6시 반에 한 명 예약해 줘.",
   remember: "기차는 창가 좌석을 좋아해. 기억해 줘",
   recall: "저장한 메모를 보여 줘",
 };
@@ -20,6 +21,7 @@ let tab = "chat",
   working = false,
   pending = "",
   partial = "",
+  activity = "",
   decidingId = null,
   scrollToLatest = false;
 const content = $("#content"),
@@ -86,22 +88,17 @@ function approval(item) {
     browser_open: "작업 사이트를 열까요?",
     browser_read: "작업 화면을 확인할까요?",
     browser_receipt: "사이트의 예약 확인 문구를 남길까요?",
-    save_note: "보관함에 메모를 저장하도록 허용할까요?",
+    save_note: "이 내용을 보관함에 저장할까요?",
     list_notes: "보관함에서 기억을 검색할까요?",
     analyze_text: "이 글을 격리 환경에서 분석할까요?",
   };
-  const heading = element("h3");
-  heading.append(
-    element("i", "", "glyph computer"),
-    document.createTextNode(titles[item.tool] || item.tool),
-  );
-  const summary = element("details");
-  summary.open = true;
-  summary.append(
-    element("summary", "작업 요약"),
-    element("p", item.display || detail),
-  );
-  if (item.tool === "browser_act" && state.browser?.image) {
+  const display = item.display || detail;
+  const siteAction = item.tool === "browser_act" && item.display;
+  const lines = siteAction ? display.split("\n") : [];
+  card.append(element("h3", siteAction ? lines.shift() : titles[item.tool] || item.tool));
+  const context = siteAction ? lines.join("\n") : display;
+  if (context) card.append(element("p", context));
+  if (siteAction && state.browser?.image) {
     const preview = element("button", "", "approval-preview");
     preview.type = "button";
     preview.setAttribute("aria-expanded", "false");
@@ -112,9 +109,8 @@ function approval(item) {
       preview.setAttribute("aria-expanded", String(expand));
       caption.textContent = expand ? "접기" : "크게 보기";
     };
-    summary.append(preview);
+    card.append(preview);
   }
-  card.append(heading, summary);
   const actions = element("div", "", "actions");
   actions.append(
     button(
@@ -131,6 +127,11 @@ function showChat() {
   if (!state.messages.length && !state.approvals.length && !pending) {
     if (!content.querySelector(".welcome"))
       content.replaceChildren($("#welcome").content.cloneNode(true));
+    const live = state.mode === "live";
+    const suggestion = content.querySelector(".suggestions button");
+    suggestion.dataset.prompt = live ? "booking" : "remember";
+    suggestion.textContent = live ? "예약 맡기기" : "내 취향 기억하기";
+    content.querySelector(".welcome h2").textContent = live ? "무엇을 맡길까요?" : "무엇을 기억해 둘까요?";
     return;
   }
   let feed = content.querySelector(".feed");
@@ -151,7 +152,7 @@ function showChat() {
   else if (working || state.busy)
     rows.push([
       "working",
-      () => element("span", "쪽지가 확인 중이에요…", "waiting"),
+      () => element("span", activity || "확인 중이에요…", "waiting"),
     ]);
   const wanted = new Set(rows.map(([key]) => key));
   for (const [key, node] of nodes) if (!wanted.has(key)) node.remove();
@@ -175,6 +176,12 @@ const nearEnd = () =>
   scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
 window.notebook.onProgress((event) => {
   if (!working) return;
+  if (event.type === "activity") {
+    activity = event.label;
+    const waiting = content.querySelector(".waiting");
+    if (waiting) waiting.textContent = activity;
+    return;
+  }
   const follow = nearEnd();
   partial = event.type === "reset" ? "" : partial + event.delta;
   if (tab !== "chat") return;
@@ -247,7 +254,6 @@ function browserImage(view) {
 
 function workBrowser(view) {
   const panel = element("section", "", "panel management work-browser");
-  panel.append(element("h3", "작업 브라우저"));
   if (!view.active) {
     const form = element("form");
     const address = element("input");
@@ -361,21 +367,32 @@ function workBrowser(view) {
   return panel;
 }
 
+const expandedSettings = new Set();
+function setting(title, body) {
+  const row = element("details", "", "setting");
+  const label = element("summary", title);
+  row.open = expandedSettings.has(title);
+  label.addEventListener("click", (event) => {
+    event.preventDefault();
+    row.open = !row.open;
+    if (row.open) expandedSettings.add(title);
+    else expandedSettings.delete(title);
+  });
+  row.append(label, body);
+  return row;
+}
 function managePanel() {
   const panel = element("section", "", "panel management");
-  panel.append(element("h3", "기억과 도구"));
-  panel.append(
+  const clearChat =
     button("대화 기록 지우기", "secondary", () =>
       manageDialog(
         "대화 기록 지우기",
         "화면의 대화와 다음 답변에 쓰는 대화 문맥을 지웁니다. 보관함의 기억은 따로 관리합니다.",
         () => perform("manage", { action: "clearChat" }),
       ),
-    ),
-  );
+    );
   const reader = element("form", "", "panel management");
   reader.append(
-    element("h3", "격리 브라우저"),
     element(
       "p",
       "입력한 사이트의 문서만 읽습니다. 로그인 정보는 공유하지 않고 창을 닫으면 세션을 지웁니다.",
@@ -400,17 +417,12 @@ function managePanel() {
       open.disabled = false;
     }
   };
-  if (state.browser) content.append(workBrowser(state.browser));
-  content.append(panel, reader);
-  if (!state.tools || !state.sandbox) {
-    panel.append(
-      element(
-        "p",
-        "맥의 작업 샌드박스에 연결하면 도구 권한과 격리 실행 기록을 볼 수 있어요.",
-      ),
-    );
-    return;
-  }
+  if (state.browser) content.append(setting("작업 브라우저", workBrowser(state.browser)));
+  content.append(setting("격리 브라우저", reader));
+  clearChat.className = "clear-history";
+  content.append(clearChat);
+  if (!state.tools || !state.sandbox) return;
+  clearChat.before(setting("도구 권한", panel));
   if (state.chatAvailable === false)
     panel.append(
       element("p", "로컬 관리 모드 · GPT 대화에는 맥의 API 설정이 필요해요."),
@@ -434,7 +446,6 @@ function managePanel() {
   }
   const sandbox = element("section", "", "panel management");
   sandbox.append(
-    element("h3", "샌드박스"),
     element(
       "p",
       state.sandbox.engine +
@@ -462,9 +473,8 @@ function managePanel() {
     (row) => row.role === "status" && row.text.startsWith("격리 분석 결과"),
   );
   if (last) sandbox.append(element("p", last.text));
-  content.append(sandbox);
+  clearChat.before(setting("샌드박스", sandbox));
   const events = element("section", "", "panel management");
-  events.append(element("h3", "최근 실행 기록"));
   if (!state.activity?.length)
     events.append(element("p", "아직 실행한 작업이 없어요."));
   for (const item of (state.activity || []).slice(0, 12)) {
@@ -482,7 +492,7 @@ function managePanel() {
       ),
     );
   }
-  content.append(events);
+  clearChat.before(setting("최근 실행 기록", events));
 }
 function showOther() {
   if (tab === "discover") {
@@ -615,11 +625,13 @@ async function perform(action, ...args) {
   } finally {
     pending = "";
     partial = "";
+    activity = "";
     decidingId = null;
     working = false;
     $("#mode-name").textContent =
       state.mode === "live" ? "맥에 연결됨" : "기기에서 체험 중";
     const modeChanged = old.mode !== state.mode;
+    if (modeChanged) expandedSettings.clear();
     if (tab === "chat") {
       scrollToLatest =
         ((action === "send" || action === "decide") && nearEnd()) ||
@@ -703,8 +715,11 @@ setInterval(async () => {
       scrollToLatest = nearEnd();
       showChat();
     } else if (
-      tab === "archive" ||
-      (tab === "settings" && !content.contains(document.activeElement))
+      (tab === "archive" && JSON.stringify(previous.notes) !== JSON.stringify(next.notes)) ||
+      (tab === "settings" && !content.contains(document.activeElement) &&
+        (previous.browser?.stamp !== next.browser?.stamp ||
+          JSON.stringify(previous.activity) !== JSON.stringify(next.activity) ||
+          JSON.stringify(previous.tools) !== JSON.stringify(next.tools)))
     )
       showOther();
     controls();

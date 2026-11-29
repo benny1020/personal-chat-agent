@@ -41,6 +41,10 @@ export function openTurnStream(res) {
     queued = "";
   });
   return {
+    activity(label) {
+      flush();
+      write({ type: "activity", label });
+    },
     progress(frame) {
       if (res.destroyed) return;
       if (frame.type === "reset") {

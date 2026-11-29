@@ -188,7 +188,7 @@ export function openNotebook(directory, onEvent) {
           throw new Error("현재 대화에 해당 승인 요청이 없어요.");
         if (link) {
           uncertain = true;
-          const turn = { ...options(), onEvent };
+          const turn = { ...options(), onEvent, onActivity: (label) => onEvent?.({ type: "activity", label }) };
           const result = isSend
             ? await link.client.send(text, turn)
             : await link.client.decide(item.id, input.decision, turn);

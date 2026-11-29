@@ -84,10 +84,8 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.buttons["suggestion.booking"].waitForExistence(timeout: 8))
         let draft = app.descendants(matching:.any).matching(identifier:"draft").firstMatch
         print("JJOKJI_DEMO_BEGIN \(Date().timeIntervalSince1970)")
-        draft.tap()
+        app.buttons["suggestion.booking"].tap()
         let prompt = "저녁 6시 반에 한 명 예약해 줘."
-        UIPasteboard.general.string = prompt
-        draft.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(draft.value as? String, prompt)
         app.buttons["send"].tap()
         for label in ["예약자", "빈 시간", "예약 검토", "예약 확정"] {

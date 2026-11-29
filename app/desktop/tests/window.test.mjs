@@ -34,7 +34,7 @@ test(
       app = await _electron.launch(options);
       const page = await app.firstWindow();
       await page
-        .getByRole("heading", { name: "무엇을 맡겨 볼까요?" })
+        .getByRole("heading", { name: "무엇을 기억해 둘까요?" })
         .waitFor();
       return page;
     };
@@ -71,12 +71,7 @@ test(
         animations: "disabled",
       });
     }
-    await page.locator(".approval summary").click();
-    assert.equal(
-      await page.locator(".approval details").getAttribute("open"),
-      null,
-    );
-    await page.locator(".approval summary").click();
+    await page.locator(".approval").getByText("기차는 창가 좌석을 좋아해.", { exact: true }).waitFor();
     await page.getByRole("button", { name: "보관함", exact: true }).click();
     await page.getByText("승인해서 저장한 메모 0개").waitFor();
     await page.getByRole("button", { name: "대화", exact: true }).click();
@@ -136,6 +131,7 @@ test(
         );
       });
     });
+    await page.getByText("격리 브라우저", { exact: true }).click();
     await page.getByLabel("열람 주소").fill("https://reading.example/");
     const otherWindow = app.waitForEvent("window", {
       predicate: (w) => w !== page,
@@ -219,9 +215,9 @@ test(
         "finishing the answer preserves the reader’s position",
       );
       await page.getByRole("button", { name: "내 비서", exact: true }).click();
-      await page
-        .getByRole("heading", { name: "샌드박스", exact: true })
-        .waitFor();
+      assert.equal(await page.getByLabel("격리 텍스트 분석 권한").isVisible(), false);
+      await page.getByText("도구 권한", { exact: true }).click();
+      await page.getByText("최근 실행 기록", { exact: true }).click();
       await page
         .getByRole("combobox", { name: "격리 텍스트 분석 권한" })
         .selectOption("off");
@@ -231,11 +227,13 @@ test(
         .selectOption("ask");
       await page.getByText(/격리 텍스트 분석 · 건별 승인 설정/).waitFor();
       if (process.env.JJOKJI_TEST_DOCKER === "1") {
+        await page.getByText("샌드박스", { exact: true }).click();
         await page.getByRole("button", { name: "글 분석하기" }).click();
         await page.locator("dialog textarea").fill("기차 좌석");
         await page.getByRole("button", { name: "확인", exact: true }).click();
         await page.getByText(/격리 분석 결과 · 1줄 · 2어절/).waitFor();
       }
+      await page.getByText("작업 브라우저", { exact: true }).click();
       await page.getByLabel("작업 사이트 주소").fill(fixture.url);
       await page
         .getByRole("button", { name: "브라우저 열기", exact: true })
@@ -282,7 +280,7 @@ test(
       await work.getByLabel("작업 사이트 주소").waitFor();
       if (process.env.JJOKJI_MANAGEMENT_SCREENSHOT) {
         await page
-          .getByRole("heading", { name: "샌드박스", exact: true })
+          .getByText("샌드박스", { exact: true })
           .scrollIntoViewIfNeeded();
         await page.screenshot({
           path: process.env.JJOKJI_MANAGEMENT_SCREENSHOT,

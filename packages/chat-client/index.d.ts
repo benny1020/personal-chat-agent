@@ -33,6 +33,7 @@ export interface TurnOptions {
   /** Reuse only when retrying this exact request. */
   id?: string;
   signal?: AbortSignal;
+  onActivity?: (label: string) => void;
   onEvent?: (event: ChatEvent) => void;
 }
 export class ChatHttpError extends Error {

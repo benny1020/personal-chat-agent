@@ -100,6 +100,14 @@ export function createService({
     browser_read: (args) => browser.read(args.waitFor),
     browser_act: (args) => browser.act(args),
   };
+  let activeStream;
+  const browserActivity = {
+    browser_open: "작업 사이트를 열고 있어요",
+    browser_read: "사이트 내용을 읽고 있어요",
+    browser_handoff: "작업 화면을 다시 확인하고 있어요",
+    browser_act: "브라우저에서 작업 중이에요",
+    browser_receipt: "사이트의 접수번호를 확인하고 있어요",
+  };
   function browserTool(name, parameters, description) {
     return {
       name,
@@ -109,6 +117,7 @@ export function createService({
         if (!owner) {
           if (browserStopped) throw Error("이 브라우저 작업은 종료됐어요.");
           browserUsed = true;
+          activeStream?.activity(browserActivity[name]);
         }
         return browserOps[name](args, owner);
       },
@@ -333,6 +342,7 @@ export function createService({
         ?.split(",")
         .some((t) => t.trim().split(";")[0] === "application/x-ndjson");
     const stream = streaming ? openTurnStream(res) : undefined;
+    activeStream = stream;
     try {
       if (req.url === "/manage") {
         if (body.action.startsWith("browser")) {
@@ -509,6 +519,7 @@ export function createService({
         "응답을 끝까지 받지 못했어요. 보관함과 실행 기록에서 결과를 확인해 주세요.",
       );
     } finally {
+      activeStream = undefined;
       busy = false;
     }
     if (stream) stream.finish(state());

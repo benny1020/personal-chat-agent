@@ -145,7 +145,7 @@ struct ContentView: View {
                             }
                             if !book.partial.isEmpty {
                                 bubble(Entry(id:"partial",role:"assistant",text:book.partial)).accessibilityIdentifier("streamingReply")
-                            } else if book.working || book.state.busy { ProgressView("확인 중이에요").font(.footnote) }
+                            } else if book.working || book.state.busy { ProgressView(book.activity ?? "확인 중이에요").font(.footnote) }
                             Color.clear.frame(height: 1).id("end").background(GeometryReader { marker in
                                 Color.clear.preference(key:EndVisible.self, value: marker.frame(in:.named("chatScroll")).minY <= viewport.size.height + 50)
                             })
@@ -194,7 +194,7 @@ struct ContentView: View {
         shelf = .chat
         guard book.state.approvals.isEmpty else { typing = false; return }
         draft = text
-        typing = true
+        typing = false
     }
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 0) {

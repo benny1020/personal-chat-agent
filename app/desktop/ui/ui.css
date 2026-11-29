@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --canvas: #fcfcfc;
+  --canvas: #fff;
   --paper: white;
   --ink: #111;
   --quiet: #595959;
@@ -8,7 +8,7 @@
   --surface: #f2f2f2;
   --mine: #c3e6fa;
   --blue: #0866ff;
-  --column: min(70%, 704px);
+  --column: min(calc(100% - 64px), 650px);
   font:
     15px/1.42 -apple-system,
     BlinkMacSystemFont,
@@ -133,33 +133,24 @@ main {
 }
 header {
   flex: none;
-  height: 86px;
+  height: 60px;
   position: relative;
   display: flex;
   align-items: flex-start;
   padding: 12px;
   -webkit-app-region: drag;
 }
-.chrome,
-#profile span,
-#message-form,
-.approval,
-.menu-popup {
-  background: var(--paper);
-  box-shadow:
-    0 3px 16px #0000000b,
-    0 1px 3px #00000008;
-}
 .chrome {
   display: flex;
   align-items: center;
-  gap: 3px;
-  min-height: 29px;
-  padding: 2px 10px 2px 5px;
-  border: 1px solid #f2f2f2;
-  border-radius: 20px;
+  gap: 5px;
+  min-height: 36px;
+  padding: 3px 8px;
+  color: var(--quiet);
   font-size: 13px;
+  border-radius: 10px;
 }
+.chrome:hover { background: var(--surface); }
 #chats {
   anchor-name: --chats;
 }
@@ -171,29 +162,19 @@ header {
 #profile {
   position: absolute;
   left: 50%;
-  top: 10px;
+  top: 12px;
   transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  gap: 5px;
   align-items: center;
-  padding: 0 5px;
+  min-height: 36px;
+  border-radius: 10px;
 }
-#profile img {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-  z-index: 1;
-  filter: drop-shadow(0 3px 3px #00000009);
-}
-#profile span {
-  background: #fff;
-  border-radius: 0 0 10px 10px;
-  padding: 3px 9px 5px;
-  color: #111;
-  font-size: 12px;
-  font-weight: 650;
-}
+#profile img { width: 31px; height: 31px; object-fit: contain; }
+#profile span { font-size: 14px; font-weight: 600; }
 .menu-popup {
+  background: var(--paper);
+  box-shadow: 0 5px 18px #0001;
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 5px;
@@ -256,35 +237,16 @@ body[data-view="chat"] #content {
 .feed {
   margin-top: auto;
 }
-.welcome h2,
-.turn {
-  font-size: 15px;
-  line-height: 1.45;
-  letter-spacing: -0.15px;
-  font-weight: 400;
-}
-.welcome h2 {
-  display: table;
-  background: var(--surface);
-  border-radius: 18px;
-  padding: 9px 13px;
-}
-.suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 9px;
-}
+.welcome { padding: 12px 7px; }
+.welcome h2 { font-size: 25px; letter-spacing: -0.7px; font-weight: 620; }
 .suggestions button {
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: #fff;
-  padding: 7px 13px;
-  font-size: 13px;
+  padding: 9px 0;
+  min-height: 36px;
+  font-size: 14px;
+  color: var(--quiet);
 }
-.suggestions button:hover {
-  background: var(--surface);
-}
+.suggestions button::after { content: "↖"; margin-left: 7px; }
+.suggestions button:hover { color: var(--ink); text-decoration: underline; }
 .feed {
   display: flex;
   flex-direction: column;
@@ -303,7 +265,7 @@ body[data-view="chat"] #content {
   align-self: flex-end;
 }
 .turn.assistant {
-  background: var(--surface);
+  padding-inline: 4px;
   align-self: flex-start;
 }
 .turn.status,
@@ -330,37 +292,17 @@ body[data-view="chat"] #content {
   margin: 0 0 9px;
 }
 .approval {
-  margin: 6px 0 0;
-  border-color: #f0f0f0;
-  border-radius: 20px;
-  padding: 14px;
+  align-self: flex-start;
+  width: min(100%, 470px);
+  margin: 2px 0;
+  border: none;
+  background: #f5f6f6;
+  padding: 16px 18px;
 }
-.approval h3 {
-  font-size: 14px;
-  font-weight: 600;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 10px;
-}
-.approval h3 .glyph {
-  transform: scale(0.76);
-  transform-origin: left;
-  margin-right: -5px;
-}
-.approval details {
-  background: #f5f5f5;
-  border-radius: 12px;
-  padding: 8px 12px;
-}
-.approval summary {
-  color: var(--quiet);
-  font-size: 12px;
-  cursor: pointer;
-}
-.approval details p {
-  font-size: 14px;
-}
+.approval h3 { margin-bottom: 5px; }
+.approval p { white-space: pre-wrap; font-size: 14px; }
+.approval .secondary { color: var(--quiet); background: transparent; }
+.approval .actions button { min-height: 36px; }
 .actions {
   display: flex;
   gap: 7px;
@@ -391,7 +333,8 @@ footer {
   gap: 4px;
   padding: 6px 8px;
   border-radius: 25px;
-  border: 1px solid #f1f1f1;
+  background: #f5f6f7;
+  border: 1px solid transparent;
 }
 #message-form:focus-within {
   border-color: #d9dce0;
@@ -554,7 +497,7 @@ textarea {
 .browser-preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
 .work-browser form { display: grid; gap: 8px; }
 .work-browser form input:not([type="url"]), .work-browser select { max-width: 100%; min-width: 0; padding: 8px; }
-.work-browser p, .approval details p { white-space: pre-line; overflow-wrap: anywhere; }
+.work-browser p { white-space: pre-line; overflow-wrap: anywhere; }
 
 .approval-preview {
   position: relative;
@@ -582,3 +525,9 @@ textarea {
   background: white;
   font-size: 12px;
 }
+
+.setting { border-bottom: 1px solid var(--line); }
+.setting summary { cursor: pointer; padding: 14px 2px; font-weight: 550; }
+.setting .management { padding: 2px 2px 16px; margin: 0; border: 0; border-radius: 0; }
+.setting .tool-row:first-child { border: 0; }
+.clear-history { margin: 12px 0; padding: 7px 0; color: var(--quiet); }

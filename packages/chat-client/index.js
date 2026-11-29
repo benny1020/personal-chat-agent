@@ -17,7 +17,7 @@ export function createChatClient({
   if (!base.pathname.endsWith("/")) base.pathname += "/";
   let cached, tag;
   let generation = 0;
-  async function request(route, body, { signal, onEvent } = {}) {
+  async function request(route, body, { signal, onEvent, onActivity } = {}) {
     const reading = body === undefined;
     const version = ++generation;
     if (!reading) tag = undefined;
@@ -26,7 +26,7 @@ export function createChatClient({
     if (token) headers.set("Authorization", "Bearer " + token);
     if (reading && tag) headers.set("If-None-Match", tag);
     if (!reading) headers.set("Content-Type", "application/json");
-    if (onEvent) headers.set("Accept", "application/x-ndjson");
+    if (onEvent || onActivity) headers.set("Accept", "application/x-ndjson");
     const response = await transport(new URL(route, base), {
       method: reading ? "GET" : "POST",
       headers,
@@ -45,7 +45,7 @@ export function createChatClient({
     const value =
       response.headers.get("content-type")?.split(";")[0] ===
       "application/x-ndjson"
-        ? await consume(response, onEvent)
+        ? await consume(response, onEvent, onActivity)
         : await response.json();
     if (
       !value ||
@@ -92,7 +92,7 @@ export class ChatHttpError extends Error {
   }
 }
 
-async function consume(response, onEvent) {
+async function consume(response, onEvent, onActivity) {
   if (!response.body) throw new Error("응답 스트림이 비어 있어요.");
   const reader = response.body
     .pipeThrough(new TextDecoderStream("utf-8", { fatal: true }))
@@ -115,6 +115,7 @@ async function consume(response, onEvent) {
         if (!line.trim()) continue;
         const event = JSON.parse(line);
         if (event.type === "state") return event.state;
+        if (event.type === "activity" && typeof event.label === "string") onActivity?.(event.label);
         if (
           event.type === "reset" ||
           (event.type === "text" && typeof event.delta === "string")

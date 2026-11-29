@@ -339,7 +339,11 @@ test(
       await client.manage({ action: 'policy', tool: 'browser_act', mode: 'auto' });
       const id = crypto.randomUUID();
       const text = '예약 연습장에서 18:30 한 명 무료로 예약해 줘';
-      const completed = await client.send(text, { id });
+      const activities = [];
+      const completed = await client.send(text, { id, onActivity: (label) => activities.push(label) });
+      assert.ok(activities.includes("작업 사이트를 열고 있어요"));
+      assert.ok(activities.includes("브라우저에서 작업 중이에요"));
+      assert.equal(activities.at(-1), "사이트의 접수번호를 확인하고 있어요");
       assert.deepEqual(completed.approvals, []);
       assert.equal(completed.browser.active, false);
       assert.match(completed.messages.at(-1).text, /예약번호 DEMO-1830/);

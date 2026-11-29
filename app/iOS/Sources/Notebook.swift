@@ -43,6 +43,7 @@ struct WorkBrowser: Codable {
 struct SandboxInfo: Codable { let engine, network, filesystem, memory, timeout: String }
 private struct TurnFrame: Decodable {
     let type: String
+    let label: String?
     let delta: String?
     let state: NotebookState?
 }
@@ -102,6 +103,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 @MainActor final class Notebook: ObservableObject {
     @Published private(set) var state = NotebookState()
     @Published private(set) var endpoint: URL?
+    @Published private(set) var activity: String?
     @Published private(set) var partial = ""
     @Published private(set) var decidingId: String?
     @Published private(set) var working = false
@@ -151,6 +153,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
                     switch frame.type {
                     case "text":
                         if let delta = frame.delta { partial.append(delta) }
+                    case "activity": activity = frame.label
                     case "reset": partial = ""
                     case "state":
                         guard let final = frame.state else { throw LinkError("서버 응답을 확인해 주세요.") }
@@ -246,7 +249,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         working = true
         defer { working = false }
         decidingId = fields["approvalId"]
-        defer { partial = ""; decidingId = nil }
+        defer { partial = ""; activity = nil; decidingId = nil }
         var body = fields
         body["id"] = UUID().uuidString
         do { state = try await read(endpoint, token, path, body); return true }
