@@ -50,21 +50,32 @@ public struct AgentChatTranscript<Actions: View>: View {
     }
 
     public var body: some View {
-        let lastUser = messages.last { $0.role == "user" }?.id
-        ForEach(messages) { message in
-            if message.role == "status" {
-                Text(message.text).font(.footnote).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
-            } else {
-                bubble(message.text, mine: message.role == "user",
-                       receipt: outgoing == nil && message.id == lastUser && message.readAt != nil ? .read : nil)
-            }
+        // Keep the latest outgoing bubble and its receipt in one SwiftUI slot when
+        // the final state replaces the optimistic turn.
+        let latest = outgoing == nil ? messages.lastIndex { $0.role == "user" } : nil
+        let split = latest ?? messages.endIndex
+        ForEach(messages[..<split]) { message in history(message) }
+        if let text = outgoing ?? latest.map({ messages[$0].text }) {
+            let read = latest.map { messages[$0].readAt != nil } ?? false
+            let status: AgentChatDelivery? = outgoing != nil ? (delivery ?? .sending) : (read ? .read : nil)
+            bubble(text, mine: true, receipt: status)
         }
-        if let outgoing { bubble(outgoing, mine: true, receipt: delivery ?? .sending) }
+        if let latest {
+            ForEach(messages.suffix(from: messages.index(after: latest))) { message in history(message) }
+        }
         actions
         if !partial.isEmpty { bubble(partial, mine: false).accessibilityIdentifier("streamingReply") }
         if let activity {
             Text(activity).font(.footnote).foregroundStyle(theme.muted)
         } else if partial.isEmpty && replying { ReplyIndicator().transition(.opacity) }
+    }
+
+    @ViewBuilder private func history(_ message: AgentChatMessage) -> some View {
+        if message.role == "status" {
+            Text(message.text).font(.footnote).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
+        } else {
+            bubble(message.text, mine: message.role == "user")
+        }
     }
 
     private func bubble(_ text: String, mine: Bool, receipt: AgentChatDelivery? = nil) -> some View {

@@ -34,7 +34,7 @@ struct ContentView: View {
     @State private var quickActions = false
     @State private var draft = ""
     @State private var followingReply = true
-    @State private var outgoing: String?
+    private var outgoing: String? { book.outgoing }
     private var motion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.20) }
     private var showsTyping: Bool {
         book.partial.isEmpty && book.activity == nil &&
@@ -179,7 +179,6 @@ struct ContentView: View {
                     if followingReply && !value.isEmpty { reader.scrollTo("end",anchor:.bottom) }
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .animation(motion, value: lastItem)
                 .refreshable { await book.refresh() }
                 .onChange(of: lastItem) { _, _ in
                     if followingReply { withAnimation(motion) { reader.scrollTo("end", anchor: .bottom) } }
@@ -232,12 +231,10 @@ struct ContentView: View {
     private func sendDraft() {
         let submitted = draft
         followingReply = true
-        outgoing = submitted
         draft = ""
         typing = false
         Task {
             let accepted = await book.send(submitted)
-            outgoing = nil
             if !accepted && draft.isEmpty { draft = submitted }
         }
     }

@@ -100,6 +100,7 @@ typealias LinkError = AgentChatError
     @Published private(set) var state = NotebookState()
     @Published private(set) var endpoint: URL?
     @Published private(set) var activity: String?
+    @Published private(set) var outgoing: String?
     @Published private(set) var partial = ""
     @Published private(set) var delivery: AgentChatDelivery?
     @Published private(set) var decidingId: String?
@@ -219,6 +220,8 @@ typealias LinkError = AgentChatError
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !working, !state.busy, state.approvals.isEmpty, !text.isEmpty else { return false }
         guard text.count <= 8000 else { error = "메시지를 조금 줄여 주세요."; return false }
+        outgoing = text
+        defer { outgoing = nil }
         if demo { demoSend(text); persistDemo(); return true }
         var fields=["text":text]; fields["space"]=state.organizer?.active
         return await change("messages", fields)
