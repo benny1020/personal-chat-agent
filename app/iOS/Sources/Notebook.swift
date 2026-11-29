@@ -42,15 +42,6 @@ struct WorkBrowser: Codable {
     let controls: [PageControl]?
 }
 struct SandboxInfo: Codable { let engine, network, filesystem, memory, timeout: String }
-private struct TurnFrame: Decodable {
-    let type: String
-    let label: String?
-    let delta: String?
-    let state: NotebookState?
-    let stateETag: String?
-    let status: String?
-    let messageId: String?
-}
 struct RoomGuest: Codable {let contact:String;let avatar:AssistantProfile}
 struct RoomReply: Codable {let avatar:AssistantProfile}
 struct AccountsSummary: Codable {let model:String; let google:Bool; let shop:String?}
@@ -103,18 +94,7 @@ private enum Credential {
     static func remove() { SecItemDelete(query as CFDictionary) }
 }
 
-struct LinkError: LocalizedError {
-    let errorDescription: String?
-    init(_ text: String) { errorDescription = text }
-}
-
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
+typealias LinkError = AgentChatError
 
 @MainActor final class Notebook: ObservableObject {
     @Published private(set) var state = NotebookState()
@@ -126,9 +106,9 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     @Published private(set) var working = false
     @Published var error: String?
     private let defaults: UserDefaults
-    private let network = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+    private let network = AgentChatTransport<NotebookState>.makeSession()
+    private let transport = AgentChatTransport<NotebookState>()
     private var token = ""
-    private var cachedRead: (url: URL, key: String, tag: String, state: NotebookState)?
     private var readGeneration=0
     private var refreshing=false
     private var needsRefresh = false
@@ -142,10 +122,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
     static func address(_ value: String) -> URL? {
         guard let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil,
-              url.query == nil, url.fragment == nil,
-              url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1","localhost","[::1]"].contains(host))
-        else { return nil }
+              AgentChatTransport<NotebookState>.accepts(url) else { return nil }
         return url
     }
     func visitRoom(_ contact:String) async throws -> AssistantProfile {
@@ -191,71 +168,14 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         return try JSONDecoder().decode(OwnerFrame.self, from:data)
     }
     private func read(_ base: URL, _ secret: String, _ path: String, _ body: [String: String]? = nil) async throws -> NotebookState {
-        var request = URLRequest(url: base.appendingPathComponent(path))
-        request.setValue("Bearer " + secret, forHTTPHeaderField: "Authorization")
-        request.timeoutInterval = 135
-        let generation=readGeneration
-        let previous = cachedRead
-        if path == "state", let previous, previous.url == base, previous.key == secret {
-            request.setValue(previous.tag, forHTTPHeaderField: "If-None-Match")
-        }
-        if let body {
-            cachedRead = nil
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
-        }
-        if path == "messages" || path == "decisions" {
-            request.setValue("application/x-ndjson", forHTTPHeaderField:"Accept")
-            if path == "messages" { request.setValue("1", forHTTPHeaderField: "X-Chat-Receipts") }
-            let (bytes,response) = try await network.bytes(for:request)
-            if (response as? HTTPURLResponse)?.statusCode == 200, response.mimeType == "application/x-ndjson" {
-                let decoder = JSONDecoder()
-                for try await line in bytes.lines where !line.isEmpty {
-                    let frame = try decoder.decode(TurnFrame.self,from:Data(line.utf8))
-                    switch frame.type {
-                    case "receipt":
-                        if path == "messages", frame.messageId != nil {
-                            if frame.status == "received" { delivery = .received }
-                            if frame.status == "read" { delivery = .read }
-                        }
-                    case "text":
-                        if let delta = frame.delta { activity = nil; partial.append(delta) }
-                    case "activity": activity = frame.label
-                    case "reset": activity = nil; partial = ""
-                    case "state":
-                        guard let final = frame.state else { throw LinkError("서버 응답을 확인해 주세요.") }
-                        if generation == readGeneration, let tag = frame.stateETag { cachedRead = (base, secret, tag, final) }
-                        return final
-                    default: continue
-                    }
-                }
-                throw LinkError("응답이 끊겼어요. 새로고침으로 결과를 확인해 주세요.")
+        try await transport.request(base: base, token: secret, path: path, fields: body) { progress in
+            switch progress {
+            case .delivery(let status): delivery = status
+            case .activity(let label): activity = label
+            case .text(let delta): activity = nil; partial.append(delta)
+            case .reset: activity = nil; partial = ""
             }
-            var data = Data()
-            for try await byte in bytes { data.append(byte) }
-            let value = try decodeState(data, response)
-            if generation == readGeneration, let tag = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-State-ETag") { cachedRead = (base, secret, tag, value) }
-            return value
         }
-        let (data, response) = try await network.data(for: request)
-        let http = response as? HTTPURLResponse
-        if http?.statusCode == 304, let previous, request.value(forHTTPHeaderField: "If-None-Match") == previous.tag {
-            return previous.state
-        }
-        let value = try decodeState(data, response)
-        if generation != readGeneration {return value}
-        if let tag = http?.value(forHTTPHeaderField: path == "state" ? "ETag" : "X-State-ETag") {
-            cachedRead = (base, secret, tag, value)
-        } else { cachedRead = nil }
-        return value
-    }
-    private func decodeState(_ data:Data, _ response:URLResponse) throws -> NotebookState {
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            let reason = try? JSONDecoder().decode([String: String].self, from: data)
-            throw LinkError(reason?["error"] ?? "맥 샌드박스 응답을 확인해 주세요.")
-        }
-        return try JSONDecoder().decode(NotebookState.self, from: data)
     }
     func connect(_ address: String, _ key: String) async -> Bool {
         guard !working else { return false }
@@ -275,7 +195,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
     func disconnect() {
         guard !working else { return }
-        cachedRead = nil
+        transport.invalidate()
         readGeneration += 1
         Credential.remove(); defaults.removeObject(forKey: "mac")
         endpoint = nil; token = ""; needsRefresh = false; loadDemo()
@@ -283,13 +203,13 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func refresh(silent: Bool = false) async {
         guard !working, !refreshing, let endpoint else { return }
         let generation = readGeneration
-        let oldTag = cachedRead?.tag
+        let oldTag = transport.tag
         refreshing = true
         defer { refreshing = false }
         do {
             let updated = try await read(endpoint, token, "state")
             guard generation == readGeneration, self.endpoint == endpoint, !working else { return }
-            if oldTag == nil || oldTag != cachedRead?.tag || !silent { state = updated }
+            if oldTag == nil || oldTag != transport.tag || !silent { state = updated }
             needsRefresh = false
         } catch {
             if !silent && !Task.isCancelled && generation == readGeneration { needsRefresh = true; self.error = error.localizedDescription }
