@@ -31,6 +31,8 @@ npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'
 
 ## 쪽지 앱
 
+<img src="app/desktop/ui/avatar.png" width="72" height="72" alt="쪽지의 강아지 미미">
+
 아이폰이나 맥에서 일을 맡기면 맥 미니의 작업 샌드박스가 실행하는 개인 비서다. 예약 폼을 채우다가 로그인이 필요하면 **아이폰 채팅에서 같은 브라우저를 직접 조작**하고 비서에게 돌려줄 수 있다. 메일·PDF·일정, 예약 감시, 매장별 주문·결제와 위임 예산을 한 대화에서 다룬다. 실제 사용하는 서비스에는 내 계정과 매장 설정이 필요하다.
 
 [기능별 구현·검증표와 계정 설정](docs/personal-assistant.md) · [피클·뮤즈 영상 10편 비교](docs/video-review.md) · [기기별 화면 설계](docs/design.md)
@@ -43,9 +45,9 @@ npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'
 
 iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였다. 이 영상과 아래 맥 시연은 테스트 모델과 무료 예약 연습장을 사용한다. 아이폰에서 확대되는 화면은 최근 사이트 캡처다. 맥 브라우저를 직접 조작하는 장면은 아래의 [로그인 인계 시연](#내-아이폰에서-시작하기)에서 볼 수 있다.
 
-[아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46220493393)
+[아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46274224021)
 
-아이폰은 피클 한국 앱의 흰 대화면, 중앙 캐릭터와 녹색 사용자 말풍선을 참고했다. 첫 화면에는 입력창 위에 예시 하나만 둔다. 하단에는 네 개의 탐색 아이콘을 둔다. 왼쪽 메뉴에서 활동 기록을 열 수 있다. 쪽지의 캐릭터와 앱 아이콘은 새로 그렸다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [기기별 디자인과 기능 비교](docs/design.md)
+아이폰은 피클 한국 앱의 흰 대화면, 중앙 캐릭터와 녹색 사용자 말풍선을 참고했다. 첫 화면에는 입력창 위에 예시 하나만 둔다. 하단에는 네 개의 탐색 아이콘을 둔다. 왼쪽 메뉴에서 활동 기록을 열 수 있다. 아이폰과 맥의 앱 아이콘, 채팅 프로필에는 반려견 미미의 얼굴이 보인다. 비서의 방에서는 같은 그림의 전신을 볼 수 있다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [기기별 디자인과 기능 비교](docs/design.md)
 
 ## 기억·도구·샌드박스
 
@@ -59,21 +61,21 @@ iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였
 
 **대화할 때** · 보낸 메시지 아래에 ‘읽음’이 뜨고, 첫 답변이 도착하면 세 점이 문장으로 바뀐다. 아이폰 시뮬레이터와 테스트 모델에서 녹화한 장면이다.
 
-<img src="docs/iphone-chat-motion.gif" width="330" alt="아이폰 대화에서 보낸 메시지에 읽음이 표시되고, 왼쪽의 점 세 개가 움직이다 스트리밍 답변으로 바뀌는 모습">
+<img src="docs/iphone-chat-motion.gif" width="285" alt="아이폰 대화에서 보낸 메시지에 읽음이 표시되고, 왼쪽의 점 세 개가 움직이다 스트리밍 답변으로 바뀌는 모습">
 
-[모션 비교와 구현](docs/design.md#읽음과-답장-모션) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46255268687)
+[모션 비교와 구현](docs/design.md#읽음과-답장-모션) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46274224021)
 
 **로그인이 필요할 때** · 아이폰에서 ‘브라우저 열기’를 누르면 맥에 열려 있던 탭을 직접 조작한다. 화면을 손가락으로 확대해 입력칸을 고른 뒤 ‘다 했어요’를 누르면 비서가 같은 페이지에서 이어간다. 아래는 아이폰 시뮬레이터와 맥 호스트에서 녹화한 장면이다.
 
 <img src="docs/iphone-handoff-demo.gif" width="285" alt="대화에서 직접 조작을 열어 예약 폼의 입력칸을 선택하고 비서에게 탭을 돌려주는 아이폰 시연">
 
-[직접 조작 정지 화면](docs/iphone-owner-browser.png) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46238596030) · [화면 전송량 측정](docs/chat-browser-handoff.md#11월-29일-전송량과-조작-화면)
+[직접 조작 정지 화면](docs/iphone-owner-browser.png) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46274224021) · [화면 전송량 측정](docs/chat-browser-handoff.md#11월-29일-전송량과-조작-화면)
 
 ## 맥에서 쪽지 앱 열기
 
 맥용 Electron판은 메타 뮤즈 맥 공개 화면의 좁은 왼쪽 아이콘 바, 상단 중앙 프로필, 하단 채팅 영역과 입력창을 기준으로 구현했다. 사용자 말풍선은 하늘색이다. 맥이 사이트를 열거나 접수번호를 확인하면 진행 문구가 바뀐다. 브라우저 승인 카드의 첫 줄에는 곧 실행할 동작이 표시된다. 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
 
-**맥에서 자동 실행한 예약** · 왼쪽은 쪽지 앱, 오른쪽은 같은 작업을 진행하는 실제 Chrome 탭이다. 이름 입력, 시간 선택, 폼 제출 후 예약번호가 채팅에 도착하면 작업 창이 닫힌다.
+**맥에서 자동 실행한 예약** · 왼쪽은 쪽지 앱, 오른쪽은 예약 작업 중인 Chrome 탭에서 캡처한 화면이다. 이름 입력, 시간 선택, 폼 제출 후 예약번호가 채팅에 도착하면 작업 창이 닫힌다.
 
 <img src="docs/mac-browser-demo.gif" width="920" alt="왼쪽 맥 앱에서 예약 한 건을 요청하면 오른쪽 전용 Chrome이 이름과 시간을 입력해 접수하고 왼쪽 대화에 결과를 남기는 모습">
 
