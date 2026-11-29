@@ -1,3 +1,4 @@
+import { batchProgress, fitComposer, followChat } from "./viewport.js";
 import { icon } from "./presentation.js";
 import { ArrowUp } from "./visual-vendor.js";
 import { createChatClient } from "../index.js";
@@ -20,7 +21,7 @@ export function mountChat(container, options) {
   const client = options.client ?? createChatClient(options);
   const doc = container.ownerDocument;
   const labels = { ...koreanLabels, ...overrides };
-  const life = new AbortController();
+  const life = new doc.defaultView.AbortController();
   const root = node(doc, "section", "agent-chat");
   root.setAttribute("aria-label", labels.transcript);
   const feed = node(doc, "div", "agent-feed");
@@ -44,7 +45,13 @@ export function mountChat(container, options) {
   send.title = labels.send;
   send.append(icon(ArrowUp));
   send.type = "submit";
-  form.append(input, send);
+  const jump = node(doc, "button", "agent-jump");
+  jump.type = "button";
+  jump.hidden = true;
+  jump.title = labels.latest;
+  jump.setAttribute("aria-label", labels.latest);
+  jump.append(icon(ArrowUp));
+  form.append(input, send, jump);
   root.append(feed, notice, form);
   container.append(root);
 
@@ -52,8 +59,11 @@ export function mountChat(container, options) {
   let turn = makeTurn();
   let working = false;
   let needsRefresh = false;
+  let uncertain;
   let generation = 0;
   const { signal } = life;
+  const scroll = followChat(feed, jump);
+  const resizeInput = fitComposer(root, input, signal);
   function error(message = "") {
     notice.hidden = !message;
     errorText.textContent = message;
@@ -92,18 +102,18 @@ export function mountChat(container, options) {
     return card;
   }
   function draw() {
-    if (state) renderTranscript(feed, state, turn, approval, labels);
+    if (state) {
+      renderTranscript(feed, state, turn, approval, labels);
+      scroll.observeCards(feed.querySelectorAll(".agent-approval"));
+    }
     controls();
   }
-  function atBottom() {
-    return feed.scrollHeight - feed.scrollTop - feed.clientHeight < 64;
-  }
-  function progress(frame) {
+  const frames = batchProgress(doc.defaultView, frame => {
     if (signal.aborted) return;
-    const follow = atBottom();
+    const follow = scroll.nearEnd();
     if (!applyProgress(feed, turn, frame)) draw();
-    if (follow) feed.scrollTop = feed.scrollHeight;
-  }
+    if (follow) scroll.latest();
+  });
   async function refresh() {
     if (working || signal.aborted) return;
     if (reading) return reading;
@@ -113,13 +123,13 @@ export function mountChat(container, options) {
         const next = await client.state({ signal });
         if (signal.aborted || generation !== revision) return;
         const changed = next !== state;
-        const follow = atBottom();
+        const follow = scroll.nearEnd();
         state = next;
         needsRefresh = false;
         error();
         if (changed) draw();
         else controls();
-        if (changed && follow) feed.scrollTop = feed.scrollHeight;
+        if (changed && follow) scroll.latest();
       } catch (reason) {
         if (!signal.aborted && generation === revision)
           error(reason?.message || labels.unavailable);
@@ -142,13 +152,19 @@ export function mountChat(container, options) {
     reading = undefined;
     working = true;
     turn = makeTurn(text, decisionId);
-    if (text) input.value = "";
+    if (text) { input.value = ""; resizeInput(); }
     error();
     draw();
-    feed.scrollTop = feed.scrollHeight;
+    scroll.latest();
+    const space = state.organizer?.active;
+    const sameAttempt = uncertain && uncertain.space === space && uncertain.text === text &&
+      uncertain.decisionId === decisionId && uncertain.decision === decision;
+    const id = sameAttempt ? uncertain.id : doc.defaultView.crypto?.randomUUID?.();
+    const current = turn;
+    const progress = frame => { if (turn === current && !signal.aborted) frames.push(frame); };
     const options = {
       signal,
-      space: state.organizer?.active,
+      id, space,
       onEvent: progress,
       onReceipt: (receipt) => progress({ ...receipt, type: "receipt" }),
       onActivity: (label) => progress({ type: "activity", label }),
@@ -158,20 +174,25 @@ export function mountChat(container, options) {
         ? await client.decide(decisionId, decision, options)
         : await client.send(text, options);
       if (signal.aborted) return;
+      uncertain = undefined;
+      frames.flush();
       settleTranscript(feed, state, next, turn);
       state = next;
     } catch (reason) {
       if (signal.aborted) return;
       // The server may have committed the turn. Reconnect before enabling any write.
       needsRefresh = true;
+      uncertain = { id, text, space, decisionId, decision };
+      if (text && !input.value) { input.value = text; resizeInput(); }
       error(reason?.message || labels.unavailable);
     } finally {
+      frames.clear();
+      const follow = !signal.aborted && scroll.nearEnd();
       working = false;
       turn = makeTurn();
       if (!signal.aborted) {
-        const follow = atBottom();
         draw();
-        if (follow) feed.scrollTop = feed.scrollHeight;
+        if (follow) scroll.latest();
       }
     }
   }
@@ -196,6 +217,8 @@ export function mountChat(container, options) {
     refresh,
     destroy() {
       life.abort();
+      frames.clear();
+      scroll.destroy();
       clearInterval(timer);
       root.remove();
     },

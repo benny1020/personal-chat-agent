@@ -77,6 +77,7 @@ export function openNotebook(directory, onEvent) {
   let state = demo;
   let working = false;
   let uncertain = false;
+  let lastAttempt;
   const snapshot = () => ({
     mode: link ? "live" : "demo",
     port: link?.port,
@@ -123,6 +124,7 @@ export function openNotebook(directory, onEvent) {
         };
         const remote = checkState(await candidate.client.state(options()));
         link = candidate;
+        lastAttempt = undefined;
         state = remote;
         uncertain = false;
       } else if (action === "visitRoom") {
@@ -142,6 +144,7 @@ export function openNotebook(directory, onEvent) {
         state = checkState(await link.client.state(options()));
       } else if (action === "disconnect") {
         link = undefined;
+        lastAttempt = undefined;
         state = demo;
         uncertain = false;
       } else if (action === "state") {
@@ -203,8 +206,11 @@ export function openNotebook(directory, onEvent) {
           throw new Error("현재 대화에 해당 승인 요청이 없어요.");
         if (link) {
           uncertain = true;
+          const key = JSON.stringify([state.organizer?.active, action, isSend ? text : [item.id, input.decision]]);
+          if (lastAttempt?.key !== key) lastAttempt = {key, id: randomUUID()};
           const turn = {
             ...options(),
+            id: lastAttempt.id,
             space: state.organizer?.active,
             onEvent,
             onReceipt: (receipt) => onEvent?.({ type: "receipt", ...receipt }),
@@ -214,6 +220,7 @@ export function openNotebook(directory, onEvent) {
             ? await link.client.send(text, turn)
             : await link.client.decide(item.id, input.decision, turn);
           state = checkState(result);
+          lastAttempt = undefined;
           uncertain = false;
         } else {
           const next = structuredClone(demo);

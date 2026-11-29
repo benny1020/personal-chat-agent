@@ -13,7 +13,7 @@ export type ChatLabels = Record<
   | "refresh"
   | "unavailable",
   string
->;
+> & { latest?: string };
 export type ChatMountOptions<State extends ChatState = ChatState> = (
   | {
       client: Pick<ChatClient<State>, "state" | "send" | "decide">;

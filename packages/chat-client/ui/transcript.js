@@ -11,6 +11,7 @@ export const koreanLabels = Object.freeze({
   approve: "승인하기",
   reject: "거절",
   refresh: "다시 연결",
+  latest: "최신 메시지로 이동",
   unavailable: "대화에 연결할 수 없어요.",
 });
 
@@ -43,6 +44,7 @@ export function renderTranscript(
   turn,
   approval,
   labels = koreanLabels,
+  scroller = feed,
 ) {
   const doc = feed.ownerDocument;
   const existing = new Map(
@@ -50,6 +52,18 @@ export function renderTranscript(
   );
   const space = state.organizer?.active ?? "";
   const continuing = feed.dataset.space === space;
+  // Snapshots from an embedding host can prepend history. Keep the first visible row
+  // fixed, including in browsers that do not perform native scroll anchoring.
+  const firstMessage = feed.querySelector(".turn[data-key]");
+  let anchor, top;
+  if (continuing && firstMessage && state.messages.length &&
+      firstMessage.dataset.key !== "msg-" + state.messages[0].id &&
+      state.messages.some(item => "msg-" + item.id === firstMessage.dataset.key)) {
+    const edge = scroller.getBoundingClientRect().top;
+    anchor = Array.from(feed.children).find(row => row.getBoundingClientRect().bottom > edge);
+    top = anchor?.getBoundingClientRect().top;
+  }
+  let prepending = Boolean(anchor);
   feed.dataset.space = space;
   let index = 0;
   function row(key, make, text) {
@@ -66,7 +80,8 @@ export function renderTranscript(
     }
     if (feed.children[index] !== el)
       feed.insertBefore(el, feed.children[index] ?? null);
-    if (!mounted && (continuing || key === "pending")) reveal(el);
+    if (key === firstMessage?.dataset.key) prepending = false;
+    if (!mounted && !prepending && (continuing || key === "pending")) reveal(el);
     index++;
   }
   function message(key, role, text) {
@@ -106,7 +121,10 @@ export function renderTranscript(
   )
     row("typing", () => typing(doc, labels.typing));
   for (const el of existing.values()) el.remove();
+  if (anchor?.isConnected) scroller.scrollTop += anchor.getBoundingClientRect().top - top;
 }
+
+const partialNodes = new WeakMap();
 
 // Append subsequent tokens to the existing text node, even in a long conversation.
 export function applyProgress(feed, turn, frame) {
@@ -114,6 +132,7 @@ export function applyProgress(feed, turn, frame) {
   switch (frame.type) {
     case "receipt":
       turn.receipt = frame.status;
+      if (frame.messageId) turn.messageId = frame.messageId;
       break;
     case "activity":
       turn.activity = frame.label;
@@ -124,7 +143,11 @@ export function applyProgress(feed, turn, frame) {
     case "text": {
       turn.activity = "";
       turn.partial += frame.delta;
-      const text = feed?.querySelector('[data-key="partial"]')?.firstChild;
+      let text = partialNodes.get(turn);
+      if (!feed || text?.parentNode?.parentNode !== feed) {
+        text = feed?.querySelector('[data-key="partial"]')?.firstChild;
+        if (text) partialNodes.set(turn, text);
+      }
       if (text && !previousActivity) {
         text.appendData(frame.delta);
         return true;
@@ -140,7 +163,8 @@ export function settleTranscript(feed, previous, next, turn) {
   if (!feed || (!turn.text && !turn.partial)) return;
   const seen = new Set(previous.messages.map((item) => item.id));
   const added = next.messages.filter((item) => !seen.has(item.id));
-  const outgoing = added.find((item) => item.role === "user");
+  const outgoing = added.find(item => item.role === "user" &&
+    (turn.messageId ? item.id === turn.messageId : item.text === turn.text));
   const reply = added.findLast((item) => item.role === "assistant");
   for (const [key, text, item] of [
     ["pending", turn.text, outgoing],

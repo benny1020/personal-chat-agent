@@ -267,8 +267,10 @@ body[data-view="chat"] #content {
   background: var(--surface);
 }
 footer {
+  position: relative;
   padding: 4px 0 17px;
 }
+#composer > .agent-jump { color: var(--quiet); background: var(--surface); border: 1px solid currentColor; }
 #message-form {
   display: flex;
   align-items: flex-end;

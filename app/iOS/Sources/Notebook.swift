@@ -113,6 +113,7 @@ typealias LinkError = AgentChatError
     private var readGeneration=0
     private var refreshing=false
     private var needsRefresh = false
+    private var lastAttempt: (path: String, fields: [String: String], id: String)?
     var demo: Bool { endpoint == nil }
 
     init(defaults: UserDefaults = .standard) {
@@ -191,6 +192,7 @@ typealias LinkError = AgentChatError
         do {
             let remote = try await read(url, key, "state")
             try Credential.save(key)
+            lastAttempt = nil
             endpoint = url; token = key; state = remote; needsRefresh = false
             defaults.set(url.absoluteString, forKey: "mac")
             return true
@@ -201,6 +203,7 @@ typealias LinkError = AgentChatError
         transport.invalidate()
         readGeneration += 1
         Credential.remove(); defaults.removeObject(forKey: "mac")
+        lastAttempt = nil
         endpoint = nil; token = ""; needsRefresh = false; loadDemo()
     }
     func refresh(silent: Bool = false) async {
@@ -260,8 +263,18 @@ typealias LinkError = AgentChatError
         decidingId = fields["approvalId"]
         defer { partial = ""; activity = nil; decidingId = nil; delivery = nil }
         var body = fields
-        body["id"] = UUID().uuidString
-        do { state = try await read(endpoint, token, path, body); return true }
+        if let attempt = lastAttempt, attempt.path == path, attempt.fields == fields {
+            body["id"] = attempt.id
+        } else {
+            let id = UUID().uuidString
+            body["id"] = id
+            lastAttempt = path == "messages" || path == "decisions" ? (path, fields, id) : nil
+        }
+        do {
+            state = try await read(endpoint, token, path, body)
+            lastAttempt = nil
+            return true
+        }
         catch {
             needsRefresh = true
             self.error = (error as? LinkError)?.errorDescription ?? "처리 결과를 확인하지 못했어요. 대화를 새로고침해 주세요."

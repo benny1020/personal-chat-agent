@@ -195,3 +195,27 @@
     transform: translateY(-0.3rem);
   }
 }
+
+
+.agent-composer { position: relative; }
+.agent-chat[data-safe-bottom] .agent-composer {
+  margin-block-end: env(safe-area-inset-bottom, 0px);
+}
+.agent-jump:not([hidden]) {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: .5rem;
+  bottom: calc(100% + .3rem);
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.agent-chat .agent-jump {
+  background: var(--chat-surface, Canvas);
+  color: var(--chat-muted, CanvasText);
+  border: 1px solid currentColor;
+}
+.agent-jump svg { transform: rotate(180deg); }

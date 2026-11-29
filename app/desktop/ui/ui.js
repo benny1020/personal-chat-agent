@@ -1,3 +1,4 @@
+import { batchProgress, followChat } from "../node_modules/@personal-assistant/chat-client/ui/viewport.js";
 import { applyProgress, bindEnter, makeTurn, renderTranscript, settleTranscript } from "../node_modules/@personal-assistant/chat-client/ui/transcript.js";
 
 import { icon, reveal } from "../node_modules/@personal-assistant/chat-client/ui/presentation.js";
@@ -36,7 +37,7 @@ let tab = "chat",
 const content = $("#content"),
   draft = $("#draft"),
   scroller = $("#scroll");
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const scroll = followChat(scroller, $("#latest"), () => tab === "chat");
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -156,6 +157,7 @@ function approval(item) {
 }
 function showChat() {
   if (!state.messages.length && !state.approvals.length && !progress.text && !state.replying) {
+    scroll.observeCards([]);
     if (!content.querySelector(".welcome"))
       content.replaceChildren($("#welcome").content.cloneNode(true));
     const live = state.mode === "live";
@@ -172,26 +174,22 @@ function showChat() {
     feed = element("div", "", "feed agent-feed");
     content.replaceChildren(feed);
   }
-  renderTranscript(feed, state, progress, approval);
+  renderTranscript(feed, state, progress, approval, undefined, scroller);
+  scroll.observeCards(feed.querySelectorAll(".approval"));
   if (scrollToLatest) {
-    scroller.scrollTo({
-      top: scroller.scrollHeight,
-      behavior: reduced.matches || progress.text || progress.decision ? "instant" : "smooth",
-    });
+    scroll.latest();
     scrollToLatest = false;
   }
 }
-const nearEnd = () =>
-  scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
-window.notebook.onProgress((event) => {
-  if (!working) return;
-  const follow = nearEnd();
-  const feed = tab === "chat" ? content.querySelector(".feed") : null;
+const frames = batchProgress(window, event => {
+  const inChat = tab === "chat";
+  const follow = inChat && scroll.nearEnd();
+  const feed = inChat ? content.querySelector(".feed") : null;
   const appended = applyProgress(feed, progress, event);
-  if (tab !== "chat") return;
-  if (!appended) showChat();
-  if (follow) scroller.scrollTop = scroller.scrollHeight;
+  if (inChat && !appended) showChat();
+  if (follow) scroll.latest();
 });
+window.notebook.onProgress(event => { if (working) frames.push(event); });
 
 function section(title, subtitle) {
   content.replaceChildren(element("h2", title), element("p", subtitle));
@@ -1040,6 +1038,7 @@ function navigate(next) {
   $("#title").textContent = labels[tab];
   $("#composer").hidden = tab !== "chat";
   if (changed) {
+    scroll.observeCards([]);
     content.replaceChildren();
     scroller.scrollTop = 0;
     scrollToLatest = tab === "chat";
@@ -1054,8 +1053,6 @@ function navigate(next) {
 }
 async function perform(action, ...args) {
   if (working) return;
-  const nearBottom =
-    scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 65;
   const old = state;
   working = true;
   if (action === "decide") progress = makeTurn("", args[0]);
@@ -1065,13 +1062,14 @@ async function perform(action, ...args) {
   }
   if (action !== "state") {
     notice();
-    scrollToLatest = true;
+    scrollToLatest = action === "send" || scroll.nearEnd();
   }
   if (tab === "chat" && action !== "state") showChat();
   controls();
   try {
     const result = await window.notebook[action](...args);
     if (result.error) throw new Error(result.error);
+    frames.flush();
     if (tab === "chat") settleTranscript(content.querySelector(".feed"), old, result.state, progress);
     state = result.state;
     spaceChoices();
@@ -1080,6 +1078,7 @@ async function perform(action, ...args) {
     notice(error.message || "연결 상태를 확인해 주세요.");
     if (action === "send" && !draft.value) draft.value = args[0];
   } finally {
+    frames.clear();
     progress = makeTurn();
     working = false;
     $("#mode-name").textContent =
@@ -1087,11 +1086,7 @@ async function perform(action, ...args) {
     const modeChanged = old.mode !== state.mode;
     if (modeChanged) expandedSettings.clear();
     if (tab === "chat") {
-      scrollToLatest =
-        ((action === "send" || action === "decide") && nearEnd()) ||
-        (action === "state" &&
-          nearBottom &&
-          old.messages.length !== state.messages.length);
+      scrollToLatest = scroll.nearEnd() || old.organizer?.active !== state.organizer?.active;
       showChat();
     } else if (
       modeChanged ||
@@ -1149,7 +1144,7 @@ setInterval(async () => {
     state = next;
     spaceChoices();
     if (tab === "chat") {
-      scrollToLatest = nearEnd();
+      scrollToLatest = scroll.nearEnd();
       showChat();
     } else if (
       ((tab === "archive" || tab === "discover") &&

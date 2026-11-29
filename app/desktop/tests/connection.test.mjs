@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { openNotebook } from "../notebook.mjs";
 import { createService } from "../../mac/service.mjs";
@@ -71,4 +72,33 @@ test("맥 서버에 연결하면 두 클라이언트가 같은 대화와 승인�
   assert.equal(result.status, 200);
   assert.equal((await desktop("state")).notes[0].text, "창가");
   assert.equal((await desktop("disconnect")).notes.length, 0);
+});
+
+test("응답이 끊긴 전송을 다시 확인해도 같은 메시지는 한 번만 기록한다", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "jjokji-link-"));
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  const attempts = [];
+  const messages = [];
+  const server = createServer(async (req, res) => {
+    if (req.method === "POST") {
+      let raw = "";
+      for await (const bytes of req) raw += bytes;
+      const {id, text} = JSON.parse(raw);
+      if (!attempts.includes(id)) messages.push({id, role: "user", text});
+      attempts.push(id);
+      if (attempts.length === 1) { res.destroy(); return; }
+    }
+    res.writeHead(200, {"Content-Type": "application/json"});
+    res.end(JSON.stringify({messages, approvals: [], notes: [], busy: false}));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const desktop = openNotebook(directory);
+  await desktop("connect", {port: server.address().port, token: randomUUID()});
+  await assert.rejects(desktop("send", {text: "예약 확인"}));
+  assert.equal((await desktop("state")).messages.length, 1);
+  assert.equal((await desktop("send", {text: "예약 확인"})).messages.length, 1);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0], attempts[1]);
 });

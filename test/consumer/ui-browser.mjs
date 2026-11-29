@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { pathToFileURL } from "node:url";
 const {
-  default: { chromium },
+  default: { chromium, webkit },
 } = await import(pathToFileURL(process.argv[2]));
 const ui = import.meta.resolve("@personal-assistant/chat-client/ui");
 const sources = new Map([
@@ -13,10 +13,11 @@ const sources = new Map([
   ["/ui/index.js", ui],
   ["/ui/presentation.js", new URL("presentation.js", ui)],
   ["/ui/visual-vendor.js", new URL("visual-vendor.js", ui)],
+  ["/ui/viewport.js", new URL("viewport.js", ui)],
   ["/ui/transcript.js", new URL("transcript.js", ui)],
   ["/ui.css", import.meta.resolve("@personal-assistant/chat-client/ui.css")],
 ]);
-const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><link rel="stylesheet" href="/ui.css">
+const html = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/ui.css">
 <style>#app{height:24rem;--chat-font-size:18px}</style><main id="app"></main><aside></aside>
 <script type="module">
 import { mountChat } from '/ui/index.js';
@@ -28,6 +29,7 @@ const question = "이번 주 예약해 줘";
 const gate = Promise.withResolvers(),
   finish = Promise.withResolvers();
 let state = { messages: [], approvals: [], busy: false };
+const sendIds = [];
 let sends = 0,
   decisions = 0;
 const server = createServer(async (req, res) => {
@@ -43,6 +45,14 @@ const server = createServer(async (req, res) => {
       .end(JSON.stringify(state));
   } else if (req.url === "/api/messages") {
     sends++;
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    sendIds.push(JSON.parse(body).id);
+    if (sends === 3) {
+      state = {...state, messages: [...state.messages, {id: "retry", role: "assistant", text: "재연결됨"}]};
+      res.writeHead(200, {"Content-Type": "application/json"}).end(JSON.stringify(state));
+      return;
+    }
     if (sends === 2) {
       res.writeHead(503).end();
       return;
@@ -99,11 +109,11 @@ let browser;
 try {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  browser = await chromium.launch({
-    executablePath: process.env.JJOKJI_TEST_CHROME,
-    headless: true,
+  const mobile = process.argv[3] === "webkit";
+  browser = mobile ? await webkit.launch() : await chromium.launch({
+    executablePath: process.env.JJOKJI_TEST_CHROME, headless: true,
   });
-  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const page = await browser.newPage({ reducedMotion: "reduce", isMobile: mobile, hasTouch: mobile });
   await page.setViewportSize({ width: 320, height: 680 });
   await page.addInitScript(() => {
     window.animatedRows = [];
@@ -154,12 +164,18 @@ try {
   const reconnect = app.getByRole("button", { name: "다시 연결" });
   await reconnect.waitFor();
   assert.equal(await app.getByText("완료", { exact: true }).count(), 1);
+  assert.equal(await input.inputValue(), "연결 오류 확인");
   await input.fill("새 메시지");
   assert.ok(await app.getByRole("button", { name: "보내기" }).isDisabled());
   await reconnect.click();
-  await app.getByText("완료", { exact: true }).waitFor();
+  await reconnect.waitFor({state: "hidden"});
   assert.equal(sends, 2);
   assert.equal(decisions, 1);
+  assert.equal(await input.inputValue(), "새 메시지");
+  await input.fill("연결 오류 확인");
+  await input.press("Enter");
+  await app.getByText("재연결됨", {exact: true}).waitFor();
+  assert.ok(sendIds[1] && sendIds[1] === sendIds[2], "an explicit retry reuses the request ID");
   await page.waitForFunction(() => animatedRows.includes("msg-three"));
   await page.evaluate(() => chat.destroy());
   assert.equal(await app.locator(".agent-chat").count(), 0);
@@ -174,7 +190,108 @@ try {
   await page.locator("main").getByText("완료", { exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => animatedRows), []);
   await page.evaluate(() => { chat.destroy(); second.destroy(); });
-  console.log("Verified installed chat UI in Chromium");
+  // A custom client uses the same public mount API as a host application.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(async () => {
+    const { mountChat } = await import("/ui/index.js");
+    const messages = Array.from({ length: 180 }, (_, i) => ({
+      id: "history-" + i, role: "assistant", text: "이전 대화 " + i,
+    }));
+    window.fixture = { state: { messages, approvals: [], busy: false } };
+    const client = {
+      state: async () => fixture.state,
+      send(text, options) {
+        fixture.emit = options.onEvent;
+        fixture.options = options;
+        return new Promise(resolve => { fixture.finish = resolve; });
+      },
+    };
+    window.chat = mountChat(document.querySelector("main"), {client, refreshIntervalMs: 0});
+    await chat.ready;
+  });
+  const feed = app.locator(".agent-feed");
+  const atEnd = () => feed.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop < 4);
+  assert.ok(await atEnd());
+  await input.fill("길게 답해 줘");
+  await input.press("Enter");
+  await page.waitForFunction(() => Boolean(fixture.emit));
+  const measured = await page.evaluate(async () => {
+    const feed = document.querySelector("main .agent-feed");
+    const row = feed.querySelector('[data-key="msg-history-75"]');
+    fixture.row = row;
+    fixture.emit({type:"text", delta:"임시 문장"});
+    fixture.emit({type:"text", delta:"버릴 조각"});
+    fixture.emit({type:"reset"});
+    fixture.emit({type:"text", delta:"첫 줄\n"});
+    const reply = feed.querySelector('[data-key="partial"]');
+    const mutations = [];
+    const observer = new MutationObserver(records => mutations.push(...records));
+    observer.observe(feed, {subtree:true, characterData:true, childList:true});
+    fixture.expected = "첫 줄\n";
+    for (let i = 0; i < 120; i++) {
+      const delta = "응답 " + i + "\n";
+      fixture.expected += delta;
+      fixture.emit({type:"text", delta});
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    observer.disconnect();
+    return {text:reply.textContent, edits:mutations.filter(r => reply.contains(r.target)).length,
+      historyEdits:mutations.filter(r => row.contains(r.target)).length};
+  });
+  assert.ok(measured.text.startsWith("첫 줄\n응답 0\n") && measured.text.endsWith("응답 119\n"));
+  assert.ok(!measured.text.includes("버릴 조각"));
+  console.log("120 same-task deltas:", measured.edits, "reply mutations,", measured.historyEdits, "historical mutations");
+  assert.ok(measured.edits <= 2);
+  assert.equal(measured.historyEdits, 0);
+  assert.ok(await atEnd());
+  await feed.evaluate(() => {
+    fixture.row.scrollIntoView({block:"center"});
+    const range = document.createRange();
+    range.selectNodeContents(fixture.row);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  const jump = app.getByRole("button", {name:"최신 메시지로 이동"});
+  await jump.waitFor();
+  const rowY = () => page.evaluate(() => fixture.row.getBoundingClientRect().top);
+  const before = await rowY();
+  await page.evaluate(() => {
+    fixture.emit({type:"text", delta:"마지막 줄"});
+    fixture.state = {...fixture.state,messages:[...fixture.state.messages,
+      {id:"author",role:"user",text:"길게 답해 줘", readAt:"now"},
+      {id:"reply",role:"assistant",text:fixture.expected + "마지막 줄"}]};
+    fixture.finish(fixture.state);
+  });
+  await app.locator('[data-key="msg-reply"]').waitFor({state:"attached"});
+  assert.ok(Math.abs(await rowY() - before) < 2);
+  assert.equal(await app.locator('.turn.user').count(), 1);
+  await page.evaluate(async () => {
+    fixture.state = {...fixture.state, messages:[
+      ...Array.from({length:15}, (_,i) => ({id:"older-"+i,role:"assistant",text:"과거 기록 "+i})),
+      ...fixture.state.messages]};
+    await chat.refresh();
+  });
+  assert.ok(Math.abs(await rowY() - before) < 2, "prepending history keeps the visible row fixed");
+  assert.equal(await page.evaluate(() => getSelection().toString()), "이전 대화 75");
+  await jump.click();
+  assert.ok(await atEnd());
+  await input.fill("하나\n둘\n셋\n넷");
+  await page.waitForFunction(() => {
+    const feed = document.querySelector("main .agent-feed");
+    return feed.scrollHeight - feed.clientHeight - feed.scrollTop < 4;
+  });
+  assert.ok((await input.boundingBox()).height > 44);
+  await page.evaluate(async () => {
+    fixture.state = {...fixture.state, approvals: [{ id: "sizing", title: "미리보기", tool: "preview", arguments: "" }]};
+    await chat.refresh();
+    document.querySelector("main .agent-approval").style.minHeight = "260px";
+  });
+  await page.waitForFunction(() => {
+    const el = document.querySelector("main .agent-feed");
+    return el.scrollHeight - el.clientHeight - el.scrollTop < 4;
+  });
+  await page.evaluate(() => chat.destroy());
+  console.log("Verified installed chat UI in", mobile ? "mobile WebKit" : "Chromium");
 } finally {
   gate.resolve();
   finish.resolve();
