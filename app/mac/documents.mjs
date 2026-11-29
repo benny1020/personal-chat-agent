@@ -25,7 +25,8 @@ function type(field) {
 }
 export function documentTools(storage) {
   async function load(id) {
-    const { bytes } = storage.file(id);
+    const { bytes, mime } = storage.file(id);
+    if (mime !== "application/pdf") throw Error("PDF 문서를 선택해 주세요.");
     return PDFDocument.load(bytes);
   }
   return [
@@ -108,4 +109,39 @@ export async function validatePDF(data) {
   )
     throw Error("8MB 이하 PDF를 선택해 주세요.");
   await PDFDocument.load(data);
+}
+
+export async function validateFile(bytes, mime) {
+  if (mime === "application/pdf") return validatePDF(bytes);
+  if (
+    !["image/png", "image/jpeg"].includes(mime) ||
+    bytes.length > fileLimit ||
+    !bytes.length
+  )
+    throw Error("8MB 이하 PDF·PNG·JPEG를 선택해 주세요.");
+  const imageBounds = (w, h) => {
+    if (!w || !h || w * h > 24000000)
+      throw Error("2,400만 화소 이하 이미지를 선택해 주세요.");
+  };
+  const doc = await PDFDocument.create();
+  if (mime === "image/png") {
+    if (
+      bytes.length < 33 ||
+      bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" ||
+      bytes.toString("ascii", 12, 16) !== "IHDR"
+    )
+      throw Error("PNG 형식을 확인해 주세요.");
+    imageBounds(bytes.readUInt32BE(16), bytes.readUInt32BE(20));
+    await doc.embedPng(bytes);
+  } else {
+    if (
+      bytes[0] !== 0xff ||
+      bytes[1] !== 0xd8 ||
+      bytes.at(-2) !== 0xff ||
+      bytes.at(-1) !== 0xd9
+    )
+      throw Error("JPEG 형식을 확인해 주세요.");
+    const img = await doc.embedJpg(bytes);
+    imageBounds(img.width, img.height);
+  }
 }

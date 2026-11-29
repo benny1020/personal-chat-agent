@@ -63,6 +63,17 @@ export interface ChatClient<State extends ChatState> {
     width?: number;
     height?: number;
   }>;
+  importFile(
+    title: string,
+    bytes: Uint8Array,
+    space: string,
+    mime: "application/pdf" | "image/png" | "image/jpeg",
+    options?: { signal?: AbortSignal },
+  ): Promise<{ id: string; title: string }>;
+  downloadFile(
+    id: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<Uint8Array>;
   importPDF(
     title: string,
     bytes: Uint8Array,

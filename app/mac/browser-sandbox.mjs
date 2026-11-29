@@ -486,7 +486,14 @@ export function createBrowserSandbox({
     };
   return {
     open: exclusive(open),
-    read: exclusive(read),
+    read: exclusive(async (...args) => {
+      if (enabled().handoff) throw Error("직접 조작을 마친 뒤 계속해 주세요.");
+      return read(...args);
+    }),
+    resume: exclusive(async () => {
+      enabled().handoff = false;
+      return read();
+    }),
     quote: exclusive(checkout.prepare),
     checkout: exclusive(checkout.submit),
     checkoutDetail: checkout.describe,

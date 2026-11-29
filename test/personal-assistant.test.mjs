@@ -617,3 +617,33 @@ test("remembered site logins persist only encrypted secure exact-host cookies", 
   cookies.remove("https://merchant.example");
   assert.deepEqual(cookies.origins(), []);
 });
+
+test("images travel through the public client and stay private to the active space", async (t) => {
+  const { readFile } = await import("node:fs/promises");
+  const { createChatClient } = await import("../packages/chat-client/index.js");
+  const owner = "files-owner".repeat(4),
+    server = createService({ token: owner }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((r) => server.close(r)));
+  const baseURL = "http://127.0.0.1:" + server.address().port;
+  const api = createChatClient({ baseURL, token: owner });
+  const bytes = await readFile(
+    new URL("../app/desktop/ui/avatar.png", import.meta.url),
+  );
+  const item = await api.importFile("비서.png", bytes, "main", "image/png");
+  assert.deepEqual(Buffer.from(await api.downloadFile(item.id)), bytes);
+  const response = await fetch(baseURL + "/files/" + item.id, {
+    headers: { authorization: "Bearer " + owner },
+  });
+  assert.equal(response.headers.get("content-type"), "image/png");
+  await response.arrayBuffer();
+  assert.equal((await api.state()).organizer.items[0].kind, "image");
+  await assert.rejects(
+    api.importFile("bad.png", Buffer.from("<svg/>"), "main", "image/png"),
+  );
+  await api.manage({ action: "spaceCreate", title: "다른 대화" });
+  await assert.rejects(api.downloadFile(item.id));
+  await assert.rejects(
+    api.importFile("다른 공간.png", bytes, "main", "image/png"),
+  );
+});

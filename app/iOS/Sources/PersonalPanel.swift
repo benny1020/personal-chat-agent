@@ -101,7 +101,7 @@ struct ProfilePanel: View {
   }
 }
 
-// Recording lives only in this sheet. Text is sent when the user presses the usual send button.
+// Only the visible voice sheet records. Hands-free sending is explicitly enabled by its owner.
 @MainActor private final class VoiceInput: ObservableObject {
   @Published var text = ""
   @Published var issue: String?
@@ -112,6 +112,7 @@ struct ProfilePanel: View {
   private var tapped = false
   private var generation = UUID()
   private let speaker = AVSpeechSynthesizer()
+  var speaking: Bool { speaker.isSpeaking }
   func start() async {
     stop()
     let attempt = generation
@@ -188,26 +189,85 @@ struct VoicePanel: View {
   @ObservedObject var book: Notebook
   @Binding var draft: String
   @StateObject private var voice = VoiceInput()
+  @State private var handsFree = false
+  @State private var status = ""
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var phase
   var body: some View {
     NavigationStack {
       VStack(alignment: .leading, spacing: 20) {
         Text(voice.text.isEmpty ? "말한 내용이 여기에 표시돼요." : voice.text)
-        Button(voice.recording ? "녹음 끝내기" : "말하기") {
-          if voice.recording { voice.stop() } else { Task { await voice.start() } }
-        }
-        if let answer = book.state.messages.last(where: { $0.role == "assistant" }) {
-          Button("최근 답변 듣기") { voice.speak(answer.text) }
+        Toggle("말을 마치면 보내고 답변 듣기", isOn: $handsFree)
+        if handsFree {
+          Text(status).font(.footnote)
+        } else {
+          Button(voice.recording ? "녹음 끝내기" : "말하기") {
+            if voice.recording { voice.stop() } else { Task { await voice.start() } }
+          }
+          if let answer = book.state.messages.last(where: { $0.role == "assistant" }) {
+            Button("최근 답변 듣기") { voice.speak(answer.text) }
+          }
         }
         if let issue = voice.issue { Text(issue).font(.footnote) }
         Spacer()
         Button("대화에 넣기") {
           draft = voice.text
           dismiss()
-        }.disabled(voice.text.isEmpty)
+        }.disabled(voice.text.isEmpty || handsFree)
       }.padding().navigationTitle("음성 대화").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("닫기") { dismiss() } }
-    }.onDisappear { voice.stop() }.onChange(of: phase) { _, v in if v != .active { voice.stop() } }
+    }.task(id: handsFree) {
+      guard handsFree else { return }
+      await converse()
+    }.onDisappear {
+      handsFree = false
+      voice.stop()
+    }.onChange(of: phase) { _, v in
+      if v == .background {
+        handsFree = false
+        voice.stop()
+      }
+    }
+  }
+  @MainActor private func converse() async {
+    defer {
+      voice.stop()
+      handsFree = false
+    }
+    while handsFree && !Task.isCancelled {
+      if !book.state.approvals.isEmpty {
+        dismiss()
+        return
+      }
+      status = "듣고 있어요"
+      await voice.start()
+      guard voice.recording else { return }
+      var previous = voice.text
+      var changed = Date()
+      while voice.recording && handsFree && !Task.isCancelled {
+        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        if previous != voice.text {
+          previous = voice.text
+          changed = Date()
+        }
+        if Date().timeIntervalSince(changed) > (previous.isEmpty ? 12 : 1.7) { break }
+      }
+      let message = voice.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      voice.stop()
+      guard handsFree && !Task.isCancelled && !message.isEmpty else { return }
+      status = "답변을 기다리고 있어요"
+      guard await book.send(message), handsFree, !Task.isCancelled else { return }
+      if !book.state.approvals.isEmpty {
+        dismiss()
+        return
+      }
+      guard let answer = book.state.messages.last(where: { $0.role == "assistant" }) else { return }
+      status = "답변을 읽고 있어요"
+      voice.speak(answer.text)
+      do {
+        try await Task.sleep(for: .milliseconds(250))
+        while voice.speaking && handsFree { try await Task.sleep(for: .milliseconds(150)) }
+      } catch { return }
+    }
   }
 }

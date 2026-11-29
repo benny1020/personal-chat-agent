@@ -1,7 +1,7 @@
 import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
 import { peerDirectory } from "./peers.mjs";
-import { fileLimit, documentTools, validatePDF } from "./documents.mjs";
+import { fileLimit, documentTools, validateFile } from "./documents.mjs";
 import { organizeTool } from "./organizer.mjs";
 import { startWatches } from "./watches.mjs";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -64,6 +64,10 @@ const manage = z.discriminatedUnion("action", [
     id: z.uuid(),
     action: z.literal("feedConfig"),
     preference: z.string().trim().max(500),
+    time: z
+      .string()
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)
+      .optional(),
   }),
   z.object({
     id: z.uuid(),
@@ -158,7 +162,7 @@ export function createService({
     onChange: () => revision++,
   });
   const browserOps = {
-    browser_handoff: () => browser.read(),
+    browser_handoff: () => browser.resume(),
     browser_receipt: async (args) => {
       const result = await browser.receipt(args);
       const text =
@@ -548,7 +552,7 @@ export function createService({
       try {
         const file = store.organizer.file(req.url.slice(7));
         res.writeHead(200, {
-          "content-type": "application/pdf",
+          "content-type": file.mime,
           "cache-control": "no-store",
           "content-disposition": "attachment",
           "x-content-type-options": "nosniff",
@@ -568,31 +572,40 @@ export function createService({
         if (
           !name ||
           name.length > 100 ||
-          req.headers["content-type"] !== "application/pdf"
+          !["application/pdf", "image/jpeg", "image/png"].includes(
+            req.headers["content-type"],
+          )
         )
-          return respond(res, 400, { error: "PDF 이름을 확인해 주세요." });
+          return respond(res, 400, {
+            error: "파일 형식과 이름을 확인해 주세요.",
+          });
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
           size += chunk.length;
           if (size > fileLimit)
             return respond(res, 413, {
-              error: "8MB 이하 PDF를 선택해 주세요.",
+              error: "8MB 이하 PDF·PNG·JPEG를 선택해 주세요.",
             });
           chunks.push(chunk);
         }
         const bytes = Buffer.concat(chunks);
-        await validatePDF(bytes);
+        await validateFile(bytes, req.headers["content-type"]);
         if (space !== store.organizer.active())
           return respond(res, 409, {
             error: "열려 있는 공간을 확인해 주세요.",
           });
-        const result = store.organizer.saveFile(name, bytes);
+        const result = store.organizer.saveFile(
+          name,
+          bytes,
+          space,
+          req.headers["content-type"],
+        );
         revision++;
         return respond(res, 201, result);
       } catch {
         return respond(res, 400, {
-          error: "PDF를 읽을 수 없어요. 암호와 파일 형식을 확인해 주세요.",
+          error: "파일을 읽을 수 없어요. 크기·암호·형식을 확인해 주세요.",
         });
       }
     }
@@ -665,6 +678,12 @@ export function createService({
       return respond(res, 409, {
         error: "직접 조작 중인 기기에서 창을 닫은 뒤 계속해 주세요.",
       });
+    if (
+      req.url === "/manage" &&
+      body.action === "browserRead" &&
+      approvals.some((a) => a.tool === "browser_handoff")
+    )
+      return respond(res, 200, state());
     const hash = createHash("sha256")
       .update(req.url + JSON.stringify(body))
       .digest("hex");
@@ -817,7 +836,7 @@ export function createService({
               );
             else if (body.action === "forgetGoogle") store.forgetGoogle();
             else if (body.action === "feedConfig")
-              store.organizer.configureFeed(body.preference);
+              store.organizer.configureFeed(body.preference, body.time);
             else if (body.action === "shareTimes") {
               if (!directory.list().some((p) => p.id === body.contact))
                 throw Error("등록된 연락처를 확인해 주세요.");

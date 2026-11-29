@@ -16,6 +16,7 @@ struct PeerContact: Codable, Identifiable {
 }
 struct Organizer: Codable {
   let active, preset: String
+  var feedTime: String?
   var profile: AssistantProfile?
   var feed: String?
   let spaces: [SpaceInfo]
@@ -33,8 +34,8 @@ private struct MarkdownFile: FileDocument {
     FileWrapper(regularFileWithContents: Data(text.utf8))
   }
 }
-private struct PDFFile: FileDocument {
-  static let readableContentTypes: [UTType] = [.pdf]
+private struct BinaryFile: FileDocument {
+  static let readableContentTypes: [UTType] = [.pdf, .png, .jpeg]
   let data: Data
   init(_ data: Data) { self.data = data }
   init(configuration: ReadConfiguration) throws {
@@ -61,7 +62,7 @@ struct LibraryPanel: View {
   @State private var selection: LibraryItem?
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Button("PDF 가져오기") { importing = true }
+      Button("파일 가져오기") { importing = true }
       ForEach(data.items) { item in
         Button {
           selection = item
@@ -88,10 +89,10 @@ struct LibraryPanel: View {
           }
         }.padding(.vertical, 5)
       }
-    }.fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
+    }.fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .png, .jpeg]) { result in
       if case .success(let url) = result {
         Task {
-          do { try await book.importPDF(url, space: data.active) } catch {
+          do { try await book.importFile(url, space: data.active) } catch {
             book.error = error.localizedDescription
           }
         }
@@ -114,10 +115,20 @@ private struct LibraryEditor: View {
     _draft = State(initialValue: item.body)
     _done = State(initialValue: item.status == "done")
   }
+  private var binary: Bool { ["image", "pdf"].contains(item.kind) }
+  private var fileType: UTType {
+    item.body == "image/png" ? .png : item.body == "image/jpeg" ? .jpeg : .pdf
+  }
   var body: some View {
     NavigationStack {
       VStack {
-        if item.kind == "pdf" {
+        if item.kind == "image" {
+          if let pdf, let image = UIImage(data: pdf) {
+            Image(uiImage: image).resizable().scaledToFit()
+          } else {
+            ProgressView()
+          }
+        } else if item.kind == "pdf" {
           if let pdf { PDFPreview(data: pdf) } else { ProgressView() }
         } else if item.kind == "place",
           let place = try? JSONDecoder().decode(SavedPlace.self, from: Data(item.body.utf8))
@@ -130,10 +141,10 @@ private struct LibraryEditor: View {
         }
         if item.kind == "goal" { Toggle("완료", isOn: $done) }
         HStack {
-          Button("파일 저장") { if item.kind == "pdf" { pdfExport = true } else { export = true } }
-            .disabled(item.kind == "pdf" && pdf == nil)
+          Button("파일 저장") { if binary { pdfExport = true } else { export = true } }
+            .disabled(binary && pdf == nil)
           Spacer()
-          if !["receipt", "pdf", "place"].contains(item.kind) {
+          if !["receipt", "pdf", "place", "image"].contains(item.kind) {
             Button("변경 저장") {
               Task {
                 if await book.manage([
@@ -149,15 +160,16 @@ private struct LibraryEditor: View {
       }.padding().navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("닫기") { dismiss() } }
     }.task {
-      if item.kind == "pdf" {
-        do { pdf = try await book.fetchPDF(item.id) } catch {
+      if binary {
+        do { pdf = try await book.fetchFile(item.id) } catch {
           book.error = error.localizedDescription
           dismiss()
         }
       }
     }.fileExporter(
-      isPresented: $pdfExport, document: PDFFile(pdf ?? Data()), contentType: .pdf,
-      defaultFilename: "쪽지-" + String(item.id.prefix(8)) + ".pdf"
+      isPresented: $pdfExport, document: BinaryFile(pdf ?? Data()), contentType: fileType,
+      defaultFilename: "쪽지-" + String(item.id.prefix(8)) + "."
+        + (fileType.preferredFilenameExtension ?? "pdf")
     ) { if case .failure(let error) = $0 { book.error = error.localizedDescription } }
     .fileExporter(
       isPresented: $export, document: MarkdownFile(draft), contentType: .plainText,
@@ -200,14 +212,20 @@ struct FeedPanel: View {
   @ObservedObject var book: Notebook
   let data: Organizer
   @State private var preference = ""
+  @State private var clock = "08:00"
   var body: some View {
     DisclosureGroup("나에게 맞는 제안") {
       VStack(alignment: .leading, spacing: 8) {
         Text("진행 중인 목표를 바탕으로 하루에 한 번 제안해요.").font(.footnote)
         TextField("예: 주말에 할 수 있는 준비 한 가지", text: $preference, axis: .vertical)
+        TextField("맥의 현지 시각 · 08:00", text: $clock).keyboardType(.numbersAndPunctuation)
         HStack {
           Button("저장") {
-            Task { _ = await book.manage(["action": "feedConfig", "preference": preference]) }
+            Task {
+              _ = await book.manage([
+                "action": "feedConfig", "preference": preference, "time": clock,
+              ])
+            }
           }
           Spacer()
           if !(data.feed ?? "").isEmpty {
@@ -223,7 +241,10 @@ struct FeedPanel: View {
           Text(item.body).font(.subheadline)
         }
       }.padding(.vertical, 8)
-    }.onChange(of: data.feed, initial: true) { _, value in preference = value ?? "" }
+    }.onChange(of: data.feed, initial: true) { _, value in
+      preference = value ?? ""
+      clock = data.feedTime ?? "08:00"
+    }
   }
 }
 struct ContactRow: View {

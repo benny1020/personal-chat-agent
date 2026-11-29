@@ -129,10 +129,11 @@ export function openNotebook(directory, onEvent) {
         if (!link) throw Error("맥 연결을 확인해 주세요.");
         if (action === "downloadPDF")
           return link.client.downloadPDF(input.id, options());
-        await link.client.importPDF(
+        await link.client.importFile(
           input.title,
           input.bytes,
           input.space,
+          input.mime || "application/pdf",
           options(),
         );
         state = checkState(await link.client.state(options()));

@@ -37,6 +37,13 @@ export const organizeTool = [
     initial: "ask",
   },
 ];
+function nextDaily(time, now) {
+  const date = new Date(now),
+    [hour, minute] = time.split(":").map(Number);
+  date.setHours(hour, minute, 0, 0);
+  if (date.getTime() <= now) date.setDate(date.getDate() + 1);
+  return date.getTime();
+}
 export function openOrganizer(db) {
   const sql = (q) => db.prepare(q);
   db.exec(`CREATE TABLE IF NOT EXISTS spaces(id TEXT PRIMARY KEY,title TEXT NOT NULL);
@@ -53,6 +60,12 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS peer_times(contact TEXT,time INTEGER,PRIMARY KEY(contact,time));
     CREATE INDEX IF NOT EXISTS due_jobs ON jobs(status,at);
 `);
+  if (
+    !sql("PRAGMA table_info(feeds)")
+      .all()
+      .some((c) => c.name === "clock")
+  )
+    db.exec("ALTER TABLE feeds ADD COLUMN clock TEXT");
   for (const field of ["tool", "arguments"]) {
     if (
       !sql("PRAGMA table_info(jobs)")
@@ -119,6 +132,9 @@ export function openOrganizer(db) {
           '{"name":"쪽지","color":"leaf"}',
       ),
       active: active(),
+      feedTime:
+        sql("SELECT clock FROM feeds WHERE space=?").get(active())?.clock ??
+        null,
       feed:
         sql("SELECT preference FROM feeds WHERE space=?").get(active())
           ?.preference ?? "",
@@ -224,12 +240,15 @@ export function openOrganizer(db) {
         hash,
         JSON.stringify(reply),
       ),
-    configureFeed(preference) {
-      sql("INSERT OR REPLACE INTO feeds VALUES(?,?,?,?)").run(
+    configureFeed(preference, time = null) {
+      sql(
+        "INSERT OR REPLACE INTO feeds(space,preference,next_at,revision,clock) VALUES(?,?,?,?,?)",
+      ).run(
         active(),
         preference,
-        Date.now(),
+        time ? nextDaily(time, Date.now()) : Date.now(),
         randomUUID(),
+        time,
       );
     },
     nextFeed(now) {
@@ -252,7 +271,11 @@ export function openOrganizer(db) {
       if (
         !sql(
           "UPDATE feeds SET next_at=? WHERE space=? AND revision=? AND preference<>''",
-        ).run(Date.now() + 86400000, due.space, due.revision).changes
+        ).run(
+          due.clock ? nextDaily(due.clock, Date.now()) : Date.now() + 86400000,
+          due.space,
+          due.revision,
+        ).changes
       )
         return false;
       if (
@@ -296,12 +319,19 @@ export function openOrganizer(db) {
       ).run(id, active(), title, start, end, tool, JSON.stringify(args));
       return { id, at, expires };
     },
-    saveFile(title, bytes, space = active()) {
+    saveFile(title, bytes, space = active(), mime = "application/pdf") {
       if (bytes.length > 8 * 1024 * 1024)
         throw Error("8MB 이하 PDF를 선택해 주세요.");
       db.exec("SAVEPOINT save_pdf");
       try {
-        const result = addItem({ kind: "pdf", title, body: "PDF 문서" }, space);
+        const result = addItem(
+          {
+            kind: mime === "application/pdf" ? "pdf" : "image",
+            title,
+            body: mime === "application/pdf" ? "PDF 문서" : mime,
+          },
+          space,
+        );
         sql("INSERT INTO files VALUES(?,?)").run(result.id, bytes);
         db.exec("RELEASE save_pdf");
         return result;
@@ -312,7 +342,7 @@ export function openOrganizer(db) {
     },
     file(id, space = active()) {
       const file = sql(
-        "SELECT l.title,f.bytes FROM library l JOIN files f ON l.id=f.id WHERE l.space=? AND l.id=?",
+        "SELECT l.title,f.bytes,CASE WHEN l.kind='image' THEN l.body ELSE 'application/pdf' END AS mime FROM library l JOIN files f ON l.id=f.id WHERE l.space=? AND l.id=?",
       ).get(space, id);
       if (!file) throw Error("현재 공간에서 파일을 찾을 수 없어요.");
       return file;
@@ -340,7 +370,7 @@ export function openOrganizer(db) {
       } else if (body.action === "itemUpdate") {
         if (
           !sql(
-            "UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf','place')",
+            "UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf','place','image')",
           ).run(
             body.body,
             body.status,

@@ -92,7 +92,9 @@ else {
         if (action === "importPDF") {
           const result = await dialog.showOpenDialog(window, {
             properties: ["openFile"],
-            filters: [{ name: "PDF", extensions: ["pdf"] }],
+            filters: [
+              { name: "PDF·이미지", extensions: ["pdf", "png", "jpg", "jpeg"] },
+            ],
           });
           if (result.canceled) return {};
           const file = result.filePaths[0];
@@ -103,14 +105,26 @@ else {
               space: input.space,
               title: file.split("/").pop().slice(0, 100),
               bytes: await readFile(file),
+              mime: {
+                pdf: "application/pdf",
+                png: "image/png",
+                jpg: "image/jpeg",
+                jpeg: "image/jpeg",
+              }[file.split(".").pop().toLowerCase()],
             }),
           };
         }
+        if (action === "previewImage") {
+          const bytes = await perform("downloadPDF", { id: input.id });
+          return { image: Buffer.from(bytes).toString("base64") };
+        }
         if (action === "downloadPDF") {
           const data = await perform("downloadPDF", { id: input.id });
+          const ext =
+            { "image/png": "png", "image/jpeg": "jpg" }[input.mime] || "pdf";
           const result = await dialog.showSaveDialog(window, {
-            defaultPath: "쪽지-" + input.id + ".pdf",
-            filters: [{ name: "PDF", extensions: ["pdf"] }],
+            defaultPath: "쪽지-" + input.id + "." + ext,
+            filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
           });
           if (!result.canceled)
             await writeFile(result.filePath, data, { mode: 0o600 });

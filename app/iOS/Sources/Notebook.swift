@@ -138,7 +138,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         else { return nil }
         return url
     }
-    func fetchPDF(_ id: String) async throws -> Data {
+    func fetchFile(_ id: String) async throws -> Data {
         guard let endpoint, UUID(uuidString:id) != nil else { throw LinkError("맥 연결을 확인해 주세요.") }
         var req=URLRequest(url:endpoint.appendingPathComponent("files").appendingPathComponent(id))
         req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
@@ -146,19 +146,19 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
         guard (response as? HTTPURLResponse)?.statusCode==200 else { throw LinkError("PDF 파일을 열 수 없어요.") }
         return data
     }
-    func importPDF(_ url:URL,space:String) async throws {
+    func importFile(_ url:URL,space:String) async throws {
         guard let endpoint else { throw LinkError("맥을 연결해 주세요.") }
         let accessed=url.startAccessingSecurityScopedResource()
         defer { if accessed {url.stopAccessingSecurityScopedResource()} }
-        guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize, size<=8388608 else { throw LinkError("8MB 이하 PDF를 선택해 주세요.") }
+        guard let size=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize, size<=8388608 else { throw LinkError("8MB 이하 파일를 선택해 주세요.") }
         var req=URLRequest(url:endpoint.appendingPathComponent("files"))
         req.httpMethod="POST"
         req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
-        req.setValue("application/pdf",forHTTPHeaderField:"Content-Type")
+        guard let mime=["pdf":"application/pdf","jpg":"image/jpeg","jpeg":"image/jpeg","png":"image/png"][url.pathExtension.lowercased()] else {throw LinkError("PDF·PNG·JPEG를 선택해 주세요.")}; req.setValue(mime,forHTTPHeaderField:"Content-Type")
         req.setValue(space,forHTTPHeaderField:"X-Jjokji-Space")
         req.setValue(url.lastPathComponent.addingPercentEncoding(withAllowedCharacters:.alphanumerics),forHTTPHeaderField:"X-Jjokji-Title")
         let (_,response)=try await network.upload(for:req,fromFile:url)
-        guard (response as? HTTPURLResponse)?.statusCode==201 else {throw LinkError("PDF 저장 결과를 확인해 주세요.")}
+        guard (response as? HTTPURLResponse)?.statusCode==201 else {throw LinkError("파일 저장 결과를 확인해 주세요.")}
         await refresh()
     }
     func control(_ approval: String, _ lease: String, _ action: String, _ fields: [String:String]) async throws -> OwnerFrame {

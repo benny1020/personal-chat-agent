@@ -8,7 +8,9 @@ contextBridge.exposeInMainWorld("notebook", {
   openMap: (place) => ipcRenderer.invoke("notebook", "openMap", place),
   poll: () => ipcRenderer.invoke("notebook", "poll"),
   importPDF: (space) => ipcRenderer.invoke("notebook", "importPDF", { space }),
-  downloadPDF: (id) => ipcRenderer.invoke("notebook", "downloadPDF", { id }),
+  previewImage: (id) => ipcRenderer.invoke("notebook", "previewImage", { id }),
+  downloadPDF: (id, mime) =>
+    ipcRenderer.invoke("notebook", "downloadPDF", { id, mime }),
   exportText: (title, text) =>
     ipcRenderer.invoke("notebook", "exportText", { title, text }),
   state: () => ipcRenderer.invoke("notebook", "state"),

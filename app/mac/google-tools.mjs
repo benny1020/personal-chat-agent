@@ -335,9 +335,10 @@ export function googleTools(getToken, transport = fetch) {
             if (saved.title !== ref.name)
               throw Error("첨부 문서의 이름을 확인해 주세요.");
             file = {
-              name: saved.title.endsWith(".pdf")
-                ? saved.title
-                : saved.title + ".pdf",
+              name:
+                saved.mime !== "application/pdf" || saved.title.endsWith(".pdf")
+                  ? saved.title
+                  : saved.title + ".pdf",
               data: Buffer.from(saved.bytes),
             };
           }

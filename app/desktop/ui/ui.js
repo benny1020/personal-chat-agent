@@ -535,7 +535,7 @@ function managePanel() {
 }
 function libraryRows(data) {
   content.append(
-    button("PDF 가져오기", "secondary", async () => {
+    button("파일 가져오기", "secondary", async () => {
       const result = await window.notebook.importPDF(data.active);
       if (result.error) notice(result.error);
       if (result.state) {
@@ -569,7 +569,21 @@ function libraryRows(data) {
   }
   for (const item of data.items) {
     const box = element("div", "", "management");
-    if (item.kind === "place") {
+    if (
+      item.kind === "image" &&
+      ["image/png", "image/jpeg"].includes(item.body)
+    ) {
+      box.append(
+        button("이미지 보기", "secondary", async () => {
+          const result = await window.notebook.previewImage(item.id);
+          if (result.error) return notice(result.error);
+          const img = element("img", "", "browser-preview");
+          img.src = "data:" + item.body + ";base64," + result.image;
+          img.alt = item.title;
+          box.firstChild.replaceWith(img);
+        }),
+      );
+    } else if (item.kind === "place") {
       try {
         const place = JSON.parse(item.body);
         box.append(
@@ -587,7 +601,7 @@ function libraryRows(data) {
       }
     } else box.append(element("p", item.body));
     const actions = element("div", "", "actions");
-    if (!["receipt", "pdf", "place"].includes(item.kind)) {
+    if (!["receipt", "pdf", "place", "image"].includes(item.kind)) {
       const update = (body, status) =>
         perform("manage", {
           action: "itemUpdate",
@@ -618,10 +632,9 @@ function libraryRows(data) {
     }
     actions.append(
       button("파일 저장", "secondary", async () => {
-        const result =
-          item.kind === "pdf"
-            ? await window.notebook.downloadPDF(item.id)
-            : await window.notebook.exportText(item.title, item.body);
+        const result = ["pdf", "image"].includes(item.kind)
+          ? await window.notebook.downloadPDF(item.id, item.body)
+          : await window.notebook.exportText(item.title, item.body);
         if (result?.error) notice(result.error);
       }),
     );
@@ -671,6 +684,22 @@ function showOther() {
           ),
         ),
       );
+      if (data.feed) {
+        const time = element("input");
+        time.type = "time";
+        time.value = data.feedTime || "08:00";
+        time.setAttribute("aria-label", "제안 받을 시각");
+        box.append(
+          time,
+          button("제안 시각 저장", "secondary", () =>
+            perform("manage", {
+              action: "feedConfig",
+              preference: data.feed,
+              time: time.value,
+            }),
+          ),
+        );
+      }
       if (data.feed)
         box.append(
           button("제안 끄기", "secondary", () =>
