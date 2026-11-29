@@ -652,6 +652,17 @@ function spaceChoices() {
     ),
   );
 }
+function mimiRoom(profile) {
+  const stage = element("div", "", "companion-room tone-" + profile.color);
+  const figure = element("div", "", "mimi-figure form-" + (profile.shape || "seed"));
+  const dog = element("img");
+  dog.src = "mimi-room.png";
+  dog.alt = profile.name;
+  figure.append(dog);
+  stage.append(figure);
+  return stage;
+}
+
 function showOther() {
   if (tab === "discover") {
     section("둘러보기", "골라서 내 말로 바꿔 보세요.");
@@ -886,13 +897,7 @@ function showOther() {
     if (state.organizer?.profile) {
       const { name, color } = state.organizer.profile;
       const room = element("div", "", "management"),
-        stage = element("div", "", "companion-room");
-      const avatar = element("img");
-      avatar.src = "avatar.png";
-      avatar.alt = name;
-      avatar.className = "tone-" + color;
-      stage.classList.add("form-" + (state.organizer.profile.shape || "seed"));
-      stage.append(avatar);
+        stage = mimiRoom(state.organizer.profile);
       const outfit = element("select");
       outfit.setAttribute("aria-label", "캐릭터 컬렉션");
       for (const [id, title] of [
@@ -975,13 +980,7 @@ function showOther() {
           const result = await window.notebook.visitRoom(person.id);
           if (result.error) return notice(result.error);
           const dlg = element("dialog", "", "manage-dialog"),
-            scene = element("div", "", "companion-room");
-          scene.classList.add("form-" + (result.avatar.shape || "seed"));
-          const img = element("img");
-          img.src = "avatar.png";
-          img.alt = result.avatar.name;
-          img.className = "tone-" + result.avatar.color;
-          scene.append(img);
+            scene = mimiRoom(result.avatar);
           dlg.append(
             element("h3", result.avatar.name + "의 방"),
             scene,

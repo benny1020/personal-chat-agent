@@ -112,7 +112,9 @@ struct ContentView: View {
         ZStack {
             Button { typing = false; shelf = .me } label: {
                 HStack(spacing: 5) {
-                    Companion().hueRotation(.degrees(book.state.organizer?.profile?.color == "berry" ? 215 : book.state.organizer?.profile?.color == "sky" ? 95 : 0)).frame(width: 31, height: 31)
+                    Companion().frame(width: 31, height: 31)
+                        .background(Color(uiColor: Ink.mimiAccent(book.state.organizer?.profile?.color)).opacity(0.09))
+                        .clipShape(Circle())
                     Text(book.state.organizer?.profile?.name ?? "쪽지").font(.subheadline.weight(.semibold))
                 }.frame(minHeight: 44)
             }.accessibilityLabel("쪽지 프로필")

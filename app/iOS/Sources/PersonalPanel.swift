@@ -39,24 +39,40 @@ struct CompanionRoom: UIViewRepresentable {
   let color: String
   var shape = "seed"
   var visitors: [AssistantProfile] = []
-  private func tint(_ color: String) -> UIColor {
-    color == "berry" ? .systemPink : color == "sky" ? .systemTeal : .systemGreen
+  private func figure(color: String, shape: String) -> SCNNode {
+    let root = SCNNode()
+    let portrait = SCNPlane(width: 1.66, height: 1.85)
+    let material = SCNMaterial()
+    material.diffuse.contents = UIImage(named: "MimiRoom")
+    material.lightingModel = .constant
+    material.isDoubleSided = true
+    material.transparencyMode = .aOne
+    portrait.materials = [material]
+    root.addChildNode(SCNNode(geometry: portrait))
+    let billboard = SCNBillboardConstraint()
+    billboard.freeAxes = .Y
+    root.constraints = [billboard]
+
+    if shape == "hare" || shape == "fox" {
+      for x: Float in [-0.34, 0.04] {
+        let ear: SCNGeometry = shape == "hare"
+          ? SCNCapsule(capRadius: 0.075, height: 0.38)
+          : SCNCone(topRadius: 0, bottomRadius: 0.12, height: 0.23)
+        ear.firstMaterial?.diffuse.contents = Ink.mimiAccent(color)
+        let accessory = SCNNode(geometry: ear)
+        accessory.position = SCNVector3(x, shape == "hare" ? 0.9 : 0.84, -0.02)
+        root.addChildNode(accessory)
+      }
+    }
+    return root
   }
+
   func makeUIView(context: Context) -> SCNView {
     let view = SCNView()
     let scene = SCNScene()
-    let body = SCNNode(geometry: SCNSphere(radius: 0.85))
-    body.name = "body"
-    body.scale = SCNVector3(1, 0.92, 0.85)
-    scene.rootNode.addChildNode(body)
-    for x: Float in [-0.32, 0.32] {
-      let eye = SCNNode(geometry: SCNSphere(radius: 0.075))
-      eye.geometry?.firstMaterial?.diffuse.contents = UIColor.label
-      eye.position = SCNVector3(x, 0.06, 0.67)
-      scene.rootNode.addChildNode(eye)
-    }
     let floor = SCNNode(geometry: SCNCylinder(radius: 1.6, height: 0.09))
-    floor.position.y = -0.82
+    floor.name = "stage"
+    floor.position.y = -0.96
     floor.geometry?.firstMaterial?.diffuse.contents = UIColor.systemGray5
     scene.rootNode.addChildNode(floor)
     let camera = SCNNode()
@@ -73,48 +89,24 @@ struct CompanionRoom: UIViewRepresentable {
     return view
   }
   func updateUIView(_ view: SCNView, context: Context) {
-    guard let root = view.scene?.rootNode,
-      let body = root.childNode(withName: "body", recursively: false)
-    else { return }
-    body.geometry?.firstMaterial?.diffuse.contents = tint(color)
-    let signature = ([shape, color] + visitors.map { $0.name + ($0.shape ?? "seed") + $0.color })
-      .joined(separator: "|")
-    if root.childNode(withName: "extras", recursively: false)?.accessibilityLabel == signature {
-      return
-    }
-    root.childNode(withName: "extras", recursively: false)?.removeFromParentNode()
-    let extras = SCNNode()
-    extras.name = "extras"
-    extras.accessibilityLabel = signature
-    root.addChildNode(extras)
-    func ears(_ form: String, _ paint: UIColor, _ parent: SCNNode) {
-      guard form == "hare" || form == "fox" else { return }
-      for x: Float in [-0.39, 0.39] {
-        let geometry: SCNGeometry =
-          form == "hare"
-          ? SCNCapsule(capRadius: 0.14, height: 0.7)
-          : SCNCone(topRadius: 0, bottomRadius: 0.24, height: 0.45)
-        let ear = SCNNode(geometry: geometry)
-        ear.geometry?.firstMaterial?.diffuse.contents = paint
-        ear.position = SCNVector3(x, form == "hare" ? 0.96 : 0.82, 0)
-        parent.addChildNode(ear)
-      }
-    }
-    ears(shape, tint(color), extras)
-    for (index, guest) in visitors.prefix(3).enumerated() {
-      let friend = SCNNode(geometry: SCNSphere(radius: 0.85))
-      friend.geometry?.firstMaterial?.diffuse.contents = tint(guest.color)
-      friend.position = SCNVector3(index == 0 ? 1.13 : -1.13, -0.46, Float(index) * (-0.24))
+    guard let root = view.scene?.rootNode else { return }
+    let guests = Array(visitors.prefix(3))
+    let signature = ([shape, color] + guests.map { $0.name + ($0.shape ?? "seed") + $0.color }).joined(separator: "|")
+    let previous = root.childNode(withName: "occupants", recursively: false)
+    guard previous?.accessibilityLabel != signature else { return }
+    previous?.removeFromParentNode()
+    root.childNode(withName: "stage", recursively: false)?.geometry?.firstMaterial?.diffuse.contents = Ink.mimiAccent(color)
+    let occupants = SCNNode()
+    occupants.name = "occupants"
+    occupants.accessibilityLabel = signature
+    occupants.addChildNode(figure(color: color, shape: shape))
+    for (index, guest) in guests.enumerated() {
+      let friend = figure(color: guest.color, shape: guest.shape ?? "seed")
       friend.scale = SCNVector3(0.42, 0.42, 0.42)
-      ears(guest.shape ?? "seed", tint(guest.color), friend)
-      for x: Float in [-0.29, 0.29] {
-        let eye = SCNNode(geometry: SCNSphere(radius: 0.08))
-        eye.geometry?.firstMaterial?.diffuse.contents = UIColor.black
-        eye.position = SCNVector3(x, 0.05, 0.77)
-        friend.addChildNode(eye)
-      }
-      extras.addChildNode(friend)
+      friend.position = SCNVector3([1.02, -1.02, 0.60][index], -0.52, Float(index) * -0.38)
+      occupants.addChildNode(friend)
     }
+    root.addChildNode(occupants)
   }
 }
 struct ProfilePanel: View {

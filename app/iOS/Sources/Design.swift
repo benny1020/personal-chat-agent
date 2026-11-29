@@ -10,6 +10,14 @@ enum Ink {
         return theme
     }
 
+    static func mimiAccent(_ color: String?) -> UIColor {
+        switch color {
+        case "berry": return .systemPink
+        case "sky": return .systemTeal
+        default: return .systemGreen
+        }
+    }
+
     static let paper = Color.white
     static let surface = Color(white: 0.955)
     static let text = Color(white: 0.055)
