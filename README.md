@@ -2,11 +2,17 @@
 
 아이폰이나 맥에서 예약을 맡기면 맥의 **작업 샌드박스**가 전용 Chrome 창을 열고 입력·선택·클릭을 수행한다. 앱에서 실제 화면과 조작 대상을 확인하고 승인하거나 직접 제어할 수 있다. 사이트에 표시된 예약번호와 확인 문구를 대화에 남긴다. [작업 브라우저 사용법과 검증 범위](docs/browser-work.md)
 
-<img src="docs/chat-preview.png" width="255" alt="쪽지의 아이폰 대화 첫 화면"> <img src="docs/browser-approval.png" width="255" alt="예약 조건과 실제 작업 사이트를 확인한 뒤 승인하는 아이폰 대화 화면">
+## 아이폰에서 예약 맡기기
 
-아이폰은 피클 한국 앱의 흰 대화면, 중앙 캐릭터 프로필, 녹색 사용자 말풍선, 아이콘 네 개가 들어간 하단 캡슐을 기준으로 구현했다. 왼쪽 메뉴에서 화면과 활동 기록을 열 수 있다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [공식 화면 안내](https://www.pickle.com/help/start/app-layout)
+“저녁 6시 반에 한 명 예약해 줘.” 아이폰에서 예약 조건과 사이트 화면을 확인하고 승인하면, 맥의 작업 브라우저가 폼을 제출하고 접수번호를 대화로 돌려준다.
 
-위 화면은 iPhone 16e 시뮬레이터에서 촬영했다. 쪽지의 캐릭터와 앱 아이콘은 새로 그렸다. 입력창 오른쪽 버튼은 작성한 메시지를 보낸다. [아이폰 예약 화면 테스트](https://github.com/benny1020/personal-chat-agent/actions/runs/46164452372) · [기기별 디자인과 기능 비교](docs/design.md)
+<img src="docs/iphone-booking-demo.gif" width="295" alt="아이폰 채팅에 한국어로 예약을 요청하고 사이트 미리보기를 확대해 확인한 뒤, 예약을 승인하고 접수번호를 받는 과정">
+
+iPhone 16e 시뮬레이터를 녹화하고 대기 시간과 반복 조작 구간을 줄였다. 이 영상과 아래 맥 시연은 테스트 모델과 무료 예약 연습장을 사용한다. 아이폰에서 확대되는 화면은 최근 사이트 캡처다. 로그인 중인 맥 브라우저를 아이폰에서 넘겨받아 비밀번호를 입력하는 기능은 [설계 문서](docs/chat-browser-handoff.md)에 정리했다.
+
+[아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46217726776)
+
+아이폰은 피클 한국 앱의 흰 대화면, 중앙 캐릭터 프로필, 녹색 사용자 말풍선, 아이콘 네 개가 들어간 하단 캡슐을 기준으로 구현했다. 왼쪽 메뉴에서 활동 기록을 열 수 있다. 쪽지의 캐릭터와 앱 아이콘은 새로 그렸다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [기기별 디자인과 기능 비교](docs/design.md)
 
 ## 기억·도구·샌드박스
 
@@ -22,9 +28,11 @@
 
 맥용 Electron판은 메타 뮤즈 맥 공개 화면의 좁은 왼쪽 아이콘 바, 상단 중앙 프로필, 하단 채팅 영역과 입력창을 기준으로 구현했다. 사용자 말풍선은 하늘색이고, 승인 카드의 작업 요약은 접었다 펼 수 있다. 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
 
-<img src="docs/desktop-approval.png" width="640" alt="맥의 하늘색 사용자 말풍선과 흰 승인 카드">
+**맥에서 자동 실행한 예약** · 왼쪽은 쪽지 앱, 오른쪽은 같은 작업을 진행하는 실제 Chrome 탭이다. 이름 입력, 시간 선택, 폼 제출 후 예약번호가 채팅에 도착하면 작업 창이 닫힌다.
 
-[맥 대화 첫 화면](docs/desktop-preview.png) · [메타 뮤즈 맥 공개 화면](https://ai.meta.com/muse/download/)
+<img src="docs/mac-browser-demo.gif" width="920" alt="왼쪽 맥 앱에서 예약 한 건을 요청하면 오른쪽 전용 Chrome이 이름과 시간을 입력해 접수하고 왼쪽 대화에 결과를 남기는 모습">
+
+[맥 대화 첫 화면](docs/desktop-preview.png) · [정지 화면으로 예약 결과 보기](docs/desktop-browser-receipt.png) · [메타 뮤즈 맥 공개 화면](https://ai.meta.com/muse/download/)
 
 저장소에서 아래 명령을 실행하면 맥 앱이 열린다. 체험 모드에서 승인한 메모와 대기 중인 요청은 앱을 닫아도 보존한다.
 
