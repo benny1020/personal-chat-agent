@@ -11,11 +11,13 @@ struct ScheduledItem: Codable, Identifiable {
   let result: String?
 }
 struct PeerContact: Codable, Identifiable {
+  var room: Bool?
   let id, name: String
   let shared: [String]
 }
 struct Organizer: Codable {
   let active, preset: String
+  var collection: [String]?
   var feedTime: String?
   var profile: AssistantProfile?
   var feed: String?
@@ -250,14 +252,55 @@ struct FeedPanel: View {
 struct ContactRow: View {
   @ObservedObject var book: Notebook
   let contact: PeerContact
+  @State private var visiting = false
+  @State private var host: AssistantProfile?
   @State private var time = Date().addingTimeInterval(86400)
   var body: some View {
     DisclosureGroup(contact.name) {
       VStack(alignment: .leading, spacing: 6) {
+        Toggle(
+          "내 방 방문 허용",
+          isOn: Binding(
+            get: { contact.room ?? false },
+            set: { enabled in
+              Task {
+                _ = await book.manage([
+                  "action": "roomAccess", "contact": contact.id, "mode": enabled ? "on" : "off",
+                ])
+              }
+            }))
+        Button("상대의 방 방문") { visiting = true }
         ForEach(contact.shared, id: \.self) { Text($0).font(.footnote) }
         DatePicker("공유할 시각", selection: $time, in: Date()...)
         Button("이 시간 공유") { save(contact.shared + [ISO8601DateFormatter().string(from: time)]) }
         Button("시간 공유 해제") { save([]) }
+      }
+    }.sheet(isPresented: $visiting) {
+      NavigationStack {
+        Group {
+          if let host {
+            CompanionRoom(
+              color: host.color, shape: host.shape ?? "seed",
+              visitors: [book.state.organizer?.profile].compactMap { $0 })
+          } else {
+            ProgressView()
+          }
+        }
+        .navigationTitle(contact.name + "의 방").toolbar { Button("나가기") { visiting = false } }
+      }.task {
+        host = nil
+        while !Task.isCancelled {
+          do {
+            host = try await book.visitRoom(contact.id)
+            try await Task.sleep(for: .seconds(15))
+          } catch {
+            if !Task.isCancelled {
+              book.error = error.localizedDescription
+              visiting = false
+            }
+            return
+          }
+        }
       }
     }
   }

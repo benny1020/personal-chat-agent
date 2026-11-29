@@ -70,6 +70,7 @@ else {
       )
         throw new Error("등록되지 않은 화면입니다.");
       try {
+        if (action === "visitRoom") return await perform(action, input);
         if (action === "openMap") {
           const { latitude, longitude, name } = input;
           if (

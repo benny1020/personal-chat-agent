@@ -70,7 +70,14 @@ export function startWatches(store, options, changed, notify, runAction) {
       if (stopped) return;
       const settled = store.transaction(() => {
         if (!store.organizer.settle(job, status, message, next)) return false;
-        if (status !== "waiting") store.entry("status", message, job.space);
+        if (status !== "waiting")
+          store.entry(
+            "status",
+            message,
+            job.space,
+            store.googleItem(job.id) ||
+              /^(mail_|calendar_)/.test(job.tool ?? ""),
+          );
         return true;
       });
       if (settled) {

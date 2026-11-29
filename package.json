@@ -47,21 +47,29 @@
     "app/mac/chatgpt-model.mjs",
     "app/mac/places.mjs",
     "app/mac/web-checkout.mjs",
-    "app/mac/site-sessions.mjs"
+    "app/mac/site-sessions.mjs",
+    "app/mac/pairing.mjs",
+    "app/mac/background.mjs",
+    "app/mac/start.mjs",
+    "app/mac/settings.mjs",
+    "app/mac/room.mjs"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepare": "npm run build",
     "test": "npm run build && node --test test/*.test.mjs",
     "chat:api": "node examples/chat.mjs",
-    "app:mac": "node app/mac/start.mjs",
+    "app:mac": "node --import ./app/mac/settings.mjs app/mac/start.mjs",
     "bench:transport": "npm run build && node examples/benchmark.mjs",
-    "google:connect": "node app/mac/google-account.mjs",
-    "google:disconnect": "node app/mac/google-account.mjs disconnect",
-    "sandbox": "node app/mac/start.mjs",
-    "chatgpt:connect": "node app/mac/chatgpt-account.mjs",
-    "chatgpt:disconnect": "node app/mac/chatgpt-account.mjs disconnect",
-    "chatgpt:models": "node app/mac/chatgpt-account.mjs models"
+    "google:connect": "node --import ./app/mac/settings.mjs app/mac/google-account.mjs",
+    "google:disconnect": "node --import ./app/mac/settings.mjs app/mac/google-account.mjs disconnect",
+    "sandbox": "node --import ./app/mac/settings.mjs app/mac/start.mjs",
+    "chatgpt:connect": "node --import ./app/mac/settings.mjs app/mac/chatgpt-account.mjs",
+    "chatgpt:disconnect": "node --import ./app/mac/settings.mjs app/mac/chatgpt-account.mjs disconnect",
+    "chatgpt:models": "node --import ./app/mac/settings.mjs app/mac/chatgpt-account.mjs models",
+    "pairing:show": "node --input-type=module -e \"import './app/mac/settings.mjs'; import {pairingKey,dataDirectory} from './app/mac/pairing.mjs'; console.log(pairingKey(dataDirectory()))\"",
+    "sandbox:background": "node app/mac/background.mjs",
+    "sandbox:stop": "node app/mac/background.mjs --stop"
   },
   "dependencies": {
     "@openai/agents-core": "0.22.0",

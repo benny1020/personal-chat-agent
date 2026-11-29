@@ -905,7 +905,34 @@ function showOther() {
       avatar.src = "avatar.png";
       avatar.alt = name;
       avatar.className = "tone-" + color;
+      stage.classList.add("form-" + (state.organizer.profile.shape || "seed"));
       stage.append(avatar);
+      const outfit = element("select");
+      outfit.setAttribute("aria-label", "캐릭터 컬렉션");
+      for (const [id, title] of [
+        ["seed", "씨앗"],
+        ["hare", "토끼"],
+        ["fox", "여우"],
+      ])
+        outfit.add(
+          new Option(
+            title,
+            id,
+            false,
+            (state.organizer.profile.shape || "seed") === id,
+          ),
+        );
+      room.append(
+        outfit,
+        button("컬렉션에 담고 선택", "secondary", async () => {
+          const shape = outfit.value;
+          if (!(state.organizer.collection || ["seed"]).includes(shape))
+            await perform("manage", { action: "collect", shape });
+          await perform("manage", { action: "profile", name, color, shape });
+        }),
+      );
+      for (const guest of state.guests ?? [])
+        room.append(element("p", guest.avatar.name + " 방문 중"));
       stage.tabIndex = 0;
       stage.setAttribute("aria-label", "비서의 방");
       const palette = element("select");
@@ -947,6 +974,45 @@ function showOther() {
     }
     for (const person of state.contacts ?? []) {
       const box = element("div", "", "management");
+      box.append(
+        button(
+          person.room ? "내 방 닫기" : "내 방 방문 허용",
+          "secondary",
+          () =>
+            perform("manage", {
+              action: "roomAccess",
+              contact: person.id,
+              mode: person.room ? "off" : "on",
+            }),
+        ),
+        button("상대의 방 방문", "secondary", async () => {
+          const result = await window.notebook.visitRoom(person.id);
+          if (result.error) return notice(result.error);
+          const dlg = element("dialog", "", "manage-dialog"),
+            scene = element("div", "", "companion-room");
+          scene.classList.add("form-" + (result.avatar.shape || "seed"));
+          const img = element("img");
+          img.src = "avatar.png";
+          img.alt = result.avatar.name;
+          img.className = "tone-" + result.avatar.color;
+          scene.append(img);
+          dlg.append(
+            element("h3", result.avatar.name + "의 방"),
+            scene,
+            button("나가기", "secondary", () => dlg.close()),
+          );
+          document.body.append(dlg);
+          dlg.addEventListener("close", () => dlg.remove(), { once: true });
+          dlg.showModal();
+          const timer = setInterval(async () => {
+            const update = await window.notebook.visitRoom(person.id);
+            if (update.error && dlg.open) dlg.close();
+          }, 15000);
+          dlg.addEventListener("close", () => clearInterval(timer), {
+            once: true,
+          });
+        }),
+      );
       box.append(
         element("p", person.shared.join("\n") || "공유한 시간이 없어요."),
         button("공유 시간 수정", "secondary", () =>

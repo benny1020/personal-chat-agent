@@ -435,6 +435,24 @@ export function squareTools(config, transport = fetch) {
       payment(a.payment),
     ),
     spec(
+      "refund_status",
+      "환불 처리 상태",
+      { refund: id, payment: id },
+      async (a) => {
+        await payment(a.payment);
+        const { refund: r } = await api("refunds/" + a.refund);
+        if (r.payment_id !== a.payment || r.location_id !== location)
+          throw Error("내 결제의 환불 내역을 확인해 주세요.");
+        return {
+          id: r.id,
+          payment: r.payment_id,
+          order: r.order_id,
+          status: r.status,
+          amount: r.amount_money,
+        };
+      },
+    ),
+    spec(
       "payment_refund",
       "결제 환불 신청",
       {

@@ -51,3 +51,9 @@ console.log(state.messages, state.approvals);
 샌드박스에 연결한 앱은 `state.browser`에서 활성 상태, 화면 버전, 사이트 주소, 조작 가능한 항목과 JPEG 미리보기를 읽을 수 있다. `chat.manage({action:'browserOpen', url})`로 열고, 화면에 표시된 `stamp`와 대상의 `ref`를 `browserAct`에 함께 전달한다. 허용 동작은 click, fill, select, check, uncheck다. 사용자가 명시적으로 누른 조작 한 건에 요청 UUID 하나를 사용한다. `browserRead`는 최근 화면을 갱신하고 `browserClose`는 작업을 끝낸다. `BrowserView`, `BrowserControl` 타입을 함께 제공한다.
 
 브라우저 작업의 진행 문구가 필요하면 `send`나 `decide`의 옵션으로 `onActivity(label)`를 등록한다. 맥 호스트가 실제 실행을 시작할 때 한 줄을 보내며, 대화 본문과 별도로 표시할 수 있다.
+
+## 다른 앱에 같은 작업 화면 붙이기
+
+`state().organizer`에서 현재 공간, 보관한 파일·목표, 예약 작업을 읽는다. 전송 시 `send(text, {space})`에 현재 공간 ID를 넣으면 다른 기기에서 공간을 바꿨을 때 메시지가 엉뚱한 대화에 들어가는 일을 막는다. `importFile(title, bytes, space, mime)`과 `downloadFile(id)`는 인증된 호스트를 통해 PDF·JPEG·PNG를 전송한다.
+
+`browser_handoff` 승인이 대기 중일 때 기기별로 UUID를 하나 생성한다. `client.control({approval,lease,action:"acquire"})`가 반환한 JPEG를 표시한다. 화면을 누르면 같은 제어권과 최신 `stamp`, 0~1 사이 좌표로 `tap`을 보낸다. 정상 반환 시 `release`를 기다린 다음 `decide(approval,"approve")`를 호출한다. 사용자가 잠시 닫으면 `release`만 보낸다. 개인 화면이나 입력값을 앱의 분석 로그에 저장하지 않는다. [기능별 권한과 실행 범위](../../docs/personal-assistant.md)

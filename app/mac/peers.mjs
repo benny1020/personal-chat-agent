@@ -1,3 +1,4 @@
+import { roomDirectory } from "./room.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 const slots = z
@@ -60,12 +61,15 @@ export function peerDirectory(entries, store, ownerKey, transport = fetch) {
       throw Error("친구마다 별도의 연결 키가 필요해요.");
     peers.set(p.id, { ...p, url: url.href });
   }
+  const room = roomDirectory(peers, store, transport);
   return {
+    room,
     list: () =>
       [...peers.values()].map(({ id, name }) => ({
         id,
         name,
         shared: store.organizer.share(id),
+        room: store.organizer.roomAllows(id),
       })),
     authorize(id, auth) {
       const p = peers.get(id);
@@ -74,6 +78,7 @@ export function peerDirectory(entries, store, ownerKey, transport = fetch) {
       );
     },
     receive(id, raw) {
+      if (raw?.kind === "visit") return room.receive(id, raw);
       if (raw?.kind === "message") {
         if (store.mode("peer_message") === "off")
           throw Error("메시지 수신을 껐어요.");

@@ -125,12 +125,22 @@ export function openOrganizer(db) {
     ).run(id, active(), title, start, url, match, end);
     return { id, at };
   }
+  function profile() {
+    return JSON.parse(
+      sql("SELECT value FROM preferences WHERE key='profile'").get()?.value ??
+        '{"name":"쪽지","color":"leaf","shape":"seed"}',
+    );
+  }
+  function collection() {
+    return JSON.parse(
+      sql("SELECT value FROM preferences WHERE key='collection'").get()
+        ?.value ?? '["seed"]',
+    );
+  }
   function list() {
     return {
-      profile: JSON.parse(
-        sql("SELECT value FROM preferences WHERE key='profile'").get()?.value ??
-          '{"name":"쪽지","color":"leaf"}',
-      ),
+      profile: profile(),
+      collection: collection(),
       active: active(),
       feedTime:
         sql("SELECT clock FROM feeds WHERE space=?").get(active())?.clock ??
@@ -151,6 +161,24 @@ export function openOrganizer(db) {
     };
   }
   return {
+    profile,
+    roomAllows: (id) =>
+      sql("SELECT value FROM preferences WHERE key=?").get("room:" + id)
+        ?.value === "on",
+    collect(form) {
+      const forms = collection();
+      if (!forms.includes(form))
+        set("collection", JSON.stringify([...forms, form]));
+    },
+    updateProfile(body) {
+      const form = body.shape ?? profile().shape ?? "seed";
+      if (!collection().includes(form))
+        throw Error("먼저 캐릭터를 보관해 주세요.");
+      set(
+        "profile",
+        JSON.stringify({ name: body.name, color: body.color, shape: form }),
+      );
+    },
     active,
     list,
     addItem,

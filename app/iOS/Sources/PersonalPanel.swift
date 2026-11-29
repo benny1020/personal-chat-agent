@@ -7,6 +7,7 @@ import SwiftUI
 struct AssistantProfile: Codable {
   var name: String
   var color: String
+  var shape: String?
 }
 struct SavedPlace: Decodable {
   let latitude, longitude: Double
@@ -34,8 +35,13 @@ struct PlacePreview: View {
   }
 }
 
-private struct CompanionRoom: UIViewRepresentable {
+struct CompanionRoom: UIViewRepresentable {
   let color: String
+  var shape = "seed"
+  var visitors: [AssistantProfile] = []
+  private func tint(_ color: String) -> UIColor {
+    color == "berry" ? .systemPink : color == "sky" ? .systemTeal : .systemGreen
+  }
   func makeUIView(context: Context) -> SCNView {
     let view = SCNView()
     let scene = SCNScene()
@@ -67,10 +73,48 @@ private struct CompanionRoom: UIViewRepresentable {
     return view
   }
   func updateUIView(_ view: SCNView, context: Context) {
-    view.scene?.rootNode.childNode(withName: "body", recursively: false)?.geometry?.firstMaterial?
-      .diffuse.contents =
-      color == "berry"
-      ? UIColor.systemPink : color == "sky" ? UIColor.systemTeal : UIColor.systemGreen
+    guard let root = view.scene?.rootNode,
+      let body = root.childNode(withName: "body", recursively: false)
+    else { return }
+    body.geometry?.firstMaterial?.diffuse.contents = tint(color)
+    let signature = ([shape, color] + visitors.map { $0.name + ($0.shape ?? "seed") + $0.color })
+      .joined(separator: "|")
+    if root.childNode(withName: "extras", recursively: false)?.accessibilityLabel == signature {
+      return
+    }
+    root.childNode(withName: "extras", recursively: false)?.removeFromParentNode()
+    let extras = SCNNode()
+    extras.name = "extras"
+    extras.accessibilityLabel = signature
+    root.addChildNode(extras)
+    func ears(_ form: String, _ paint: UIColor, _ parent: SCNNode) {
+      guard form == "hare" || form == "fox" else { return }
+      for x: Float in [-0.39, 0.39] {
+        let geometry: SCNGeometry =
+          form == "hare"
+          ? SCNCapsule(capRadius: 0.14, height: 0.7)
+          : SCNCone(topRadius: 0, bottomRadius: 0.24, height: 0.45)
+        let ear = SCNNode(geometry: geometry)
+        ear.geometry?.firstMaterial?.diffuse.contents = paint
+        ear.position = SCNVector3(x, form == "hare" ? 0.96 : 0.82, 0)
+        parent.addChildNode(ear)
+      }
+    }
+    ears(shape, tint(color), extras)
+    for (index, guest) in visitors.prefix(3).enumerated() {
+      let friend = SCNNode(geometry: SCNSphere(radius: 0.85))
+      friend.geometry?.firstMaterial?.diffuse.contents = tint(guest.color)
+      friend.position = SCNVector3(index == 0 ? 1.13 : -1.13, -0.46, Float(index) * (-0.24))
+      friend.scale = SCNVector3(0.42, 0.42, 0.42)
+      ears(guest.shape ?? "seed", tint(guest.color), friend)
+      for x: Float in [-0.29, 0.29] {
+        let eye = SCNNode(geometry: SCNSphere(radius: 0.08))
+        eye.geometry?.firstMaterial?.diffuse.contents = UIColor.black
+        eye.position = SCNVector3(x, 0.05, 0.77)
+        friend.addChildNode(eye)
+      }
+      extras.addChildNode(friend)
+    }
   }
 }
 struct ProfilePanel: View {
@@ -78,12 +122,25 @@ struct ProfilePanel: View {
   let profile: AssistantProfile
   @State private var name = ""
   @State private var color = "leaf"
+  @State private var form = "seed"
   @State private var expanded = false
   var body: some View {
     DisclosureGroup("비서의 방", isExpanded: $expanded) {
       if expanded {
         VStack(alignment: .leading, spacing: 12) {
-          CompanionRoom(color: color).frame(height: 160)
+          CompanionRoom(
+            color: color, shape: form, visitors: (book.state.guests ?? []).map { $0.avatar }
+          ).frame(height: 160)
+          Picker("캐릭터", selection: $form) {
+            Text("씨앗").tag("seed")
+            Text("토끼").tag("hare")
+            Text("여우").tag("fox")
+          }.pickerStyle(.segmented)
+          if !(book.state.organizer?.collection ?? ["seed"]).contains(form) {
+            Button("내 컬렉션에 담기") {
+              Task { _ = await book.manage(["action": "collect", "shape": form]) }
+            }
+          }
           TextField("비서 이름", text: $name)
           Picker("캐릭터 색", selection: $color) {
             Text("풀잎").tag("leaf")
@@ -91,12 +148,19 @@ struct ProfilePanel: View {
             Text("하늘").tag("sky")
           }.pickerStyle(.segmented)
           Button("프로필 저장") {
-            Task { _ = await book.manage(["action": "profile", "name": name, "color": color]) }
+            Task {
+              _ = await book.manage([
+                "action": "profile", "name": name, "color": color, "shape": form,
+              ])
+            }
           }
-          .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          .disabled(
+            name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              || !(book.state.organizer?.collection ?? ["seed"]).contains(form))
         }.padding(.vertical, 8)
       }
     }.onChange(of: profile.name, initial: true) { _, value in name = value }
+      .onChange(of: profile.shape, initial: true) { _, v in form = v ?? "seed" }
       .onChange(of: profile.color, initial: true) { _, value in color = value }
   }
 }

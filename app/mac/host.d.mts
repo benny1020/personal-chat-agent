@@ -47,4 +47,4 @@ export function createChatHost(options: {
     headless?: boolean;
   };
   tools?: readonly ToolDefinition<z.ZodObject>[];
-}): Server;
+}): Server & { resourcesClosed: Promise<void> };

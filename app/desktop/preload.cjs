@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld("notebook", {
     ipcRenderer.on("chat-progress", handle);
     return () => ipcRenderer.removeListener("chat-progress", handle);
   },
+  visitRoom: (contact) =>
+    ipcRenderer.invoke("notebook", "visitRoom", { contact }),
   openMap: (place) => ipcRenderer.invoke("notebook", "openMap", place),
   poll: () => ipcRenderer.invoke("notebook", "poll"),
   importPDF: (space) => ipcRenderer.invoke("notebook", "importPDF", { space }),

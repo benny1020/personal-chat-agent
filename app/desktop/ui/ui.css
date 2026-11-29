@@ -538,3 +538,7 @@ textarea {
 .tone-berry { filter:hue-rotate(215deg); }
 .tone-sky { filter:hue-rotate(95deg); }
 @media (prefers-reduced-motion:reduce){.companion-room img { transition:none; }}
+
+.companion-room {position:relative;}
+.companion-room.form-hare::before,.companion-room.form-fox::before{position:absolute;content:"";height:25px;width:8px;border-radius:50%;background:#469d5a;left:calc(50% - 15px);top:18px;box-shadow:20px 0 0 #469d5a;}
+.companion-room.form-fox::before{height:13px;width:10px;border-radius:60% 0 0 0;top:25px;}

@@ -18,7 +18,71 @@ export type BrowserView =
       image?: string | null;
       uncertain?: boolean;
     };
+export interface AssistantProfile {
+  name: string;
+  color: string;
+  shape?: string;
+}
+export interface LibraryItem {
+  id: string;
+  kind:
+    | "pdf"
+    | "image"
+    | "document"
+    | "goal"
+    | "idea"
+    | "receipt"
+    | "place"
+    | "meeting"
+    | "letter";
+  title: string;
+  body: string;
+  status: string;
+  updated: string;
+}
+export interface OrganizerState {
+  active: string;
+  spaces: { id: string; title: string }[];
+  preset: string;
+  items: LibraryItem[];
+  jobs: {
+    id: string;
+    title: string;
+    at: number;
+    status: string;
+    result: string | null;
+  }[];
+  feed?: string;
+  feedTime?: string | null;
+  profile?: AssistantProfile;
+  collection?: string[];
+}
 export interface ChatState {
+  organizer?: OrganizerState;
+  tools?: {
+    id: string;
+    title: string;
+    scope: string;
+    mode: "off" | "ask" | "auto";
+    mustConfirm?: boolean;
+  }[];
+  notes?: { id: string; text: string; source?: string; updatedAt?: string }[];
+  connections?: { model: string; google: boolean; shop: string | null };
+  contacts?: { id: string; name: string; shared: string[] }[];
+  savedSites?: string[];
+  pushAvailable?: boolean;
+  chatAvailable?: boolean;
+  allowance?: {
+    merchant: string;
+    currency: string;
+    max: number;
+    rule: {
+      currency: string;
+      perOrder: number;
+      remaining: number;
+      expires: number;
+    } | null;
+  } | null;
   browser?: BrowserView;
   messages: { id: string; role: string; text: string }[];
   approvals: {
@@ -26,6 +90,7 @@ export interface ChatState {
     tool: string;
     arguments: string;
     display?: string;
+    title?: string;
   }[];
   busy: boolean;
 }
@@ -53,6 +118,10 @@ export type OwnerControlCommand = { approval: string; lease: string } & (
     }
 );
 export interface ChatClient<State extends ChatState> {
+  visitRoom(
+    contact: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<{ avatar: AssistantProfile }>;
   control(
     command: OwnerControlCommand,
     options?: { signal?: AbortSignal },

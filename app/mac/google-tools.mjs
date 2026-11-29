@@ -112,7 +112,7 @@ export function googleTools(getToken, transport = fetch) {
       throw Error("첨부 파일이 바뀌었어요. 다시 확인해 주세요.");
     return { name: meta.name + (native ? ".pdf" : ""), data };
   }
-  return [
+  const definitions = [
     read(
       "mail_search",
       "메일 검색",
@@ -126,6 +126,9 @@ export function googleTools(getToken, transport = fetch) {
       const headers = msg.payload.headers ?? [];
       return {
         id: msg.id,
+        thread: msg.threadId,
+        replyTo: headers.find((h) => h.name.toLowerCase() === "reply-to")
+          ?.value,
         from: headers.find((h) => h.name.toLowerCase() === "from")?.value,
         subject: headers.find((h) => h.name.toLowerCase() === "subject")?.value,
         attachments: attachments(msg.payload),
@@ -318,6 +321,12 @@ export function googleTools(getToken, transport = fetch) {
         const lines = [
           "To: " + to,
           "Subject: =?UTF-8?B?" + encode(subject) + "?=",
+          ...(context?.reply
+            ? [
+                "In-Reply-To: " + context.reply.message,
+                "References: " + context.reply.references,
+              ]
+            : []),
           "MIME-Version: 1.0",
           "Content-Type: multipart/mixed; boundary=" + boundary,
           "",
@@ -356,7 +365,10 @@ export function googleTools(getToken, transport = fetch) {
         const sent = await json(
           mailRoot + "/messages/send",
           {},
-          { raw: Buffer.from(lines.join("\r\n")).toString("base64url") },
+          {
+            raw: Buffer.from(lines.join("\r\n")).toString("base64url"),
+            ...(context?.reply ? { threadId: context.reply.thread } : {}),
+          },
         );
         return { messageId: sent.id, thread: sent.threadId };
       },
@@ -372,5 +384,51 @@ export function googleTools(getToken, transport = fetch) {
           .filter(Boolean)
           .join("\n"),
     ),
+  ];
+  const outbound = definitions.find((d) => d.name === "mail_send");
+  return [
+    ...definitions,
+    {
+      ...outbound,
+      name: "mail_reply",
+      title: "메일 회신",
+      description:
+        "읽은 Gmail의 같은 대화에 회신한다. 원문의 제목과 Reply-To 또는 보낸 사람을 확인한다.",
+      parameters: outbound.parameters.extend({ original: id }),
+      summary: (a) => outbound.summary(a) + "\n원문 " + a.original,
+      async run(a, owner, context) {
+        const original = await json(mailRoot + "/messages/" + a.original, {
+          format: "metadata",
+        });
+        const get = (name) =>
+          (original.payload.headers ?? [])
+            .find((h) => h.name.toLowerCase() === name)
+            ?.value?.trim() ?? "";
+        const sender = get("reply-to") || get("from"),
+          addr = sender.match(/^[^<>]*<([^<>]+)>$/)?.[1] || sender;
+        const message = get("message-id"),
+          subject = get("subject");
+        if (
+          !id.safeParse(original.threadId).success ||
+          !/^<[^\s<>]+@[^\s<>]+>$/.test(message) ||
+          address.safeParse(addr).success === false ||
+          addr.toLowerCase() !== a.to.toLowerCase() ||
+          a.subject.replace(/^(re: *|답장: *)/i, "") !==
+            subject.replace(/^(re: *|답장: *)/i, "")
+        )
+          throw Error("회신할 원문의 제목과 수신자를 확인해 주세요.");
+        const previous = (
+          get("references").match(/<[^\s<>]+@[^\s<>]+>/g) ?? []
+        ).slice(-8);
+        return outbound.run(a, owner, {
+          ...context,
+          reply: {
+            thread: original.threadId,
+            message,
+            references: [...previous, message].join(" "),
+          },
+        });
+      },
+    },
   ];
 }

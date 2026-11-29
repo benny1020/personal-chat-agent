@@ -647,3 +647,126 @@ test("images travel through the public client and stay private to the active spa
     api.importFile("다른 공간.png", bytes, "main", "image/png"),
   );
 });
+
+test("a private host keeps the same pairing key after restarting", async (t) => {
+  const { pairingKey } = await import("../app/mac/pairing.mjs");
+  const { stat } = await import("node:fs/promises");
+  const dir = await mkdtemp(join(tmpdir(), "jjokji-key-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const first = pairingKey(dir, "");
+  assert.match(first, /^[0-9a-f]{64}$/);
+  assert.equal(pairingKey(dir, ""), first);
+  assert.equal((await stat(join(dir, "connection-key"))).mode & 0o777, 0o600);
+});
+
+test("a scheduled tool carries its approved arguments to the worker exactly once", async (t) => {
+  const { createChatHost } = await import("../app/mac/host.mjs");
+  const { createChatClient } = await import("../packages/chat-client/index.js");
+  const { streamModel, textReply } = await import("./stream-model.mjs");
+  const { z } = await import("zod");
+  const calls = [];
+  let first = true;
+  const scheduled = {
+    tool: "mail_send",
+    at: after(2200),
+    expires: after(12000),
+    arguments: JSON.stringify({ to: "test@example.com" }),
+  };
+  const model = streamModel(() => {
+    if (first) {
+      first = false;
+      return {
+        output: [
+          {
+            type: "function_call",
+            callId: "schedule",
+            name: "schedule_action",
+            arguments: JSON.stringify(scheduled),
+          },
+        ],
+      };
+    }
+    return { output: textReply("예약했어요.") };
+  });
+  const token = "fixture-owner".repeat(3);
+  const server = createChatHost({
+    token,
+    model,
+    tools: [
+      {
+        name: "mail_send",
+        title: "메일",
+        description: "메일",
+        scope: "테스트",
+        mustConfirm: true,
+        parameters: z.object({ to: z.email() }),
+        summary: (a) => a.to,
+        run: (a) => {
+          calls.push(a.to);
+          return { id: "mail-receipt" };
+        },
+      },
+    ],
+  }).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(async () => {
+    server.close();
+    await server.resourcesClosed;
+  });
+  const api = createChatClient({
+    token,
+    baseURL: "http://127.0.0.1:" + server.address().port,
+  });
+  const request = await api.send("이 메일을 예약해 줘");
+  assert.equal(request.approvals[0].tool, "schedule_action");
+  assert.match(request.approvals[0].display, /test@example.com/);
+  assert.deepEqual(calls, []);
+  const posted = await api.decide(request.approvals[0].id, "approve");
+  assert.equal(posted.organizer.jobs[0].status, "waiting");
+  const deadline = Date.now() + 8000;
+  let state;
+  do {
+    await new Promise((r) => setTimeout(r, 150));
+    state = await api.state();
+  } while (
+    state.organizer.jobs[0].status === "waiting" &&
+    Date.now() < deadline
+  );
+  assert.deepEqual(calls, ["test@example.com"]);
+  assert.equal(state.organizer.jobs[0].status, "done");
+  assert.match(state.organizer.jobs[0].result, /mail-receipt/);
+});
+
+test("a private room discloses its avatar only while a paired contact has permission", (t) => {
+  return import("../app/mac/room.mjs").then(async ({ roomDirectory }) => {
+    const db = openStore();
+    t.after(() => db.close());
+    const peers = new Map([
+      ["friend", { key: "separate", url: "https://peer.example/peer/me" }],
+    ]);
+    const host = roomDirectory(peers, db);
+    const incoming = {
+      kind: "visit",
+      avatar: { name: "손님", color: "sky", shape: "hare" },
+    };
+    assert.throws(() => host.receive("friend", incoming));
+    db.organizer.set("room:friend", "on");
+    assert.throws(() =>
+      db.organizer.updateProfile({ name: "쪽지", color: "leaf", shape: "fox" }),
+    );
+    db.organizer.collect("fox");
+    db.organizer.updateProfile({ name: "여우", color: "berry", shape: "fox" });
+    const guest = roomDirectory(peers, db, async (url, opts) =>
+      Response.json(host.receive("friend", JSON.parse(opts.body))),
+    );
+    assert.deepEqual((await guest.visit("friend")).avatar, {
+      name: "여우",
+      color: "berry",
+      shape: "fox",
+    });
+    assert.equal(host.guests().length, 1);
+    db.organizer.set("room:friend", "off");
+    assert.deepEqual(host.guests(), []);
+    await assert.rejects(guest.visit("friend"));
+  });
+});

@@ -1,3 +1,4 @@
+import { shape } from "./room.mjs";
 import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
 import { peerDirectory } from "./peers.mjs";
@@ -56,8 +57,16 @@ const manage = z.discriminatedUnion("action", [
   z.object({
     id: z.uuid(),
     action: z.literal("profile"),
+    shape: shape.optional(),
     name: z.string().trim().min(1).max(28),
     color: z.enum(["leaf", "berry", "sky"]),
+  }),
+  z.object({ id: z.uuid(), action: z.literal("collect"), shape }),
+  z.object({
+    id: z.uuid(),
+    action: z.literal("roomAccess"),
+    contact: z.string().max(64),
+    mode: z.enum(["on", "off"]),
   }),
   z.object({ id: z.uuid(), action: z.literal("forgetGoogle") }),
   z.object({
@@ -414,7 +423,7 @@ export function createService({
         store.tagGoogle(result.id);
       if (
         def.mustConfirm &&
-        /^(order_|booking_|payment_|checkout_pay|calendar_|mail_send|peer_message)/.test(
+        /^(order_|booking_|payment_|checkout_pay|calendar_|mail_send|mail_reply|peer_message)/.test(
           def.name,
         )
       ) {
@@ -483,6 +492,7 @@ export function createService({
     organizer: store.organizer.list(),
     pushAvailable: Boolean(notify),
     contacts: directory.list(),
+    guests: directory.room.guests(),
     messages: store.messages(),
     approvals,
     notes: notes.list(),
@@ -548,6 +558,16 @@ export function createService({
       !timingSafeEqual(presented, authorization)
     )
       return respond(res, 401, { error: "맥의 연결 키를 확인해 주세요." });
+    const visit = req.url?.match(/^\/room\/([a-z0-9_-]{1,64})$/);
+    if (req.method === "POST" && visit) {
+      try {
+        return respond(res, 200, await directory.room.visit(visit[1]));
+      } catch {
+        return respond(res, 409, {
+          error: "상대 비서의 방 공개 상태를 확인해 주세요.",
+        });
+      }
+    }
     if (req.method === "GET" && /^\/files\/[0-9a-f-]{36}$/i.test(req.url)) {
       try {
         const file = store.organizer.file(req.url.slice(7));
@@ -611,7 +631,14 @@ export function createService({
     }
     if (req.method === "GET" && req.url === "/state") {
       if (!busy) {
-        const tag = '"' + instance + "-" + revision + '"';
+        const tag =
+          '"' +
+          instance +
+          "-" +
+          revision +
+          "-" +
+          directory.room.guests().length +
+          '"';
         res.setHeader("ETag", tag);
         if (req.headers["if-none-match"] === tag) {
           res.writeHead(304, { "Cache-Control": "no-store" });
@@ -829,11 +856,14 @@ export function createService({
                   Date.parse(body.expires),
                 );
               }
-            } else if (body.action === "profile")
-              store.organizer.set(
-                "profile",
-                JSON.stringify({ name: body.name, color: body.color }),
-              );
+            } else if (body.action === "roomAccess") {
+              if (!directory.list().some((p) => p.id === body.contact))
+                throw Error("등록된 연락처를 확인해 주세요.");
+              store.organizer.set("room:" + body.contact, body.mode);
+            } else if (body.action === "collect")
+              store.organizer.collect(body.shape);
+            else if (body.action === "profile")
+              store.organizer.updateProfile(body);
             else if (body.action === "forgetGoogle") store.forgetGoogle();
             else if (body.action === "feedConfig")
               store.organizer.configureFeed(body.preference, body.time);

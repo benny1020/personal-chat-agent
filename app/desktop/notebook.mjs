@@ -125,6 +125,9 @@ export function openNotebook(directory, onEvent) {
         link = candidate;
         state = remote;
         uncertain = false;
+      } else if (action === "visitRoom") {
+        if (!link) throw Error("맥을 연결해 주세요.");
+        return link.client.visitRoom(input.contact, options());
       } else if (action === "importPDF" || action === "downloadPDF") {
         if (!link) throw Error("맥 연결을 확인해 주세요.");
         if (action === "downloadPDF")

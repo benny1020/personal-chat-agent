@@ -94,6 +94,23 @@ export function createChatClient({
     return new Uint8Array(await response.arrayBuffer());
   }
   return {
+    async visitRoom(contact, { signal } = {}) {
+      if (!/^[a-z0-9_-]{1,64}$/.test(contact))
+        throw Error("연락처를 확인해 주세요.");
+      const res = await transport(new URL("room/" + contact, base), {
+        method: "POST",
+        signal,
+        redirect: "error",
+        cache: "no-store",
+        headers: token ? { authorization: "Bearer " + token } : {},
+      });
+      if (!res.ok)
+        throw new ChatHttpError(
+          res.status,
+          "상대 방의 공개 상태를 확인해 주세요.",
+        );
+      return res.json();
+    },
     async control(command, { signal } = {}) {
       const response = await transport(new URL("control", base), {
         method: "POST",

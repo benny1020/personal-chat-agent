@@ -47,9 +47,12 @@ private struct TurnFrame: Decodable {
     let delta: String?
     let state: NotebookState?
 }
+struct RoomGuest: Codable {let contact:String;let avatar:AssistantProfile}
+struct RoomReply: Codable {let avatar:AssistantProfile}
 struct AccountsSummary: Codable {let model:String; let google:Bool; let shop:String?}
 struct NotebookState: Codable {
     var allowance:Allowance?
+    var guests:[RoomGuest]?
     var savedSites:[String]?
     var connections:AccountsSummary?
     var organizer: Organizer?
@@ -137,6 +140,14 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
               url.scheme == "https" || (url.scheme == "http" && ["127.0.0.1","localhost","[::1]"].contains(host))
         else { return nil }
         return url
+    }
+    func visitRoom(_ contact:String) async throws -> AssistantProfile {
+        guard let endpoint,state.contacts?.contains(where:{$0.id==contact}) == true else {throw LinkError("연락처를 확인해 주세요.")}
+        var request=URLRequest(url:endpoint.appendingPathComponent("room").appendingPathComponent(contact))
+        request.timeoutInterval=12;request.httpMethod="POST";request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+        let (data,response)=try await network.data(for:request)
+        guard (response as? HTTPURLResponse)?.statusCode==200 else {throw LinkError("상대 비서의 방 공개 상태를 확인해 주세요.")}
+        return try JSONDecoder().decode(RoomReply.self,from:data).avatar
     }
     func fetchFile(_ id: String) async throws -> Data {
         guard let endpoint, UUID(uuidString:id) != nil else { throw LinkError("맥 연결을 확인해 주세요.") }
