@@ -45,7 +45,7 @@ npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'
 
 iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였다. 이 영상과 아래 맥 시연은 테스트 모델과 무료 예약 연습장을 사용한다. 아이폰에서 확대되는 화면은 최근 사이트 캡처다. 맥 브라우저를 직접 조작하는 장면은 아래의 [로그인 인계 시연](#내-아이폰에서-시작하기)에서 볼 수 있다.
 
-[아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46277117262)
+[아이폰 첫 화면](docs/chat-preview.png) · [정지 화면으로 예약 승인 보기](docs/browser-approval.png) · [아이폰 시연 검증 기록](https://github.com/benny1020/personal-chat-agent/actions/runs/46327812088)
 
 아이폰은 피클 한국 앱의 대화 배치와 중앙 프로필을 참고했다. 바탕은 밝은 크림색이고, 내가 보낸 메시지는 미미의 털색을 닮은 밀크티색 말풍선에 담긴다. 첫 화면에는 입력창 위에 예시 하나만 둔다. 하단에는 네 개의 탐색 아이콘을 둔다. 왼쪽 메뉴에서 활동 기록을 열 수 있다. 아이폰과 맥의 앱 아이콘, 채팅 프로필에는 반려견 미미의 얼굴이 보인다. 비서의 방에서는 같은 그림의 전신을 볼 수 있다. [피클 공식 앱 스크린샷](https://apps.apple.com/kr/app/id6795790129) · [기기별 디자인과 기능 비교](docs/design.md)
 
@@ -63,13 +63,13 @@ iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였
 
 <img src="docs/iphone-chat-motion.gif" width="285" alt="아이폰 대화에서 보낸 메시지에 읽음이 표시되고, 왼쪽의 점 세 개가 움직이다 스트리밍 답변으로 바뀌는 모습">
 
-[모션 비교와 구현](docs/design.md#읽음과-답장-모션) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46277117262)
+[모션 비교와 구현](docs/design.md#읽음과-답장-모션) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46327812088)
 
 **로그인이 필요할 때** · 아이폰에서 ‘브라우저 열기’를 누르면 맥에 열려 있던 탭을 직접 조작한다. 화면을 손가락으로 확대해 입력칸을 고른 뒤 ‘다 했어요’를 누르면 비서가 같은 페이지에서 이어간다. 아래는 아이폰 시뮬레이터와 맥 호스트에서 녹화한 장면이다.
 
 <img src="docs/iphone-handoff-demo.gif" width="285" alt="대화에서 직접 조작을 열어 예약 폼의 입력칸을 선택하고 비서에게 탭을 돌려주는 아이폰 시연">
 
-[직접 조작 정지 화면](docs/iphone-owner-browser.png) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46277117262) · [화면 전송량 측정](docs/chat-browser-handoff.md#11월-29일-전송량과-조작-화면)
+[직접 조작 정지 화면](docs/iphone-owner-browser.png) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46327812088) · [화면 전송량 측정](docs/chat-browser-handoff.md#11월-29일-전송량과-조작-화면)
 
 ## 맥에서 루프리 앱 열기
 
