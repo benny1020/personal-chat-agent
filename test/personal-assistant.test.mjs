@@ -752,7 +752,7 @@ test("a private room discloses its avatar only while a paired contact has permis
     assert.throws(() => host.receive("friend", incoming));
     db.organizer.set("room:friend", "on");
     assert.throws(() =>
-      db.organizer.updateProfile({ name: "쪽지", color: "leaf", shape: "fox" }),
+      db.organizer.updateProfile({ name: "루프리", color: "leaf", shape: "fox" }),
     );
     db.organizer.collect("fox");
     db.organizer.updateProfile({ name: "여우", color: "berry", shape: "fox" });

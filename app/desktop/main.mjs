@@ -8,6 +8,8 @@ import {
   Menu,
   session,
 } from "electron";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openNotebook } from "./notebook.mjs";
 
@@ -28,7 +30,7 @@ function showWindow() {
     minWidth: 630,
     minHeight: 530,
     show: false,
-    title: "쪽지",
+    title: "루프리",
     titleBarStyle: "hiddenInset",
     backgroundColor: "#fffcf8",
     webPreferences: {
@@ -51,6 +53,13 @@ function showWindow() {
   window.loadFile(fileURLToPath(page));
 }
 
+// The display name changed. Keep the original profile, cookies and instance lock.
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  const profile = join(app.getPath("appData"), "쪽지");
+  mkdirSync(profile, { recursive: true });
+  app.setPath("userData", profile);
+  app.setPath("sessionData", profile);
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => {
@@ -124,7 +133,7 @@ else {
           const ext =
             { "image/png": "png", "image/jpeg": "jpg" }[input.mime] || "pdf";
           const result = await dialog.showSaveDialog(window, {
-            defaultPath: "쪽지-" + input.id + "." + ext,
+            defaultPath: "루프리-" + input.id + "." + ext,
             filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
           });
           if (!result.canceled)
@@ -135,9 +144,9 @@ else {
           if (typeof input?.text !== "string" || input.text.length > 12000)
             throw Error("저장할 문서를 확인해 주세요.");
           const name =
-            String(input.title ?? "쪽지")
+            String(input.title ?? "루프리")
               .replace(/[^\p{L}\p{N} _-]/gu, "")
-              .slice(0, 80) || "쪽지";
+              .slice(0, 80) || "루프리";
           const file = await dialog.showSaveDialog(window, {
             defaultPath: name + ".md",
             filters: [{ name: "Markdown", extensions: ["md"] }],

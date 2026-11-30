@@ -4,7 +4,7 @@
 
 ## 무엇을 어디까지 확인했나
 
-| 하고 싶은 일 | 쪽지에서 이어지는 동작 | 확인한 범위와 필요한 조건 |
+| 하고 싶은 일 | 루프리에서 이어지는 동작 | 확인한 범위와 필요한 조건 |
 | --- | --- | --- |
 | 아이폰에서 예약하고 로그인하기 | 시간·인원을 고르고 승인한다. 로그인이 필요하면 채팅 안에서 맥의 같은 탭에 직접 입력한다. 완료하면 비서가 사이트 결과를 읽고 접수번호를 보관한다. | 실제 Chrome과 아이폰 시뮬레이터에서 테스트 사이트의 예약과 제어권 반환을 확인했다. 국립현대미술관 서울관 공식 전시예약 페이지의 제목과 예약 탐색 항목도 실사이트에서 읽었다. 좌석 확보·제출은 하지 않았다. 개별 상용 사이트의 앱 전환, 패스키, 본인인증은 기기와 업체마다 다르다. |
 | 상품을 골라 주문하기 | 연결한 Square 판매자의 등록 상품을 찾아 수량을 정하고 주문을 만든다. 주문 ID로 견적·결제·배송 상태를 조회한다. 미결제 주문 취소와 결제 후 부분 환불 신청을 구분한다. 결제·환불 ID로 처리 상태를 다시 확인할 수 있다. | Square 요청 형식과 응답 처리를 로컬 모의 전송으로 시험했다. 실제 판매자 토큰이 필요하다. 일반 구매자 계정만으로 다른 판매자의 주문 시스템을 사용할 수는 없다. |
@@ -20,7 +20,7 @@
 
 ## ChatGPT 구독으로 시작하기
 
-OpenAI는 로컬 호스팅용 로그인 절차를 공개하며, 비공개 클라이언트의 구독 사용은 일부에 제공한다고 안내한다. 쪽지에는 로그인과 모델 호출을 구현했다. 쪽지와 본인 계정 조합의 사용 가능 여부는 동의 후 첫 모델 응답이 완료되어야 확인된다. [OpenAI 적용 대상](https://developers.openai.com/siwc/quickstart) · [로컬 호스팅 안내](https://developers.openai.com/siwc/token-sharing-open-source)
+OpenAI는 로컬 호스팅용 로그인 절차를 공개하며, 비공개 클라이언트의 구독 사용은 일부에 제공한다고 안내한다. 루프리에는 로그인과 모델 호출을 구현했다. 루프리와 본인 계정 조합의 사용 가능 여부는 동의 후 첫 모델 응답이 완료되어야 확인된다. [OpenAI 적용 대상](https://developers.openai.com/siwc/quickstart) · [로컬 호스팅 안내](https://developers.openai.com/siwc/token-sharing-open-source)
 
 맥에 Node.js 24 이상과 Chrome을 준비한다. 명령은 저장소 루트에서 실행한다.
 
@@ -30,7 +30,7 @@ npm run chatgpt:connect
 npm run sandbox
 ~~~
 
-로그인 창에서 **쪽지**가 내 ChatGPT 플랜을 사용하도록 동의한다. 현재 Codex나 ChatGPT 앱에 로그인되어 있어도 쪽지의 권한은 별도로 승인한다. 이 앱 전용 호스트 ID, PKCE, state, nonce를 사용한다. 발급된 클라이언트·서명된 ID 토큰·계정·사용 권한을 검증한 뒤, 맥의 사용자 전용 파일에 회전하는 갱신 토큰을 보관한다. 아이폰은 맥 연결 키만 받는다. [OpenAI 등록 및 로그인](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [토큰과 구독 세션](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+로그인 창에서 **루프리**가 내 ChatGPT 플랜을 사용하도록 동의한다. 현재 Codex나 ChatGPT 앱에 로그인되어 있어도 루프리의 권한은 별도로 승인한다. 이 앱 전용 호스트 ID, PKCE, state, nonce를 사용한다. 발급된 클라이언트·서명된 ID 토큰·계정·사용 권한을 검증한 뒤, 맥의 사용자 전용 파일에 회전하는 갱신 토큰을 보관한다. 아이폰은 맥 연결 키만 받는다. [OpenAI 등록 및 로그인](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) · [토큰과 구독 세션](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 
 구독 모델은 매 요청에 필요한 문맥과 로컬 도구 정의를 보내고 최종 스트림 완료를 기다린다. 계정별 모델 목록은 `npm run chatgpt:models`로 확인하고 `OPENAI_MODEL`로 선택한다. 기본 모델은 `gpt-6.2-sol`이다. 연결을 끊을 때는 `npm run chatgpt:disconnect`를 실행한다. 등록된 계정의 요청이 거절되면 유료 API로 자동 전환하지 않는다. API 키 경로를 원하는 경우 `JJOKJI_MODEL_AUTH=api`, `OPENAI_API_KEY`, `OPENAI_MODEL`을 설정한다. 일부 Pro·Business 구독은 별도로 API 조직에 크레딧을 연결할 수 있다. [OpenAI 구독 모델과 스트리밍](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) · [지원 범위](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) · [API 크레딧](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
 
@@ -50,7 +50,7 @@ npm run sandbox
 
 ### 맥이 로그인되어 있는 동안 계속 실행하기
 
-`npm run sandbox:background`는 쪽지 전용 사용자 LaunchAgent를 등록한다. 먼저 터미널에서 직접 시작한 쪽지 서버를 끝내서 같은 포트를 비운다. 등록 후 맥 로그인과 서비스 비정상 종료 시 launchd가 다시 시작한다. Google·매장·알림 설정은 `~/Library/Application Support/Jjokji/host.env`에 둔다. 이 파일은 처음 만들 때 소유자만 읽고 쓸 수 있다. 설정을 바꾼 뒤에는 진행 중인 작업을 마치고 `npm run sandbox:stop`, `npm run sandbox:background` 순서로 다시 시작한다.
+`npm run sandbox:background`는 루프리 전용 사용자 LaunchAgent를 등록한다. 먼저 터미널에서 직접 시작한 루프리 서버를 끝내서 같은 포트를 비운다. 등록 후 맥 로그인과 서비스 비정상 종료 시 launchd가 다시 시작한다. Google·매장·알림 설정은 `~/Library/Application Support/Jjokji/host.env`에 둔다. 이 파일은 처음 만들 때 소유자만 읽고 쓸 수 있다. 설정을 바꾼 뒤에는 진행 중인 작업을 마치고 `npm run sandbox:stop`, `npm run sandbox:background` 순서로 다시 시작한다.
 
 아이폰 연결 키는 맥의 사용자 전용 파일에 유지한다. `npm run pairing:show`는 소유자의 터미널에 키를 표시한다. launchd 로그에는 키를 출력하지 않는다. 저장소 경로에서 접근 오류가 나면 파일 권한과 macOS 폴더 접근 설정을 확인한다. 이번 검증은 plist 문법·호스트 재시작 시 키 보존까지이며, 사용자의 맥에 상시 서비스를 등록하지 않았다.
 

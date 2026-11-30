@@ -107,9 +107,9 @@ struct ContentView: View {
                     Companion().frame(width: 31, height: 31)
                         .background(Color(uiColor: Ink.mimiAccent(book.state.organizer?.profile?.color)).opacity(0.58))
                         .clipShape(Circle())
-                    Text(book.state.organizer?.profile?.name ?? "쪽지").font(.subheadline.weight(.semibold))
+                    Text(book.state.organizer?.profile?.name ?? "루프리").font(.subheadline.weight(.semibold))
                 }.frame(minHeight: 44)
-            }.accessibilityLabel("쪽지 프로필")
+            }.accessibilityLabel("루프리 프로필")
             HStack {
                 Button { typing = false; panel = .history } label: {
                     Image(systemName: "line.3.horizontal").font(.body)
@@ -315,7 +315,7 @@ struct ContentView: View {
                         Task {
                             if (try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound])) == true {
                                 UIApplication.shared.registerForRemoteNotifications()
-                            } else { book.error="설정에서 쪽지 알림을 허용해 주세요." }
+                            } else { book.error="설정에서 루프리 알림을 허용해 주세요." }
                         }
                     }}
                 }
@@ -412,7 +412,7 @@ struct ContentView: View {
                     ForEach(book.state.messages.reversed()) { item in
                         SoftCard {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(item.role == "user" ? "나" : item.role == "status" ? "작업 상태" : "쪽지")
+                                Text(item.role == "user" ? "나" : item.role == "status" ? "작업 상태" : "루프리")
                                     .font(.caption.weight(.bold)).foregroundStyle(Ink.text)
                                 Text(item.text)
                             }

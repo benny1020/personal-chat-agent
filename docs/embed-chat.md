@@ -1,6 +1,6 @@
 # 내 앱에 채팅 붙이기
 
-쪽지의 채팅 화면을 기존 앱 안에서 열 수 있다. 맥 미니에서는 원래 쓰던 호스트가 모델 호출, 기억, 도구 실행과 승인을 처리한다. 접속할 기기에서 호스트에 연결할 수 있어야 한다. [호스트 실행·연결 방법](../README.md#내-아이폰에서-시작하기)
+루프리의 채팅 화면을 기존 앱 안에서 열 수 있다. 맥 미니에서는 원래 쓰던 호스트가 모델 호출, 기억, 도구 실행과 승인을 처리한다. 접속할 기기에서 호스트에 연결할 수 있어야 한다. [호스트 실행·연결 방법](../README.md#내-아이폰에서-시작하기)
 
 | 내 앱 | 가져올 것 | 연결 방법 |
 | --- | --- | --- |
@@ -10,7 +10,7 @@
 
 ## 웹에 붙이기
 
-같은 맥에서 개발한다면 사용할 앱 폴더에서 로컬 패키지를 바로 설치한다. 아래 경로는 쪽지 저장소를 복제한 위치로 바꾼다.
+같은 맥에서 개발한다면 사용할 앱 폴더에서 로컬 패키지를 바로 설치한다. 아래 경로는 루프리 저장소를 복제한 위치로 바꾼다.
 
 ```sh
 npm install /path/to/personal-chat-agent/packages/chat-client
@@ -99,4 +99,4 @@ struct AssistantTab: View {
 
 `host`는 맥의 HTTPS 주소, `pairingKey`는 기기에서 읽은 연결 키다. 입력, 대화 기록, 읽음, 스트리밍, 승인과 다시 연결이 들어 있다. 외부 폰트 다운로드 없이 Dynamic Type과 동작 줄이기를 따른다.
 
-테마를 바꾸려면 `AgentChatTheme`의 `body`, `caption`, `outgoing`, `surface`, `muted`, `action`, `actionForeground`, `lineSpacing`을 설정하고 `.environment(\.agentChatTheme, theme)`으로 주입한다. 이미 채팅 상태를 관리하는 앱은 `AgentChatTranscript`와 `AgentChatComposer`를 따로 쓸 수 있다. 쪽지 아이폰 앱은 이 방식으로 승인 카드와 브라우저 인계 화면, 음성 입력을 연결한다. [아이폰 앱의 실제 사용 코드](../app/iOS/Sources/ContentView.swift)
+테마를 바꾸려면 `AgentChatTheme`의 `body`, `caption`, `outgoing`, `surface`, `muted`, `action`, `actionForeground`, `lineSpacing`을 설정하고 `.environment(\.agentChatTheme, theme)`으로 주입한다. 이미 채팅 상태를 관리하는 앱은 `AgentChatTranscript`와 `AgentChatComposer`를 따로 쓸 수 있다. 루프리 아이폰 앱은 이 방식으로 승인 카드와 브라우저 인계 화면, 음성 입력을 연결한다. [아이폰 앱의 실제 사용 코드](../app/iOS/Sources/ContentView.swift)

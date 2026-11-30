@@ -80,7 +80,7 @@ console.log((await chat.send('안녕!')).text);
 - 주소를 생략하면 OpenAI의 공식 Responses API를 호출한다. 기본 인증은 `Authorization: Bearer`다. 키 원문을 별도 헤더로 받는 게이트웨이는 `apiKeyHeader: 'api-key'` 또는 공급자가 지정한 이름을 추가한다. 도구를 사용하는 앱은 제공 모델의 함수 호출 지원이 필요하고, 실시간 출력을 받을 때는 공급자가 SSE 스트리밍을 지원해야 한다.
 - 호스트 패키지에는 어댑터가 포함돼 있다. `@personal-assistant/chat-agent/openai`에서 같은 함수를 가져오며, 웹·아이폰은 기존처럼 호스트에 연결한다.
 
-쪽지의 HTTP 호스트에는 같은 플러그인 인스턴스를 `createChatHost({ token, model, plugins: [plugin] })`으로 등록한다. 건별 승인, 도구 권한 변경과 실행 기록은 호스트가 처리한다. 웹·Electron 화면은 단독 패키지 `@personal-assistant/chat-client`로 그 호스트에 연결한다.
+루프리의 HTTP 호스트에는 같은 플러그인 인스턴스를 `createChatHost({ token, model, plugins: [plugin] })`으로 등록한다. 건별 승인, 도구 권한 변경과 실행 기록은 호스트가 처리한다. 웹·Electron 화면은 단독 패키지 `@personal-assistant/chat-client`로 그 호스트에 연결한다.
 
 ## 확장 규약
 

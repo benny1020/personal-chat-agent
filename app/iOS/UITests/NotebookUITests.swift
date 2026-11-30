@@ -31,6 +31,7 @@ final class NotebookUITests: XCTestCase {
         app.launch()
         let suggestion = app.buttons["suggestion.remember"]
         XCTAssertTrue(suggestion.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["루프리 프로필"].exists)
         attach(app, "home")
         app.buttons["활동 기록"].tap()
         XCTAssertTrue(app.staticTexts["활동 기록"].waitForExistence(timeout: 5))
@@ -102,6 +103,7 @@ final class NotebookUITests: XCTestCase {
         app.buttons["tab.대화"].tap()
         app.buttons["대화 도구"].tap()
         app.buttons["내 취향 기억하기"].tap()
+        print("JJOKJI_REPLY_START \(Date().timeIntervalSince1970)")
         app.buttons["send"].tap()
         let delivery = app.staticTexts["messageDelivery"]
         let indicator = app.descendants(matching: .any).matching(identifier: "typingIndicator").firstMatch
@@ -113,6 +115,7 @@ final class NotebookUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["먼저 도착했어요. 답변이 완성됐어요."].waitForExistence(timeout:8))
         XCTAssertEqual(delivery.label, "읽음")
         attach(app,"reply-complete")
+        print("JJOKJI_REPLY_END \(Date().timeIntervalSince1970)")
         app.buttons["tab.내 비서"].tap()
         let clearChat = app.buttons["대화 기록 지우기"]
         if !clearChat.isHittable { app.swipeUp() }

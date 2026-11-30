@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AF0000000000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AF0000000000000000000002 /* InfoPlist.strings */; };
         AC0000000000000000000001 /* AgentChatUI in Frameworks */ = {isa = PBXBuildFile; productRef = AC0000000000000000000002 /* AgentChatUI */; };
 		0513B9DC81275813E7BE5C3A /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DFC7267C0922748B3524F97 /* Design.swift */; };
 		A973F6C1FB3E49D19CA9A141 /* LibraryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E33953A42D04A47947B7BCF /* LibraryPanel.swift */; };
@@ -30,6 +31,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AF0000000000000000000003 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Resources/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		AF0000000000000000000004 /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = Resources/ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2128CCDD7D236EFCB3FC03F9 /* Notebook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notebook.swift; sourceTree = "<group>"; };
 		3A4CEDD1C1A792C1C6D92E23 /* NotebookUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookUITests.swift; sourceTree = "<group>"; };
 		3B247BC79B51DE8E9D92A153 /* JjokjiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JjokjiApp.swift; sourceTree = "<group>"; };
@@ -61,6 +64,7 @@
 		B1C78EE46F31EC1DB4137DF6 = {
 			isa = PBXGroup;
 			children = (
+				AF0000000000000000000002 /* InfoPlist.strings */,
 				D944EF0357FAAB2FA868C0EC /* Assets.xcassets */,
 				48FEA29305B78DE18193007C /* Sources */,
 				D4C9F42EAFCA3F4C16BC01C2 /* UITests */,
@@ -86,6 +90,18 @@
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
+/* Begin PBXVariantGroup section */
+		AF0000000000000000000002 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				AF0000000000000000000003 /* en */,
+				AF0000000000000000000004 /* ko */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
         AC0000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AC0000000000000000000001 /* AgentChatUI in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
@@ -158,6 +174,7 @@
 			knownRegions = (
 				Base,
 				en,
+				ko,
 			);
 			mainGroup = B1C78EE46F31EC1DB4137DF6;
 			minimizedProjectReferenceProxies = 1;
@@ -178,6 +195,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AF0000000000000000000001 /* InfoPlist.strings in Resources */,
 				6179C149B1C031A01A933A1E /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -346,7 +364,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "음성 메시지를 입력할 때 마이크를 사용합니다.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "한국어를 아이폰에서 글로 변환합니다.";
-				INFOPLIST_KEY_CFBundleDisplayName = "쪽지";
+				INFOPLIST_KEY_CFBundleDisplayName = roopre;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -370,7 +388,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "음성 메시지를 입력할 때 마이크를 사용합니다.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "한국어를 아이폰에서 글로 변환합니다.";
-				INFOPLIST_KEY_CFBundleDisplayName = "쪽지";
+				INFOPLIST_KEY_CFBundleDisplayName = roopre;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				LD_RUNPATH_SEARCH_PATHS = (

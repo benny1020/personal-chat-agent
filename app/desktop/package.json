@@ -1,13 +1,13 @@
 {
-  "name": "jjokji-desktop",
-  "productName": "쪽지",
+  "name": "roopre-desktop",
+  "productName": "roopre",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "main.mjs",
   "scripts": {
     "start": "electron .",
-    "package:mac": "electron-packager . 쪽지 --platform=darwin --arch=arm64 --out=out --overwrite --asar --app-bundle-id=dev.personalagent.jjokji.mac --icon=assets/Jjokji.icns --ignore='^/(out|tests|assets|package-lock.json)($|/)' && codesign --force --deep --sign - 'out/쪽지-darwin-arm64/쪽지.app' && codesign --verify --deep --strict 'out/쪽지-darwin-arm64/쪽지.app'",
+    "package:mac": "electron-packager . roopre --platform=darwin --arch=arm64 --out=out --overwrite --asar --app-bundle-id=dev.personalagent.jjokji.mac --icon=assets/Jjokji.icns --ignore='^/(out|tests|assets|package-lock.json)($|/)' && cp -R ../iOS/Resources/en.lproj ../iOS/Resources/ko.lproj out/roopre-darwin-arm64/roopre.app/Contents/Resources/ && codesign --force --deep --sign - 'out/roopre-darwin-arm64/roopre.app' && codesign --verify --deep --strict 'out/roopre-darwin-arm64/roopre.app'",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {

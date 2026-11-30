@@ -60,7 +60,7 @@ if (!model)
   );
 server.listen(Number(process.env.PORT || 4317), "127.0.0.1", () => {
   console.log(
-    "쪽지 작업 샌드박스 실행 중 · http://127.0.0.1:" + server.address().port,
+    "루프리 작업 샌드박스 실행 중 · http://127.0.0.1:" + server.address().port,
   );
   if (!process.env.CHAT_APP_TOKEN && process.stdout.isTTY)
     console.log("아이폰 연결 키 · " + token);

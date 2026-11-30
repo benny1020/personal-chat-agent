@@ -53,7 +53,7 @@ test(
     await page.getByRole("button", { name: "메모 남기기" }).waitFor();
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "내 취향 기억하기" }).click();
-    const input = page.getByRole("textbox", { name: "쪽지에게 말하기" });
+    const input = page.getByRole("textbox", { name: "루프리에게 말하기" });
     await input.dispatchEvent("compositionstart");
     await input.dispatchEvent("keydown", {
       key: "Enter",

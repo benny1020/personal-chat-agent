@@ -59,6 +59,12 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS peer_receipts(contact TEXT,id TEXT,hash TEXT,reply TEXT,PRIMARY KEY(contact,id));
     CREATE TABLE IF NOT EXISTS peer_times(contact TEXT,time INTEGER,PRIMARY KEY(contact,time));
     CREATE INDEX IF NOT EXISTS due_jobs ON jobs(status,at);
+    SAVEPOINT rename_profile;
+    UPDATE preferences SET value=json_set(value,'$.name','루프리')
+      WHERE key='profile' AND json_extract(value,'$.name')='쪽지'
+      AND NOT EXISTS (SELECT 1 FROM preferences WHERE key='roopreProfileRenamed');
+    INSERT OR IGNORE INTO preferences VALUES('roopreProfileRenamed','1');
+    RELEASE rename_profile;
 `);
   if (
     !sql("PRAGMA table_info(feeds)")
@@ -128,7 +134,7 @@ export function openOrganizer(db) {
   function profile() {
     return JSON.parse(
       sql("SELECT value FROM preferences WHERE key='profile'").get()?.value ??
-        '{"name":"쪽지","color":"leaf","shape":"seed"}',
+        '{"name":"루프리","color":"leaf","shape":"seed"}',
     );
   }
   function collection() {

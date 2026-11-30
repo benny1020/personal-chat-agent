@@ -122,7 +122,7 @@ export function chatGPTAccess() {
   return () =>
     (pending ??= locked(async (db, old) => {
       if (!old.refresh)
-        throw Error("맥에서 npm run chatgpt:connect로 쪽지에 로그인해 주세요.");
+        throw Error("맥에서 npm run chatgpt:connect로 루프리에 로그인해 주세요.");
       if (old.expires > Date.now() + 60000) return old.access;
       const response = await post(tokenEndpoint, {
         grant_type: "refresh_token",
@@ -158,7 +158,7 @@ async function signIn() {
           "content-type": "text/plain;charset=utf-8",
           "cache-control": "no-store",
         })
-        .end("쪽지의 맥 터미널에서 연결 결과를 확인하세요.");
+        .end("루프리의 맥 터미널에서 연결 결과를 확인하세요.");
       const code = u.searchParams.get("code"),
         issued = u.searchParams.get("client_id");
       if (
@@ -184,7 +184,7 @@ async function signIn() {
       url.search = new URLSearchParams({
         client_id: old.client || "dynamic_agent_client",
         ...(!old.client
-          ? { agent_name_hint: "쪽지" }
+          ? { agent_name_hint: "루프리" }
           : old.identity
             ? { id_token_hint: old.identity }
             : {}),
@@ -261,7 +261,7 @@ if (
       console.log("ChatGPT 연결을 끊었어요.");
     } else {
       await signIn();
-      console.log("쪽지의 ChatGPT 구독 연결을 마쳤어요.");
+      console.log("루프리의 ChatGPT 구독 연결을 마쳤어요.");
     }
   } catch {
     console.error(

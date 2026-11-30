@@ -70,7 +70,7 @@ function settingsSignature(s) {
   ]);
 }
 function controls() {
-  $("#profile span").textContent = state.organizer?.profile?.name || "쪽지";
+  $("#profile span").textContent = state.organizer?.profile?.name || "루프리";
   $("#profile img").className =
     "tone-" + (state.organizer?.profile?.color || "leaf");
   $("#send").disabled =
@@ -709,7 +709,7 @@ function showOther() {
     }
     for (const [key, title, description] of [
       ["remember", "내 취향 기억하기", "다음에도 기억해 뒀으면 하는 것"],
-      ["recall", "저장한 메모 꺼내기", "쪽지에게 맡겼던 메모 한눈에 보기"],
+      ["recall", "저장한 메모 꺼내기", "루프리에게 맡겼던 메모 한눈에 보기"],
     ]) {
       const card = button("", "panel recipe", () => fill(key));
       card.append(element("strong", title), element("span", description));
@@ -757,8 +757,8 @@ function showOther() {
     section(
       "내 비서",
       state.mode === "demo"
-        ? "쪽지는 이 기기에서 체험 중이에요."
-        : "쪽지는 내 맥에서 실행 중이에요.",
+        ? "루프리는 이 기기에서 체험 중이에요."
+        : "루프리는 내 맥에서 실행 중이에요.",
     );
     if (state.mode === "live") {
       const box = element("div", "", "panel");

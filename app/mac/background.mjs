@@ -72,11 +72,11 @@ try {
   else if (process.argv.includes("--stop")) {
     if (loaded()) launch("bootout", job);
     if (existsSync(plist)) unlinkSync(plist);
-    console.log("쪽지의 백그라운드 실행을 껐어요.");
+    console.log("루프리의 백그라운드 실행을 껐어요.");
   } else {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (!existsSync(config))
-      writeFileSync(config, "# 쪽지 호스트 설정\n", {
+      writeFileSync(config, "# 루프리 호스트 설정\n", {
         mode: 0o600,
         flag: "wx",
       });
@@ -85,7 +85,7 @@ try {
       !existsSync(plist) || readFileSync(plist, "utf8") !== content;
     if (changed && loaded())
       throw Error(
-        "실행 중인 쪽지 작업이 끝나면 npm run sandbox:stop 후 다시 등록해 주세요.",
+        "실행 중인 루프리 작업이 끝나면 npm run sandbox:stop 후 다시 등록해 주세요.",
       );
     if (changed) {
       writeFileSync(plist + ".new", content, { mode: 0o600 });
@@ -93,7 +93,7 @@ try {
     }
     if (!loaded()) launch("bootstrap", domain, plist);
     console.log(
-      "쪽지의 맥 로그인 시 자동 시작을 설정했어요. 포트와 모델 연결은 앱에서 확인하세요.",
+      "루프리의 맥 로그인 시 자동 시작을 설정했어요. 포트와 모델 연결은 앱에서 확인하세요.",
     );
   }
 } catch (e) {

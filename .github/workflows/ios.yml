@@ -58,6 +58,9 @@ jobs:
           xcodebuild -project app/iOS/Jjokji.xcodeproj -scheme Jjokji -configuration Debug \
             -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 150 -maximum-test-execution-time-allowance 180 \
             -resultBundlePath "$RUNNER_TEMP/Jjokji.xcresult" CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/Simulator.entitlements" test
+          bundle=$(xcrun simctl get_app_container "$device" dev.personalagent.jjokji app)
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$bundle/en.lproj/InfoPlist.strings")" = roopre
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$bundle/ko.lproj/InfoPlist.strings")" = 루프리
       - uses: actions/upload-artifact@v4
         if: success() && inputs.record_demo
         with:

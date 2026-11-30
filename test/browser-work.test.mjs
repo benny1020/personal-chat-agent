@@ -271,7 +271,7 @@ test(
         typeof last.output === 'string' ? last.output : last.output.text,
       );
       assert.equal(snapshot.site, new URL(fixture.url).origin);
-      assert.equal(snapshot.title, '쪽지 예약 연습장');
+      assert.equal(snapshot.title, '루프리 예약 연습장');
       return { output: textReply('같은 창에서 작업을 이어받았어요.') };
     });
     const server = createChatHost({

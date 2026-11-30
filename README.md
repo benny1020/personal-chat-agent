@@ -1,6 +1,6 @@
-# 개인 비서 에이전트 SDK · 쪽지
+# 루프리 (roopre)
 
-Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron에서는 같은 비서에 연결할 수 있는 공통 라이브러리다. 아이폰·맥 앱 **쪽지**가 이 라이브러리를 사용한다.
+Node.js 서버·봇·CLI에서 대화와 도구를 실행하고, 웹·Electron에서는 같은 비서에 연결할 수 있는 공통 라이브러리다. 아이폰·맥 앱 **루프리(roopre)**가 이 라이브러리를 사용한다.
 
 **다른 앱에 채팅 화면 붙이기** · 웹은 `mountChat(element, { baseURL })`, 아이폰은 `AgentChatView(baseURL:token:)`로 기존 화면에 넣는다. 입력창, 읽음, 답장 스트리밍과 도구 승인까지 함께 들어간다. [설치와 React·SwiftUI 예제](docs/embed-chat.md)
 
@@ -27,11 +27,11 @@ npm install 'git+https://github.com/benny1020/personal-chat-agent.git#main'
 
 이 방식은 엔진을 `@personal-assistant/chat-agent/core`, 호스트를 `@personal-assistant/chat-agent/host`에서 가져온다.
 
-도구는 한 번 정의한다. 같은 플러그인을 봇에서는 `createChat({ model, plugins: [plugin] })`, 쪽지 서버에서는 `createChatHost({ token, model, plugins: [plugin] })`에 전달한다. [공통 라이브러리 사용법](packages/chat-core/README.md) · [타입이 있는 플러그인 예제](examples/ticket-plugin.ts) · [화면용 클라이언트](packages/chat-client/README.md)
+도구는 한 번 정의한다. 같은 플러그인을 봇에서는 `createChat({ model, plugins: [plugin] })`, 루프리 서버에서는 `createChatHost({ token, model, plugins: [plugin] })`에 전달한다. [공통 라이브러리 사용법](packages/chat-core/README.md) · [타입이 있는 플러그인 예제](examples/ticket-plugin.ts) · [화면용 클라이언트](packages/chat-client/README.md)
 
-## 쪽지 앱
+## 루프리 앱
 
-<img src="app/desktop/ui/avatar.png" width="72" height="72" alt="쪽지의 강아지 미미">
+<img src="app/desktop/ui/avatar.png" width="72" height="72" alt="루프리의 강아지 미미">
 
 아이폰이나 맥에서 일을 맡기면 맥 미니의 작업 샌드박스가 실행하는 개인 비서다. 예약 폼을 채우다가 로그인이 필요하면 **아이폰 채팅에서 같은 브라우저를 직접 조작**하고 비서에게 돌려줄 수 있다. 메일·PDF·일정, 예약 감시, 매장별 주문·결제와 위임 예산을 한 대화에서 다룬다. 실제 사용하는 서비스에는 내 계정과 매장 설정이 필요하다.
 
@@ -51,7 +51,7 @@ iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였
 
 ## 기억·도구·샌드박스
 
-보관함에서 기억을 고치거나 지울 수 있다. **내 비서**에서 맥에 연결하고 **도구 권한**을 펼치면 기억·글 분석·브라우저 도구의 실행 범위를 정할 수 있다. 작업 내역은 **최근 실행 기록**에서 확인한다. **브라우저 조작 → 자동 실행**을 선택하면 비서가 입력부터 예약 확정까지 이어서 처리한다. 기본값은 건별 승인이다. 맥용 앱의 격리 브라우저는 서버 연결 전에도 사용할 수 있다. [피클·뮤즈 조사와 쪽지의 설계·실행 방법](docs/memory-tools-sandbox.md)
+보관함에서 기억을 고치거나 지울 수 있다. **내 비서**에서 맥에 연결하고 **도구 권한**을 펼치면 기억·글 분석·브라우저 도구의 실행 범위를 정할 수 있다. 작업 내역은 **최근 실행 기록**에서 확인한다. **브라우저 조작 → 자동 실행**을 선택하면 비서가 입력부터 예약 확정까지 이어서 처리한다. 기본값은 건별 승인이다. 맥용 앱의 격리 브라우저는 서버 연결 전에도 사용할 수 있다. [피클·뮤즈 조사와 루프리의 설계·실행 방법](docs/memory-tools-sandbox.md)
 
 ## 내 아이폰에서 시작하기
 
@@ -71,11 +71,11 @@ iPhone 16e 시뮬레이터의 예약 과정을 녹화해 재생 속도를 높였
 
 [직접 조작 정지 화면](docs/iphone-owner-browser.png) · [시연을 녹화한 실행](https://github.com/benny1020/personal-chat-agent/actions/runs/46277117262) · [화면 전송량 측정](docs/chat-browser-handoff.md#11월-29일-전송량과-조작-화면)
 
-## 맥에서 쪽지 앱 열기
+## 맥에서 루프리 앱 열기
 
 맥용 Electron판은 메타 뮤즈 맥 공개 화면의 좁은 왼쪽 아이콘 바, 상단 중앙 프로필, 하단 채팅 영역과 입력창을 기준으로 구현했다. 아이폰과 같은 밀크티색 말풍선과 짙은 카라멜색 버튼을 쓴다. 맥이 사이트를 열거나 접수번호를 확인하면 진행 문구가 바뀐다. 브라우저 승인 카드의 첫 줄에는 곧 실행할 동작이 표시된다. 왼쪽 메뉴나 ⌘1~4로 이동한다. Enter로 보내기, Shift + Enter로 줄바꿈을 지원한다. 한글 조합 중의 Enter는 전송을 보류한다. 시스템의 동작 줄이기 설정을 따른다.
 
-**맥에서 자동 실행한 예약** · 왼쪽은 쪽지 앱, 오른쪽은 예약 작업 중인 Chrome 탭에서 캡처한 화면이다. 이름 입력, 시간 선택, 폼 제출 후 예약번호가 채팅에 도착하면 작업 창이 닫힌다.
+**맥에서 자동 실행한 예약** · 왼쪽은 루프리 앱, 오른쪽은 예약 작업 중인 Chrome 탭에서 캡처한 화면이다. 이름 입력, 시간 선택, 폼 제출 후 예약번호가 채팅에 도착하면 작업 창이 닫힌다.
 
 <img src="docs/mac-browser-demo.gif" width="920" alt="왼쪽 맥 앱에서 예약 한 건을 요청하면 오른쪽 전용 Chrome이 이름과 시간을 입력해 접수하고 왼쪽 대화에 결과를 남기는 모습">
 
@@ -88,13 +88,13 @@ npm --prefix app/desktop ci
 npm --prefix app/desktop start
 ~~~
 
-Apple Silicon용 단독 앱은 `npm --prefix app/desktop run package:mac`으로 만든다. 결과는 `app/desktop/out/쪽지-darwin-arm64/쪽지.app`이다. 이 빌드는 개인 맥용 로컬 서명을 사용한다.
+Apple Silicon용 단독 앱은 `npm --prefix app/desktop run package:mac`으로 만든다. 결과는 `app/desktop/out/roopre-darwin-arm64/roopre.app`이다. 이 빌드는 개인 맥용 로컬 서명을 사용한다.
 
 아이폰과 같은 대화·승인을 보려면 아래 작업 샌드박스를 실행하고 데스크톱의 **내 비서**에서 같은 서버의 포트와 연결 키를 입력한다. 연결 키는 앱을 닫을 때 지워진다. 각 기기의 독립 체험 기록은 맥 서버로 복사하지 않는다.
 
 ## 맥의 GPT와 연결하기
 
-**기존 ChatGPT 구독으로 연결**하려면 맥에서 `npm ci`, `npm run chatgpt:connect`, `npm run sandbox` 순서로 실행한다. 브라우저에서 쪽지의 구독 사용을 승인한다. 이 비공개 앱으로 자신의 플랜을 쓸 수 있는지는 첫 모델 응답까지 확인해야 한다. 모델은 OpenAI에서 추론하고 도구는 맥 미니에서 실행한다. [구독 연결과 모델 선택](docs/personal-assistant.md#chatgpt-구독으로-시작하기)
+**기존 ChatGPT 구독으로 연결**하려면 맥에서 `npm ci`, `npm run chatgpt:connect`, `npm run sandbox` 순서로 실행한다. 브라우저에서 루프리의 구독 사용을 승인한다. 이 비공개 앱으로 자신의 플랜을 쓸 수 있는지는 첫 모델 응답까지 확인해야 한다. 모델은 OpenAI에서 추론하고 도구는 맥 미니에서 실행한다. [구독 연결과 모델 선택](docs/personal-assistant.md#chatgpt-구독으로-시작하기)
 
 **직접 지정한 API로 연결**하려면 맥의 `~/Library/Application Support/Jjokji/host.env`에 아래 값을 설정하고 저장소에서 `npm run sandbox`를 실행한다. 키는 해당 제공자가 발급한 값, 모델명은 해당 서버의 모델 ID다.
 

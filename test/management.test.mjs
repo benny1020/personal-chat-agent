@@ -50,6 +50,23 @@ async function start(store, rounds = [], analyze) {
   };
   return { post, stop: () => new Promise((resolve) => server.close(resolve)) };
 }
+test("앱 이름을 바꿔도 사용자가 정한 이름과 캐릭터를 보존한다", (t) => {
+  for (const name of ["쪽지", "밤이"]) {
+    const path = fixture(t);
+    const legacy = new DatabaseSync(path);
+    legacy.exec("CREATE TABLE preferences(key TEXT PRIMARY KEY,value TEXT NOT NULL)");
+    const profile = { name, color: "sand", shape: "seed" };
+    legacy.prepare("INSERT INTO preferences VALUES('profile',?)").run(JSON.stringify(profile));
+    legacy.close();
+    let store = openStore(path);
+    assert.deepEqual(store.organizer.profile(), { ...profile, name: name === "쪽지" ? "루프리" : name });
+    store.organizer.updateProfile({ ...profile, name: "쪽지" });
+    store.close();
+    store = openStore(path);
+    assert.equal(store.organizer.profile().name, "쪽지");
+    store.close();
+  }
+});
 test("기존 보관함 이전, 수정 충돌, 검색, 문맥 한도와 기억 삭제", (t) => {
   const path = fixture(t);
   const legacy = new DatabaseSync(path);

@@ -170,12 +170,12 @@ private struct LibraryEditor: View {
       }
     }.fileExporter(
       isPresented: $pdfExport, document: BinaryFile(pdf ?? Data()), contentType: fileType,
-      defaultFilename: "쪽지-" + String(item.id.prefix(8)) + "."
+      defaultFilename: "루프리-" + String(item.id.prefix(8)) + "."
         + (fileType.preferredFilenameExtension ?? "pdf")
     ) { if case .failure(let error) = $0 { book.error = error.localizedDescription } }
     .fileExporter(
       isPresented: $export, document: MarkdownFile(draft), contentType: .plainText,
-      defaultFilename: "쪽지-" + String(item.id.prefix(8)) + ".txt"
+      defaultFilename: "루프리-" + String(item.id.prefix(8)) + ".txt"
     ) { result in
       if case .failure(let error) = result { book.error = error.localizedDescription }
     }

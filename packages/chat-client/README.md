@@ -1,10 +1,10 @@
 # @personal-assistant/chat-client
 
-쪽지 맥 서비스의 대화·승인을 다른 화면에 연결하는 ESM 클라이언트다. 런타임 의존성은 0개다. Fetch, Web Streams, TextDecoderStream, Web Crypto를 제공하는 환경에서 사용한다. TypeScript 선언을 포함한다.
+루프리 맥 서비스의 대화·승인을 다른 화면에 연결하는 ESM 클라이언트다. 런타임 의존성은 0개다. Fetch, Web Streams, TextDecoderStream, Web Crypto를 제공하는 환경에서 사용한다. TypeScript 선언을 포함한다.
 
 ## 설치
 
-쪽지 저장소에서 패키지를 만든 뒤 사용할 프로젝트에 설치한다. 파일명은 npm pack의 마지막 출력에서 확인할 수 있다.
+루프리 저장소에서 패키지를 만든 뒤 사용할 프로젝트에 설치한다. 파일명은 npm pack의 마지막 출력에서 확인할 수 있다.
 
 ```sh
 npm pack ./packages/chat-client --pack-destination /tmp

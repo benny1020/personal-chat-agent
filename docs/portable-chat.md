@@ -1,23 +1,23 @@
-# 다른 앱에 쪽지 비서를 붙이는 방법
+# 다른 앱에 루프리 비서를 붙이는 방법
 
-2026년 11월 29일 기준. 쪽지는 **대화 엔진**, **맥에서 도구를 실행하는 호스트**, **화면에서 호출하는 클라이언트**를 각각 가져다 쓸 수 있다. 새 앱에 화면만 추가하거나, 내 앱의 도구 한 개를 기존 아이폰과 맥에 연결하거나, 별도 저장소를 쓰는 비서를 만들 수 있다.
+2026년 11월 29일 기준. 루프리는 **대화 엔진**, **맥에서 도구를 실행하는 호스트**, **화면에서 호출하는 클라이언트**를 각각 가져다 쓸 수 있다. 새 앱에 화면만 추가하거나, 내 앱의 도구 한 개를 기존 아이폰과 맥에 연결하거나, 별도 저장소를 쓰는 비서를 만들 수 있다.
 
 ## GitHub 오픈소스에서 채택한 설계
 
 npm의 패키지별 안정판을 확인하고, 아래 링크의 소스에서 실제 호출 경로를 대조했다. 모노레포는 패키지마다 릴리스 시점이 다르므로 표에는 검토한 패키지의 버전을 적었다.
 
-| 프로젝트와 안정판 | 소스에서 확인한 부분 | 쪽지에 적용한 판단 |
+| 프로젝트와 안정판 | 소스에서 확인한 부분 | 루프리에 적용한 판단 |
 | --- | --- | --- |
 | OpenAI Agents SDK for JS · `@openai/agents-core 0.22.0` · MIT | 모델이 내보내는 텍스트 조각과 실행 결과가 따로 도착한다. 도구 승인 대기 시 반환된 실행 상태로 승인·거절 후 재개할 수 있다. | 엔진에 직접 채택했다. 화면에는 출력 텍스트만 전달한다. 승인 ID는 맥에서 생성하고 최종 결과와 실행 기록은 호스트가 확정한다. [스트림 결과 구현](https://github.com/openai/openai-agents-js/blob/ccceb64ff6ceb6d1d10b475d24c2ebeb7eb04ed8/packages/agents-core/src/result.ts) · [승인과 재개](https://openai.github.io/openai-agents-js/guides/human-in-the-loop/) |
 | Vercel AI SDK · `ai 7.0.184` · Apache-2.0 | `ChatTransport`가 전송, 스트림 재연결, 취소 신호와 UI 청크의 계약을 정의한다. | 화면과 HTTP 처리를 분리하고 Fetch를 주입할 수 있게 했다. 현재는 사용자 한 명의 맥 서버가 상태를 보유한다. 중간에 연결이 사라지면 저장된 결과를 조회하며, 끊긴 위치에서 부분 답변을 재생하는 기능은 후속이다. [전송 인터페이스](https://github.com/vercel/ai/blob/71aa4dd03a840c9a98bc7426402a96fb9fe147c2/packages/ai/src/ui/chat-transport.ts) |
 | assistant-ui · `@assistant-ui/react 0.15.38` · MIT | 대화 뷰포트가 자동 스크롤을 관리한다. 사용자가 이전 내용을 읽는 동작과 새 출력을 따라가는 동작을 조정한다. | 맥에서는 하단 근처에서만 응답을 따라가고, 아이폰은 스크롤 제스처와 하단 표시 위치를 사용한다. React 전용 컴포넌트 의존성 없이 SwiftUI와 Electron이 각자 렌더링한다. [실제 스크롤 구현](https://github.com/assistant-ui/assistant-ui/blob/43713e99207ac074225c83e242d5e74545edb91e/packages/react/src/primitives/thread/useThreadViewportAutoScroll.ts) |
-| AG-UI · `@ag-ui/core 1.0.5` · MIT | 메시지 시작·내용·종료, 도구 호출, 상태 스냅샷과 실행 종료를 별도 이벤트로 표현한다. | 임시 텍스트와 확정 상태의 수명을 분리했다. 쪽지의 NDJSON은 자체 규약이다. AG-UI 소비자를 직접 연결하려면 실행 ID·메시지 ID·도구 생명주기와 승인 입력을 매핑하는 어댑터가 필요하다. [이벤트 정의](https://github.com/ag-ui-protocol/ag-ui/blob/96caee88f5e441d4901d626b5d199a3e9de7c667/sdks/typescript/packages/core/src/generated/types.ts) · [11월 27일 릴리스](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-11-27) |
+| AG-UI · `@ag-ui/core 1.0.5` · MIT | 메시지 시작·내용·종료, 도구 호출, 상태 스냅샷과 실행 종료를 별도 이벤트로 표현한다. | 임시 텍스트와 확정 상태의 수명을 분리했다. 루프리의 NDJSON은 자체 규약이다. AG-UI 소비자를 직접 연결하려면 실행 ID·메시지 ID·도구 생명주기와 승인 입력을 매핑하는 어댑터가 필요하다. [이벤트 정의](https://github.com/ag-ui-protocol/ag-ui/blob/96caee88f5e441d4901d626b5d199a3e9de7c667/sdks/typescript/packages/core/src/generated/types.ts) · [11월 27일 릴리스](https://github.com/ag-ui-protocol/ag-ui/releases/tag/release/2026-11-27) |
 
 모델을 호출하는 `openai` 패키지는 11월 26일 안정판 7.65.0으로 올렸다. `@openai/agents-openai`와 애플리케이션이 같은 버전을 사용한다. 도구 인자는 Zod 4.6.7로 검사한다. 세 UI 참고 프로젝트는 런타임 의존성에 추가하지 않았다. 웹 화면을 붙일 때 OpenAI SDK나 Electron을 함께 내려받을 필요가 없기 때문이다. [OpenAI Node 릴리스](https://github.com/openai/openai-node/releases/tag/v7.65.0) · [고정된 의존성](../package-lock.json)
 
 ### 브라우저·기억·외부 도구·백그라운드 실행 후보
 
-| 기술 | 확인한 기능과 버전 | 쪽지에서 쓰는 시점 |
+| 기술 | 확인한 기능과 버전 | 루프리에서 쓰는 시점 |
 | --- | --- | --- |
 | Playwright | 안정 릴리스 1.65.1. 브라우저 컨텍스트별 쿠키와 웹 저장소를 분리한다. [릴리스](https://github.com/microsoft/playwright/releases/tag/v1.65.1) · [컨텍스트 격리](https://playwright.dev/docs/browser-contexts) | 같은 버전으로 별도 Chromium 프로필과 패키징된 Electron을 실제 조작해 검증했다. 현재 작업 브라우저는 입력·선택·클릭과 사용자 인계·재개를 지원한다. 작업 종료 시 브라우저 컨텍스트를 닫는다. 소유자가 로그인을 기억하도록 지정한 사이트는 해당 호스트의 Secure 쿠키를 암호화해 복원할 수 있다. 브라우저 컨텍스트에 OS 수준 권한 경계를 맡기지 않는다. |
 | SQLite FTS5 | 이 맥의 Node에 포함된 SQLite 3.53.3에서 trigram을 비교했다. ‘다음 기차는 창가 좌석’ 한 건에 구문 검색 `"창가"`는 0건, `"창가 좌석"`은 1건이었다. 토큰 최소 길이가 한국어 짧은 취향 검색에 영향을 준다. [SQLite 소스](https://github.com/sqlite/sqlite) · [FTS5 trigram 문서](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) | 현재 기억 도구는 두 글자 검색도 처리하는 부분 문자열 검색을 유지한다. 보관함이 커질 때 짧은 검색어의 보조 경로와 수정·삭제 동기화를 포함해 색인을 비교한다. |
@@ -31,7 +31,7 @@ npm의 패키지별 안정판을 확인하고, 아래 링크의 소스에서 실
 | 원하는 사용처 | 가져올 것 | 검증 범위 |
 | --- | --- | --- |
 | 서버·CLI·백그라운드 작업 안에서 모델과 도구 실행 | 단독 `@personal-assistant/chat-core`의 `createChat({ model, plugins, tools, session, instructions })` | Node.js의 도구 호출, 복수 승인, 거절, 동시 입력과 대화 간 분리 검증. 실제 API 예제 제공 |
-| 내 도구를 쪽지의 아이폰·맥 화면에서 실행 | `@personal-assistant/chat-agent/host`의 `createChatHost()`와 `defineHostTool()` | 별도 도구를 등록하고 기존 정책·승인·기록 경로를 통해 실행. 대기 중 철회 검증 |
+| 내 도구를 루프리의 아이폰·맥 화면에서 실행 | `@personal-assistant/chat-agent/host`의 `createChatHost()`와 `defineHostTool()` | 별도 도구를 등록하고 기존 정책·승인·기록 경로를 통해 실행. 대기 중 철회 검증 |
 | 웹·Electron·Node.js에서 기존 맥 비서 사용 | `@personal-assistant/chat-client` | 별도 npm 프로젝트에 설치와 타입 검사, 실제 Chromium 페이지와 Apple Silicon용 Electron 패키지에서 한글 답변 검증 |
 | iOS의 네이티브 화면 | Swift의 `URLSession`으로 같은 HTTP 규약 사용 | 시뮬레이터에서 첫 문장과 완성 문장을 각각 확인. 실기기 프로비저닝은 별도. [아이폰 UI 검증](https://github.com/benny1020/personal-chat-agent/actions/runs/46160626831) |
 | React·Vue·Svelte, 봇, Android·Python | JS는 기존 앱 상태에 클라이언트 이벤트를 연결하고, 다른 언어는 UTF-8 HTTP 규약 구현 | 전용 React 훅·Kotlin·Python 패키지와 해당 환경의 종단 테스트는 제공하지 않는다. 봇의 사용자별 인증·대화 분리는 봇 호스트가 맡는다. |
@@ -124,7 +124,7 @@ Apple M4, Node.js 26.4.0, 로컬 HTTP, 메모 100건으로 측정했다. 한 글
 
 아래 표는 초기 설계 시점의 비교다. 현재 앱의 지원 범위는 [구현·검증표](personal-assistant.md)에서 확인할 수 있다.
 
-| 사용자가 맡길 일 | 현재 쪽지 | 다음 실행기에서 필요한 것 |
+| 사용자가 맡길 일 | 현재 루프리 | 다음 실행기에서 필요한 것 |
 | --- | --- | --- |
 | 대화, 기억, 도구 제어 | 스트리밍 텍스트, 기억 검색·저장·편집·삭제, 도구별 차단·건별 승인·자동 실행, 기록 조회 | 음성 입출력과 사진·파일 첨부, 작업 완료 푸시. 전역 자율성 설정과 개별 권한이 충돌할 때의 우선순위 |
 | 브라우저에서 진행 중인 일 확인 | 전용 Chrome 프로필, 폼 조작, 단계별 화면, 사용자 인계·재개, 작업 종료 시 세션 정리 | 공급자별 로그인 연결과 장기 작업 복원 |
