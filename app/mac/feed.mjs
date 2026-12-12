@@ -13,6 +13,7 @@ export function startFeed(store, model, changed, notify) {
     // Decision gate before spending a model call or interrupting the user:
     // quiet hours, same-day dedupe, expiry and ignored feedback can hold it.
     const candidate = candidateFromFeed(due);
+    if (candidate) due.dedupeKey = candidate.dedupeKey;
     const decision = decideProactive([candidate], {
       history: store.organizer.proactiveHistory(due.space),
     });

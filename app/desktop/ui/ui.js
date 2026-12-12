@@ -702,9 +702,19 @@ function showOther() {
           ),
         );
       data.items
-        .filter((i) => i.kind === "idea")
+        .filter((i) => i.kind === "idea" && i.status === "open")
         .slice(0, 3)
-        .forEach((i) => box.append(element("p", i.body)));
+        .forEach((i) => {
+          box.append(element("p", i.body));
+          const row = element("div", "", "actions");
+          row.append(
+            button("해보기", "primary", () =>
+              perform("manage", { action: "ideaFeedback", item: i.id, feedback: "accepted" })),
+            button("괜찮아요", "secondary", () =>
+              perform("manage", { action: "ideaFeedback", item: i.id, feedback: "dismissed" })),
+          );
+          box.append(row);
+        });
       content.append(setting("나에게 맞는 제안", box));
     }
     for (const [key, title, description] of [

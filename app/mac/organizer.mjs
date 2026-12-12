@@ -74,6 +74,8 @@ export function openOrganizer(db) {
       .some((c) => c.name === "clock")
   )
     db.exec("ALTER TABLE feeds ADD COLUMN clock TEXT");
+  if (!sql("PRAGMA table_info(library)").all().some((c) => c.name === "dedupe_key"))
+    db.exec("ALTER TABLE library ADD COLUMN dedupe_key TEXT");
   for (const field of ["tool", "arguments"]) {
     if (
       !sql("PRAGMA table_info(jobs)")
@@ -107,7 +109,7 @@ export function openOrganizer(db) {
     sql("INSERT OR REPLACE INTO preferences VALUES(?,?)").run(key, value);
   function addItem({ kind, title, body }, space = active()) {
     const id = randomUUID();
-    sql("INSERT INTO library VALUES(?,?,?,?,?,'open',?)").run(
+    sql("INSERT INTO library(id,space,kind,title,body,status,updated) VALUES(?,?,?,?,?,'open',?)").run(
       id,
       space,
       kind,
@@ -161,7 +163,7 @@ export function openOrganizer(db) {
         sql("SELECT value FROM preferences WHERE key='preset'").get()?.value ??
         "custom",
       items: sql(
-        "SELECT id,kind,title,body,status,updated FROM library WHERE space=? ORDER BY updated DESC LIMIT 100",
+        "SELECT id,kind,title,body,status,updated,dedupe_key AS dedupeKey FROM library WHERE space=? ORDER BY updated DESC LIMIT 100",
       ).all(active()),
       jobs: sql(
         "SELECT id,title,at,status,last_result AS result FROM jobs WHERE space=? ORDER BY at DESC LIMIT 100",
@@ -327,6 +329,8 @@ export function openOrganizer(db) {
         { kind: "idea", title: "오늘의 제안", body: text.slice(0, 4000) },
         due.space,
       );
+      if (due.dedupeKey)
+        sql("UPDATE library SET dedupe_key=? WHERE id=?").run(due.dedupeKey, item.id);
       if (
         due.goals.some((g) =>
           sql("SELECT 1 FROM google_items WHERE id=?").get(g.id),
@@ -432,6 +436,24 @@ export function openOrganizer(db) {
           ).run(body.job, active()).changes
         )
           throw Error("이미 끝난 작업이에요.");
+      } else if (body.action === "ideaFeedback") {
+        const item = sql(
+          "SELECT dedupe_key FROM library WHERE id=? AND space=? AND kind='idea' AND status='open'",
+        ).get(body.item, active());
+        if (!item) throw Error("이미 처리한 제안이에요.");
+        sql("UPDATE library SET status=?,updated=? WHERE id=?").run(
+          body.feedback === "accepted" ? "done" : "dismissed",
+          new Date().toISOString(),
+          body.item,
+        );
+        if (item.dedupe_key) {
+          if (body.feedback === "accepted")
+            sql("INSERT INTO proactive_feedback VALUES(?,?,0) ON CONFLICT(space,dedupe_key) DO UPDATE SET ignored=0")
+              .run(active(), item.dedupe_key);
+          else
+            sql("INSERT INTO proactive_feedback VALUES(?,?,1) ON CONFLICT(space,dedupe_key) DO UPDATE SET ignored=ignored+1")
+              .run(active(), item.dedupe_key);
+        }
       } else if (body.action === "itemUpdate") {
         if (
           !sql(

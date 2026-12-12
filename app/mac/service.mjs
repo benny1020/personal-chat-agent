@@ -103,6 +103,12 @@ const manage = z.discriminatedUnion("action", [
   z.object({ id: z.uuid(), action: z.literal("jobCancel"), job: z.uuid() }),
   z.object({
     id: z.uuid(),
+    action: z.literal("ideaFeedback"),
+    item: z.uuid(),
+    feedback: z.enum(["accepted", "dismissed"]),
+  }),
+  z.object({
+    id: z.uuid(),
     action: z.literal("preset"),
     level: z.enum(["low", "balanced", "high"]),
   }),
@@ -900,7 +906,7 @@ export function createService({
               store.organizer.set("phoneDevice", body.device);
             else if (body.action === "preset") store.preset(body.level);
             else if (
-              ["spaceOpen", "spaceCreate", "jobCancel", "itemUpdate"].includes(
+              ["spaceOpen", "spaceCreate", "jobCancel", "itemUpdate", "ideaFeedback"].includes(
                 body.action,
               )
             )

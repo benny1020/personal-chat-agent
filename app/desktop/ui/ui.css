@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   /* Warm neutral canvas, near-black ink, soft surface, caramel action:
      the closest observable match to the Muse app's colour language. */
   --canvas: #faf8f5;
@@ -483,3 +483,17 @@ textarea {
 .mimi-figure:is(.form-hare, .form-fox)::after { left: 48%; transform: rotate(12deg); }
 .mimi-figure.form-fox::before, .mimi-figure.form-fox::after { top: 1%; height: 9%; width: 8%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 @media (prefers-reduced-motion: reduce) { .mimi-figure { transition: none; } }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #171412;
+    --paper: #211d1a;
+    --ink: #f3ede6;
+    --quiet: #b3a69a;
+    --line: #38302a;
+    --surface: #292320;
+    --mine: #4a3826;
+    --mimi-accent: #6b5540;
+    --action: #d9a86c;
+  }
+}
