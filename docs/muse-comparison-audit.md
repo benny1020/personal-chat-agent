@@ -44,7 +44,7 @@
 | 5 | 승인 카드 | 같음 | 도구 이름·조건·미리보기·승인/거절, 건별 승인·자동 실행·차단 모드가 있다(`app/desktop/ui/ui.js`, `app/iOS/Sources/ContentView.swift`, `packages/chat-core/src/index.ts`). 단, 재시작하면 대기 승인이 만료된다(`README.md`). |
 | 6 | 보안 로그인 카드와 브라우저 인계 | 부분 | 보안 입력 카드 대신 아이폰에서 맥 브라우저를 직접 조작하는 인계가 있고, 로그인 안내 문구가 있다(`app/mac/proactive.mjs`, `app/iOS/Sources/BrowserControlSheet.swift`, `app/mac/owner-control.mjs`). 비밀번호 원문 저장과 기기 간 동기화는 제공하지 않는다(`docs/personal-assistant.md`). |
 | 7 | 별도 PC 브라우저 작업 | 부분 | 맥 호스트의 전용 Chrome 샌드박스가 폼을 채우고 접수번호를 돌려준다(`app/mac/browser-sandbox.mjs`, `app/mac/service.mjs`). 클라우드 전용 컴퓨터가 아니라 본인 맥이 켜져 있어야 하고, 열 수 있는 주소는 사용자 링크와 등록 주소로 제한된다. |
-| 8 | 먼저 제안·프로액티브 | 부분 | 신호→후보→점수/필터→전달 결정→피드백 게이트, 조용한 시간, 중복 방지, 만료가 있다(`app/mac/proactive.mjs`, `app/mac/feed.mjs`). 그러나 후보 출처가 목표 기반 피드 하나뿐이고, 메일·일정·미완료 요청 신호가 없으며, 피드백 기록 함수(`app/mac/organizer.mjs`의 `recordProactiveFeedback`)를 부르는 UI가 아직 없다. |
+| 8 | 먼저 제안·프로액티브 | 부분 | 신호→후보→점수/필터→전달 결정→피드백 게이트, 조용한 시간, 중복 방지, 만료가 있다(`app/mac/proactive.mjs`, `app/mac/feed.mjs`). 후보 출처는 목표 피드에 더해 답장할 메일·준비 필요한 일정·하루 넘은 미완료 요청까지 넓어졌고, 수집기가 출처를 모아 한 번에 최대 1개만 보내게 경쟁시킨다(골든 테스트 `test/proactive-signals.test.mjs`). 다만 Gmail·Calendar·작업 큐를 주기적으로 읽어 변환기에 넣는 라이브 배선과, 피드백 기록 함수(`app/mac/organizer.mjs`의 `recordProactiveFeedback`)를 부르는 UI는 아직 없다. |
 | 9 | 피드 | 부분 | 선호 문구와 시각을 정해 하루 한 번 제안을 받는다(`app/desktop/ui/ui.js`, `app/iOS/Sources/LibraryPanel.swift`). 편집 가능한 피드 프롬프트, 단위별 재생성·삭제, 출처 표시는 없다. |
 | 10 | 아이디어 | 부분 | 제안이 `idea` 항목으로 보관되고 최근 3개가 보인다(`app/mac/organizer.mjs`). 수락해서 실행으로 넘기거나 거절해 학습하는 생명주기는 없다. |
 | 11 | 목표 | 부분 | 목표 항목, 완료 토글, 피드 후보 출처가 된다(`app/mac/organizer.mjs`, `app/iOS/Sources/LibraryPanel.swift`). 목표별 작업 공간, 진행 기록, 브리핑은 없다. |
@@ -87,8 +87,9 @@
 
 1. **선택지 옵션 버튼** — 모델이 답 끝에 탭 가능한 선택지를 붙이고, 탭하면
    그 문장이 사용자 메시지로 전송되는 계약을 웹·아이폰 기록 렌더러에 추가.
-2. **프로액티브 입력과 피드백 배선** — 메일·일정·미완료 요청을 후보 출처로
-   넓히고, 제안 수락/거절/무시 UI를 `recordProactiveFeedback`에 연결.
+2. **프로액티브 라이브 배선과 피드백 UI** — 메일·일정·미완료 요청 후보
+   변환기는 생겼으니, Gmail·Calendar·작업 큐 폴링을 연결하고 제안
+   수락/거절/무시 UI를 `recordProactiveFeedback`에 연결.
 3. **색상 토큰 단일화와 다크 모드** — 아이폰 팔레트를 맥 토큰과 맞추고,
    라이트 고정(`preferredColorScheme(.light)`, `color-scheme: light`)을 해제.
 4. **아침 브리핑 생성기** — 날씨·일정·예약 작업을 묶어 정해진 시각에

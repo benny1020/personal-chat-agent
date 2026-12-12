@@ -32,6 +32,115 @@ export function candidateFromFeed(due, now = Date.now()) {
   };
 }
 
+// --- Candidate sources beyond the goal feed -------------------------------
+// Mail, calendar and unfinished requests become candidates only when there
+// is concrete evidence and something the user can act on now; everything
+// else stays quiet. These are pure converters: live polling of Gmail /
+// Calendar / the job queue feeds them, decideProactive() gates delivery.
+
+const HOUR = 60 * 60 * 1000;
+
+/** Unread mail that needs a reply. Read mail or FYI mail never nudges. */
+export function candidateFromMail(mail, now = Date.now()) {
+  if (!mail?.id || !mail.from || !mail.subject) return null;
+  if (!mail.unread || !mail.needsReply) return null;
+  const ageHours = Math.max(0, (now - mail.receivedAt) / HOUR);
+  return {
+    title: "답장할 메일",
+    evidence: `${mail.from} — ${mail.subject}`,
+    dedupeKey: `mail:${mail.id}`,
+    relevance: 0.85,
+    // A reply owed for a day is more urgent than one from an hour ago.
+    urgency: Math.min(0.95, 0.5 + ageHours / 48),
+    actionability: 0.9,
+    interruptionCost: 0.3,
+    expiresAt: now + 24 * HOUR,
+    userScheduled: false,
+    message:
+      `${mail.from}님 메일에 아직 답장이 없어요: "${mail.subject}"\n` +
+      "[[options: 답장 초안 써줘 | 나중에 다시 알려줘 | 이 메일은 무시해줘]]",
+  };
+}
+
+/**
+ * Upcoming event. Preparation-worthy events surface up to a day ahead;
+ * anything else only inside the last two hours, so the calendar does not
+ * turn into a second reminder app.
+ */
+export function candidateFromCalendar(event, now = Date.now()) {
+  if (!event?.id || !event.title || !Number.isFinite(event.startsAt)) return null;
+  const untilMs = event.startsAt - now;
+  if (untilMs <= 0) return null;
+  if (untilMs > (event.prepNeeded ? 24 : 2) * HOUR) return null;
+  const when =
+    untilMs < HOUR
+      ? `${Math.max(1, Math.round(untilMs / 60000))}분 뒤`
+      : `${Math.round(untilMs / HOUR)}시간 뒤`;
+  const place = event.location ? ` (${event.location})` : "";
+  return {
+    title: "다가오는 일정",
+    evidence: `${event.title}${place}`,
+    dedupeKey: `calendar:${event.id}`,
+    relevance: event.prepNeeded ? 0.9 : 0.75,
+    urgency: untilMs <= 2 * HOUR ? 0.9 : 0.6,
+    actionability: event.prepNeeded ? 0.9 : 0.6,
+    interruptionCost: 0.2,
+    expiresAt: event.startsAt,
+    userScheduled: false,
+    message:
+      `${when} "${event.title}" 일정이 있어요${place}.` +
+      (event.prepNeeded ? " 미리 준비할 게 있을까요?" : "") +
+      "\n[[options: 준비 도와줘 | 괜찮아요 | 이런 알림 그만 보내줘]]",
+  };
+}
+
+/** A request the user made that is still unfinished a day later. */
+export function candidateFromUnfinished(request, now = Date.now()) {
+  if (!request?.id || !request.title) return null;
+  if (!["waiting", "pending", "blocked"].includes(request.status)) return null;
+  const ageMs = now - request.requestedAt;
+  if (!(ageMs >= 24 * HOUR)) return null; // fresh work is not nagged about
+  const days = Math.floor(ageMs / (24 * HOUR));
+  return {
+    title: "미완료 요청",
+    evidence: request.title,
+    dedupeKey: `unfinished:${request.id}`,
+    relevance: 0.85,
+    urgency: Math.min(0.9, 0.5 + days / 10),
+    actionability: 0.85,
+    interruptionCost: 0.25,
+    expiresAt: now + 24 * HOUR,
+    userScheduled: false,
+    message:
+      `${days}일 전에 부탁하신 "${request.title}"이 아직 끝나지 않았어요. 이어서 할까요?\n` +
+      "[[options: 이어서 해줘 | 취소해줘 | 나중에 다시 알려줘]]",
+  };
+}
+
+/**
+ * Gather candidates from every source so they compete in one
+ * decideProactive() run (at most one message). Duplicate dedupeKeys keep
+ * the higher-scored candidate; the result is sorted by score, best first.
+ */
+export function collectProactiveCandidates(
+  { mail = [], events = [], unfinished = [], extra = [] } = {},
+  now = Date.now(),
+) {
+  const byKey = new Map();
+  const all = [
+    ...mail.map((m) => candidateFromMail(m, now)),
+    ...events.map((e) => candidateFromCalendar(e, now)),
+    ...unfinished.map((r) => candidateFromUnfinished(r, now)),
+    ...extra,
+  ];
+  for (const candidate of all.filter(Boolean)) {
+    const kept = byKey.get(candidate.dedupeKey);
+    if (!kept || scoreCandidate(candidate) > scoreCandidate(kept))
+      byKey.set(candidate.dedupeKey, candidate);
+  }
+  return [...byKey.values()].sort((a, b) => scoreCandidate(b) - scoreCandidate(a));
+}
+
 export function scoreCandidate(candidate, ignoredCount = 0) {
   return (
     candidate.relevance * 3 +
