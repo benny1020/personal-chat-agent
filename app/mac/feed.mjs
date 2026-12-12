@@ -1,4 +1,5 @@
 import { createChat } from "@personal-assistant/chat-agent";
+import { candidateFromFeed, decideProactive } from "./proactive.mjs";
 
 // Each digest is built from the goals in one opted-in space.
 export function startFeed(store, model, changed, notify) {
@@ -9,6 +10,16 @@ export function startFeed(store, model, changed, notify) {
     if (!model || running || stopped) return;
     const due = store.organizer.nextFeed(Date.now());
     if (!due) return;
+    // Decision gate before spending a model call or interrupting the user:
+    // quiet hours, same-day dedupe, expiry and ignored feedback can hold it.
+    const candidate = candidateFromFeed(due);
+    const decision = decideProactive([candidate], {
+      history: store.organizer.proactiveHistory(due.space),
+    });
+    if (decision.send.length === 0) {
+      store.organizer.delayFeed(due);
+      return;
+    }
     running = (async () => {
       try {
         const chat = createChat({
@@ -24,6 +35,7 @@ export function startFeed(store, model, changed, notify) {
         if (!stopped && result.status === "answered") {
           const saved = store.organizer.saveIdea(due, result.text);
           if (saved) {
+            store.organizer.recordProactiveDelivery(due.space, candidate.dedupeKey);
             changed();
             await notify?.("오늘의 제안", result.text.slice(0, 90));
           }

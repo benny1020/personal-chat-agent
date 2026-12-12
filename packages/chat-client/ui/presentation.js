@@ -11,6 +11,6 @@ export function reveal(element, { fadeOnly = false } = {}) {
   const view = element.ownerDocument.defaultView;
   if (!view?.matchMedia("(prefers-reduced-motion: no-preference)").matches || !element.animate) return;
   const frames = { opacity: [0.45, 1] };
-  if (!fadeOnly) frames.transform = ["translateY(4px)", "none"];
-  return animate(element, frames, { duration: fadeOnly ? 0.14 : 0.18, ease: [0.2, 0.75, 0.3, 1] });
+  if (!fadeOnly) frames.transform = ["translateY(6px) scale(0.99)", "none"];
+  return animate(element, frames, { duration: fadeOnly ? 0.14 : 0.24, ease: [0.2, 0.75, 0.3, 1] });
 }

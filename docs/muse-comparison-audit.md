@@ -1,0 +1,88 @@
+# Muse 비교 감사 — 루프리(roopre)
+
+감사 기준은 Muse의 **관찰 가능한 동작과 계약**이다. Muse 내부 코드, 모델,
+정확한 색상·모션 값은 공개되지 않았으므로 접근할 수 없고, 글자·픽셀 단위
+동일성은 이 감사에서 주장하지 않는다. 근거는 이 저장소의 코드와 문서다.
+
+판정 기준:
+
+- **같음** — 사용자가 보는 계약이 본질적으로 같다. 내부 구현과 세부 수치는 다를 수 있다.
+- **부분** — 비슷한 기능이 있으나 범위, 형태, 검증 수준 중 하나 이상이 다르다.
+- **없음** — 대응하는 사용자 경험이 없다. 다른 기능으로 흉내 낼 수 있어도 없음으로 적는다.
+
+## 요약
+
+| 판정 | 개수 |
+| --- | ---: |
+| 같음 | 3 |
+| 부분 | 23 |
+| 없음 | 2 |
+| 합계 | 28 |
+
+루프리는 채팅, 승인, 별도 PC 브라우저, 보관함, 예약 작업처럼 개인 에이전트의
+뼈대는 이미 갖췄다. 격차는 주로 **모델이 만드는 선택지, 신호 기반 선제 제안의
+입력 범위, 커넥터 폭, 산출물(아티팩트) 종류, 실기기·실계정 검증**에 있다.
+
+## 화면
+
+루프리 화면은 네 탭으로 나뉜다. 아이폰은 대화·둘러보기·보관함·내 비서
+(`app/iOS/Sources/ContentView.swift`), 맥 Electron도 같은 네 탭을 좁은 왼쪽
+아이콘 바와 중앙 프로필로 보여준다(`app/desktop/ui/index.html`,
+`app/desktop/ui/ui.js`). 웹 임베드는 채팅만 제공한다
+(`packages/chat-client/ui/`). Muse의 메인 채팅, 피드, 아이디어, 목표,
+라이브러리, 사이드 채팅이 각각 독립 표면인 것과 달리, 루프리는 피드·아이디어·
+목표·문서가 둘러보기와 보관함 안에 접혀 있다.
+
+## 시나리오 대조
+
+| # | 시나리오 | 판정 | 근거와 차이 |
+| --- | --- | --- | --- |
+| 1 | 온보딩·이름 정하기 | 부분 | 첫 화면 환영 문구와 예시 하나(`app/desktop/ui/index.html`, `app/iOS/Sources/ContentView.swift`), 비서의 방에서 이름 변경(`app/iOS/Sources/PersonalPanel.swift`)은 있다. 첫 실행에서 이름을 정하고 커넥터를 연결하고 팁 투어를 받는 흐름은 없다. |
+| 2 | 채팅 말풍선·읽음·타이핑·스트리밍 | 같음 | 전송됨→읽음, 세 점 타이핑, 부분 텍스트 스트리밍, 활동 문구가 있다(`packages/chat-client/ui/transcript.js`, `packages/chat-swiftui/Sources/AgentChatUI/Transcript.swift`, `docs/design.md`). |
+| 3 | 본문 렌더링 | 부분 | 메시지는 일반 텍스트다. Markdown 표·코드 강조·수식 렌더러가 없다고 문서가 명시한다(`docs/design.md`). Muse의 표·코드·위젯 렌더링과 다르다. |
+| 4 | 선택지 옵션 버튼 | 부분 | 모델이 답 끝에 `[[options: A | B]]`를 붙이면 웹·맥에서 점선 알약 버튼으로 렌더링되고 탭하면 그 문장이 전송된다(`packages/chat-client/ui/transcript.js`). 아이폰 렌더러에는 아직 없다. |
+| 5 | 승인 카드 | 같음 | 도구 이름·조건·미리보기·승인/거절, 건별 승인·자동 실행·차단 모드가 있다(`app/desktop/ui/ui.js`, `app/iOS/Sources/ContentView.swift`, `packages/chat-core/src/index.ts`). 단, 재시작하면 대기 승인이 만료된다(`README.md`). |
+| 6 | 보안 로그인 카드와 브라우저 인계 | 부분 | 보안 입력 카드 대신 아이폰에서 맥 브라우저를 직접 조작하는 인계가 있고, 로그인 안내 문구가 있다(`app/mac/proactive.mjs`, `app/iOS/Sources/BrowserControlSheet.swift`, `app/mac/owner-control.mjs`). 비밀번호 원문 저장과 기기 간 동기화는 제공하지 않는다(`docs/personal-assistant.md`). |
+| 7 | 별도 PC 브라우저 작업 | 부분 | 맥 호스트의 전용 Chrome 샌드박스가 폼을 채우고 접수번호를 돌려준다(`app/mac/browser-sandbox.mjs`, `app/mac/service.mjs`). 클라우드 전용 컴퓨터가 아니라 본인 맥이 켜져 있어야 하고, 열 수 있는 주소는 사용자 링크와 등록 주소로 제한된다. |
+| 8 | 먼저 제안·프로액티브 | 부분 | 신호→후보→점수/필터→전달 결정→피드백 게이트, 조용한 시간, 중복 방지, 만료가 있다(`app/mac/proactive.mjs`, `app/mac/feed.mjs`). 그러나 후보 출처가 목표 기반 피드 하나뿐이고, 메일·일정·미완료 요청 신호가 없으며, 피드백 기록 함수(`app/mac/organizer.mjs`의 `recordProactiveFeedback`)를 부르는 UI가 아직 없다. |
+| 9 | 피드 | 부분 | 선호 문구와 시각을 정해 하루 한 번 제안을 받는다(`app/desktop/ui/ui.js`, `app/iOS/Sources/LibraryPanel.swift`). 편집 가능한 피드 프롬프트, 단위별 재생성·삭제, 출처 표시는 없다. |
+| 10 | 아이디어 | 부분 | 제안이 `idea` 항목으로 보관되고 최근 3개가 보인다(`app/mac/organizer.mjs`). 수락해서 실행으로 넘기거나 거절해 학습하는 생명주기는 없다. |
+| 11 | 목표 | 부분 | 목표 항목, 완료 토글, 피드 후보 출처가 된다(`app/mac/organizer.mjs`, `app/iOS/Sources/LibraryPanel.swift`). 목표별 작업 공간, 진행 기록, 브리핑은 없다. |
+| 12 | 라이브러리·문서 | 부분 | 보관함에 메모·문서·목표·제안·확인증·PDF·이미지·장소가 있고 내보내기가 된다(`app/desktop/ui/ui.js`, `app/mac/documents.mjs`). 웹 앱·문서·덱·시트 같은 아티팩트 생성과 공유 링크는 없다. |
+| 13 | 메모리 | 부분 | 메모 저장·검색·수정·삭제, Google에서 파생한 기억 삭제가 있다(`app/mac/service.mjs`, `app/mac/store.mjs`). 사람·그룹 페이지, 장기 합성, 일일 노트 같은 구조는 없다. |
+| 14 | 아바타 꾸미기 | 부분 | 이름·색·형태(씨앗·토끼·여우)와 비서의 방이 있다(`app/iOS/Sources/PersonalPanel.swift`, `app/mac/room.mjs`). 사진 기반 생성, 선글라스 같은 편집, 공유 카드는 없다. |
+| 15 | 아침 브리핑·스케줄 | 부분 | 정시 알림, 페이지 감시, 예약 실행, 피드 시각, 장소 날씨가 있다(`app/mac/watches.mjs`, `app/mac/organizer.mjs`, `app/mac/places.mjs`). 날씨·일정·할 일을 묶은 브리핑 생성기와 반복 규칙 편집 화면은 없다. |
+| 16 | 습관 끊기 넛지 | 없음 | 습관·트리거·대체 행동을 묻고 트리거 전에 알리는 전용 흐름이 없다. 목표와 예약 작업으로 흉내는 가능하지만 같은 경험은 아니다. |
+| 17 | 백그라운드 작업 핸드오프 | 부분 | 작업 큐, 감시, 상태 문구와 알림, 재시작 복구가 있다(`app/mac/watches.mjs`, `app/mac/background.mjs`, `app/mac/organizer.mjs`). 병렬 서브에이전트 조사와 그 결과 핸드오프는 없다. |
+| 18 | 커넥터 | 부분 | Gmail·Drive·Calendar(`app/mac/google-tools.mjs`), Square 주문·예약·결제(`app/mac/square-tools.mjs`), 비서 간 연락(`app/mac/peers.mjs`)이 있다. GitHub·Instagram·Spotify 같은 넓은 카탈로그와 원클릭 연결 화면은 없고, Google은 직접 OAuth 앱 등록이 필요하다. |
+| 19 | 결제·승인 | 부분 | 건별 승인, 등록 매장 예산 위임, 웹 체크아웃 견적 재확인이 있다(`app/mac/organizer.mjs`, `app/mac/web-checkout.mjs`). 일반 지갑 결제와 임의 상점 체크아웃은 없다. |
+| 20 | 음성 | 부분 | 아이폰 한국어 음성 인식과 답변 낭독, 연속 대화가 있다(`app/iOS/Sources/PersonalPanel.swift`). 맥·웹에는 없고, 말하는 도중 끼어드는 실시간 음성이 아니며 실기기 검증 전이다(`docs/personal-assistant.md`). |
+| 21 | 사이드 채팅·그룹 | 부분 | 대화 공간 분리와 비서 간 시간 조율·방 방문이 있다(`app/mac/organizer.mjs`, `app/mac/peers.mjs`, `app/mac/room.mjs`). 주제별 사이드 채팅의 독립 메모리와 사람 그룹 채팅은 없다. |
+| 22 | 알림 | 부분 | APNs 발송 코드와 토큰 등록이 있다(`app/mac/notifications.mjs`, `app/iOS/Sources/ContentView.swift`). 서명과 APNs 키가 필요하고 실기기 배달은 검증 전이다. |
+| 23 | 색감 | 부분 | 따뜻한 중립 캔버스와 카라멜 액션으로 색 언어를 맞췄다(`app/desktop/ui/ui.css`). 아이폰 팔레트를 맥 토큰과 맞췄으나(`app/iOS/Sources/Design.swift`) 양쪽 다 라이트 모드 고정이다. Muse 정확한 색상값은 알 수 없다. |
+| 24 | 애니메이션·움직임 줄이기 | 같음 | 메시지·승인 카드 등장, 타이핑 점, 탭 전환이 있고 움직임 줄이기를 존중한다(`packages/chat-client/ui/presentation.js`, `packages/chat-client/ui/chat.css`, `app/iOS/Sources/ContentView.swift`). 지속 시간과 곡선 수치는 루프리 값이다. |
+| 25 | 플랫폼 | 부분 | iOS SwiftUI, 맥 Electron, 웹 임베드가 있다. Android가 없고, 맥 호스트와 개인 VPN·연결 키 설정이 필요하다(`README.md`). |
+| 26 | 모델·답변 동일성 | 없음 | 모델이 다르다(ChatGPT 구독 또는 호환 API, `app/mac/chatgpt-model.mjs`, `app/mac/api-model.mjs`). 같은 질문에 글자 단위로 같은 답은 보장할 수 없다. |
+| 27 | 첨부·미디어 | 부분 | PDF·PNG·JPEG를 보관함에 가져오고 브라우저 캡처를 본다(`app/iOS/Sources/Notebook.swift`, `app/desktop/ui/ui.js`). 채팅 입력창 첨부와 이미지·영상 생성은 없다. |
+| 28 | 검색·조사 | 부분 | 브라우저로 사용자 링크와 등록 주소를 읽고 장소 날씨를 조회한다(`app/mac/browser-sandbox.mjs`, `app/mac/places.mjs`). 일반 웹 검색 도구와 출처 인용 표시는 없다. |
+
+## 검증 수준에 대한 주의
+
+문서 스스로 밝히듯 여러 항목은 모의 전송, 테스트 사이트, 시뮬레이터로
+검증됐다. 실계정 메일 발송, 실가맹점 결제, 실기기 알림과 음성, 상용
+사이트 예약 확정은 아직 검증 전이다(`docs/personal-assistant.md`).
+따라서 위 판정은 "코드가 있다"는 뜻이지 "실서비스에서 같은 결과가
+확인됐다"는 뜻이 아니다.
+
+## 우선순위 높은 보완 항목 5개
+
+1. **선택지 옵션 버튼** — 모델이 답 끝에 탭 가능한 선택지를 붙이고, 탭하면
+   그 문장이 사용자 메시지로 전송되는 계약을 웹·아이폰 기록 렌더러에 추가.
+2. **프로액티브 입력과 피드백 배선** — 메일·일정·미완료 요청을 후보 출처로
+   넓히고, 제안 수락/거절/무시 UI를 `recordProactiveFeedback`에 연결.
+3. **색상 토큰 단일화와 다크 모드** — 아이폰 팔레트를 맥 토큰과 맞추고,
+   라이트 고정(`preferredColorScheme(.light)`, `color-scheme: light`)을 해제.
+4. **아침 브리핑 생성기** — 날씨·일정·예약 작업을 묶어 정해진 시각에
+   한 메시지로 전달하고, 습관 넛지를 그 위에 얹을 수 있게 하기.
+5. **실기기·실계정 검증** — APNs 배달, 음성, Google 실계정, 상용 사이트
+   로그인 인계를 실제로 확인하고 결과를 문서에 기록.

@@ -25,13 +25,13 @@ enum Ink {
         }
     }
 
-    static let paper = Color(uiColor: rgb(0xFFFCF8))
-    static let surface = Color(uiColor: rgb(0xF5EEE6))
-    static let text = Color(uiColor: rgb(0x443431))
-    static let muted = Color(uiColor: rgb(0x6E5D52))
-    static let line = Color(uiColor: rgb(0xE6D9CC))
-    static let outgoing = Color(uiColor: rgb(0xEBD2B9))
-    static let action = Color(uiColor: rgb(0x795537))
+    static let paper = Color(uiColor: rgb(0xFAF8F5))
+    static let surface = Color(uiColor: rgb(0xF3EFE9))
+    static let text = Color(uiColor: rgb(0x1F1B18))
+    static let muted = Color(uiColor: rgb(0x6F655C))
+    static let line = Color(uiColor: rgb(0xE8E0D6))
+    static let outgoing = Color(uiColor: rgb(0xEAD9C4))
+    static let action = Color(uiColor: rgb(0x7A5230))
 }
 
 struct Companion: View {

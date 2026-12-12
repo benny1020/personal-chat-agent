@@ -104,7 +104,7 @@ export function mountChat(container, options) {
   }
   function draw() {
     if (state) {
-      renderTranscript(feed, state, turn, approval, labels);
+      renderTranscript(feed, state, turn, approval, labels, feed, (text) => void run(text));
       scroll.observeCards(feed.querySelectorAll(".agent-approval"));
     }
     controls();

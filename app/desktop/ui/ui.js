@@ -174,7 +174,7 @@ function showChat() {
     feed = element("div", "", "feed agent-feed");
     content.replaceChildren(feed);
   }
-  renderTranscript(feed, state, progress, approval, undefined, scroller);
+  renderTranscript(feed, state, progress, approval, undefined, scroller, (text) => perform("send", text));
   scroll.observeCards(feed.querySelectorAll(".approval"));
   if (scrollToLatest) {
     scroll.latest();

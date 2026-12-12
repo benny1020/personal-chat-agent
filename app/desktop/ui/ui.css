@@ -1,14 +1,16 @@
 :root {
   color-scheme: light;
-  --canvas: #fffcf8;
+  /* Warm neutral canvas, near-black ink, soft surface, caramel action:
+     the closest observable match to the Muse app's colour language. */
+  --canvas: #faf8f5;
   --paper: #fff;
-  --ink: #443431;
-  --quiet: #6e5d52;
-  --line: #e6d9cc;
-  --surface: #f5eee6;
-  --mine: #ebd2b9;
+  --ink: #1f1b18;
+  --quiet: #6f655c;
+  --line: #e8e0d6;
+  --surface: #f3efe9;
+  --mine: #ead9c4;
   --mimi-accent: #ddc6b2;
-  --action: #795537;
+  --action: #7a5230;
   accent-color: var(--action);
   caret-color: var(--action);
   --column: min(calc(100% - 64px), 650px);

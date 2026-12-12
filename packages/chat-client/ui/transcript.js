@@ -38,6 +38,17 @@ function typing(doc, label) {
   return hint;
 }
 
+// The model ends a reply with [[options: A | B]] to offer bounded choices,
+// like Muse's tappable reply options. Tapping sends that exact text.
+export function parseOptions(text) {
+  const match = /\n?\[\[options:\s*([^\]]+)\]\]\s*$/.exec(text ?? "");
+  if (!match) return { text, options: [] };
+  const options = match[1].split("|").map((s) => s.trim()).filter(Boolean).slice(0, 4);
+  return options.length
+    ? { text: text.slice(0, match.index).trimEnd(), options }
+    : { text, options: [] };
+}
+
 export function renderTranscript(
   feed,
   state,
@@ -45,6 +56,7 @@ export function renderTranscript(
   approval,
   labels = koreanLabels,
   scroller = feed,
+  onOption = null,
 ) {
   const doc = feed.ownerDocument;
   const existing = new Map(
@@ -99,10 +111,23 @@ export function renderTranscript(
     );
   }
   const lastUser = state.messages.findLast((item) => item.role === "user");
+  const lastAssistant = state.messages.findLast((item) => item.role === "assistant");
   for (const item of state.messages) {
-    message("msg-" + item.id, item.role, item.text);
+    const parsed = item.role === "assistant" ? parseOptions(item.text) : { text: item.text, options: [] };
+    message("msg-" + item.id, item.role, parsed.text);
     if (!turn.text && item === lastUser && item.readAt)
       receipt("receipt-" + item.id, "read");
+    if (onOption && item === lastAssistant && parsed.options.length && !turn.text)
+      row("options-" + item.id, () => {
+        const group = node(doc, "div", "agent-options");
+        for (const option of parsed.options) {
+          const button = node(doc, "button", "agent-option", option);
+          button.type = "button";
+          button.onclick = () => onOption(option);
+          group.append(button);
+        }
+        return group;
+      });
   }
   if (turn.text) {
     message("pending", "user", turn.text);

@@ -219,3 +219,21 @@
   border: 1px solid currentColor;
 }
 .agent-jump svg { transform: rotate(180deg); }
+
+.agent-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-self: flex-start;
+  max-width: 84%;
+}
+.agent-option {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px dashed var(--chat-muted, light-dark(#595959, #b8b8b8));
+  border-radius: 999px;
+  padding: 0.45em 0.95em;
+  cursor: pointer;
+}
+.agent-option:hover { background: var(--chat-surface, light-dark(#f2f2f2, #2a2a2a)); }

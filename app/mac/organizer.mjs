@@ -58,6 +58,8 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,bytes BLOB NOT NULL);
     CREATE TABLE IF NOT EXISTS peer_receipts(contact TEXT,id TEXT,hash TEXT,reply TEXT,PRIMARY KEY(contact,id));
     CREATE TABLE IF NOT EXISTS peer_times(contact TEXT,time INTEGER,PRIMARY KEY(contact,time));
+    CREATE TABLE IF NOT EXISTS proactive_deliveries(space TEXT NOT NULL,dedupe_key TEXT NOT NULL,sent_at INTEGER NOT NULL,PRIMARY KEY(space,dedupe_key));
+    CREATE TABLE IF NOT EXISTS proactive_feedback(space TEXT NOT NULL,dedupe_key TEXT NOT NULL,ignored INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(space,dedupe_key));
     CREATE INDEX IF NOT EXISTS due_jobs ON jobs(status,at);
     SAVEPOINT rename_profile;
     UPDATE preferences SET value=json_set(value,'$.name','루프리')
@@ -339,6 +341,35 @@ export function openOrganizer(db) {
         due.space,
         due.revision,
       );
+    },
+    proactiveHistory(space) {
+      return {
+        sent: new Map(
+          sql("SELECT dedupe_key,sent_at FROM proactive_deliveries WHERE space=?")
+            .all(space)
+            .map((r) => [r.dedupe_key, r.sent_at]),
+        ),
+        ignored: new Map(
+          sql("SELECT dedupe_key,ignored FROM proactive_feedback WHERE space=?")
+            .all(space)
+            .map((r) => [r.dedupe_key, r.ignored]),
+        ),
+      };
+    },
+    recordProactiveDelivery(space, dedupeKey, at = Date.now()) {
+      sql(
+        "INSERT OR REPLACE INTO proactive_deliveries VALUES(?,?,?)",
+      ).run(space, dedupeKey, at);
+    },
+    recordProactiveFeedback(space, dedupeKey, action) {
+      if (action === "accepted")
+        sql(
+          "INSERT INTO proactive_feedback VALUES(?,?,0) ON CONFLICT(space,dedupe_key) DO UPDATE SET ignored=0",
+        ).run(space, dedupeKey);
+      else
+        sql(
+          "INSERT INTO proactive_feedback VALUES(?,?,1) ON CONFLICT(space,dedupe_key) DO UPDATE SET ignored=ignored+1",
+        ).run(space, dedupeKey);
     },
     device: () =>
       sql("SELECT value FROM preferences WHERE key='phoneDevice'").get()?.value,
