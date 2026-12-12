@@ -35,10 +35,12 @@ public struct AgentChatTranscript<Actions: View>: View {
     private let partial: String
     private let activity: String?
     private let replying: Bool
+    private let onOption: ((String) -> Void)?
     private let actions: Actions
 
     public init(messages: [AgentChatMessage], outgoing: String? = nil, delivery: AgentChatDelivery? = nil,
                 partial: String = "", activity: String? = nil, replying: Bool = false,
+                onOption: ((String) -> Void)? = nil,
                 @ViewBuilder actions: () -> Actions = { EmptyView() }) {
         self.messages = messages
         self.outgoing = outgoing
@@ -46,6 +48,7 @@ public struct AgentChatTranscript<Actions: View>: View {
         self.partial = partial
         self.activity = activity
         self.replying = replying
+        self.onOption = onOption
         self.actions = actions()
     }
 
@@ -70,11 +73,41 @@ public struct AgentChatTranscript<Actions: View>: View {
         } else if partial.isEmpty && replying { ReplyIndicator().transition(.opacity) }
     }
 
+    // The model ends a reply with [[options: A | B]] to offer bounded choices,
+    // like Muse's tappable reply options. Tapping sends that exact text.
+    static func parseOptions(_ text: String) -> (text: String, options: [String]) {
+        guard let open = text.range(of: "[[options:", options: .backwards),
+              text.hasSuffix("]]") else { return (text, []) }
+        let inner = text[open.upperBound..<text.index(text.endIndex, offsetBy: -2)]
+        let options = inner.split(separator: "|").map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }.filter { !$0.isEmpty }.prefix(4)
+        guard !options.isEmpty else { return (text, []) }
+        return (String(text[..<open.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines),
+                Array(options))
+    }
+
     @ViewBuilder private func history(_ message: AgentChatMessage) -> some View {
         if message.role == "status" {
             Text(message.text).font(.footnote).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
+        } else if message.role == "assistant" {
+            let parsed = Self.parseOptions(message.text)
+            bubble(parsed.text, mine: false)
+            if let onOption, message.id == messages.last(where: { $0.role == "assistant" })?.id,
+               !parsed.options.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(parsed.options, id: \.self) { option in
+                        Button(option) { onOption(option) }
+                            .font(.subheadline)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .overlay(Capsule().strokeBorder(
+                                theme.muted, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
         } else {
-            bubble(message.text, mine: message.role == "user")
+            bubble(message.text, mine: true)
         }
     }
 

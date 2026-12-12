@@ -148,7 +148,8 @@ struct ContentView: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         AgentChatTranscript(messages: book.state.messages, outgoing: outgoing, delivery: book.delivery,
-                                            partial: book.partial, activity: book.activity, replying: showsTyping) {
+                                            partial: book.partial, activity: book.activity, replying: showsTyping,
+                                            onOption: { text in Task { _ = await book.send(text) } }) {
                             ForEach(book.state.approvals.filter { $0.id != book.decidingId }) { item in
                                 approval(item).transition(.opacity)
                             }

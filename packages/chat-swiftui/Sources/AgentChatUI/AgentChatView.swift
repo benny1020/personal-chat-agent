@@ -62,7 +62,12 @@ private struct Command {
                     if let snapshot {
                         AgentChatTranscript(messages: snapshot.messages, outgoing: outgoing, delivery: delivery,
                                             partial: partial, activity: activity,
-                                            replying: delivery == .read || command?.path == "decisions" || snapshot.replying == true) {
+                                            replying: delivery == .read || command?.path == "decisions" || snapshot.replying == true,
+                                            onOption: { text in
+                                                var fields = ["text": text]
+                                                fields["space"] = snapshot.organizer?.active
+                                                start("messages", fields)
+                                            }) {
                             ForEach(snapshot.approvals.filter { $0.id != command?.fields["approvalId"] }) { item in
                                 approval(item).disabled(command != nil || needsRefresh || snapshot.busy)
                             }
