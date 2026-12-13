@@ -58,6 +58,7 @@
     "app/mac/notifications.mjs",
     "app/mac/documents.mjs",
     "app/mac/artifacts.mjs",
+    "app/mac/web-search.mjs",
     "app/mac/login-handoff.mjs",
     "app/mac/peers.mjs",
     "app/mac/feed.mjs",

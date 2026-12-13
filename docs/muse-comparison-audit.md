@@ -64,7 +64,7 @@
 | 25 | 플랫폼 | 부분 | iOS SwiftUI, 맥 Electron, 웹 임베드가 있다. Android가 없고, 맥 호스트와 개인 VPN·연결 키 설정이 필요하다(`README.md`). |
 | 26 | 모델·답변 동일성 | 없음 | 모델이 다르다(ChatGPT 구독 또는 호환 API, `app/mac/chatgpt-model.mjs`, `app/mac/api-model.mjs`). 같은 질문에 글자 단위로 같은 답은 보장할 수 없다. |
 | 27 | 첨부·미디어 | 부분 | PDF·PNG·JPEG를 보관함에 가져오고 브라우저 캡처를 본다(`app/iOS/Sources/Notebook.swift`, `app/desktop/ui/ui.js`). 채팅 입력창 첨부와 이미지·영상 생성은 없다. |
-| 28 | 검색·조사 | 부분 | 브라우저로 사용자 링크와 등록 주소를 읽고 장소 날씨를 조회한다(`app/mac/browser-sandbox.mjs`, `app/mac/places.mjs`). 일반 웹 검색 도구와 출처 인용 표시는 없다. |
+| 28 | 검색·조사 | 부분 | 브라우저로 사용자 링크와 등록 주소를 읽고 장소 날씨를 조회한다(`app/mac/browser-sandbox.mjs`, `app/mac/places.mjs`). 일반 웹 검색 도구(`web_search`)가 검색어만 DuckDuckGo에 보내 번호 붙은 결과·도메인·스니펫과 고정 형식 출처 목록을 돌려주고, 시스템 지시가 근거 문장 뒤 [번호] 인용과 출처 목록 첨부를 요구한다(`app/mac/web-search.mjs`, 골든 테스트 `test/web-search.test.mjs`, 실검색으로 결과 파싱 확인). 뉴스·스포츠·날씨 같은 전용 버티컬, 페이지 본문 읽기, 인용의 UI 렌더링(링크 카드)은 아직 없다. |
 
 | 29 | 쇼핑·주문 | 부분 | Square 등록 상품 주문과 웹 체크아웃 견적 재확인이 있다(`app/mac/square-tools.mjs`, `app/mac/web-checkout.mjs`). 일반 쇼핑 검색·비교·장바구니 위젯은 없다. |
 | 30 | 여행·예약 | 부분 | 브라우저 예약 폼 제출과 접수번호 보관이 있다(`app/mac/browser-sandbox.mjs`). 항공·호텔 검색, 일정표 아티팩트, 운항 상태 추적은 없다. |
@@ -91,8 +91,8 @@
 2. **아이폰 다크 모드와 블록 Markdown** — 라이트 고정
    (`preferredColorScheme(.light)`)을 해제하고, 표·코드 블록 렌더링을
    웹·맥 수준으로 맞추기.
-3. **일반 웹 검색과 온보딩** — 출처 인용이 붙는 웹 검색 도구, 첫 실행에서
-   이름 정하기·커넥터 연결·팁 투어를 받는 흐름.
+3. **온보딩과 검색 고도화** — 첫 실행에서 이름 정하기·커넥터 연결·팁 투어를
+   받는 흐름, 웹 검색 결과 페이지 본문 읽기와 인용 링크 카드 UI.
 4. **실기기·실계정 검증** — APNs 배달, 음성, Google 실계정, 상용 사이트
    로그인 인계를 실제로 확인하고 결과를 문서에 기록.
 5. **아티팩트 고도화** — 실행형 웹 아티팩트(샌드박스 iframe), PPTX·XLSX
