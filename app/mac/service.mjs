@@ -2,7 +2,10 @@ import { shape } from "./room.mjs";
 import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
 import { startProactiveLive } from "./proactive-live.mjs";
-import { loginGuidance } from "./proactive.mjs";
+import {
+  createHandoffTracker,
+  handoffStartMessage,
+} from "./login-handoff.mjs";
 import { peerDirectory } from "./peers.mjs";
 import { fileLimit, documentTools, validateFile } from "./documents.mjs";
 import { artifactTools, resolveSharedArtifact } from "./artifacts.mjs";
@@ -164,6 +167,7 @@ export function createService({
   modelSource,
   agent,
   proactiveSignals,
+  handoffOptions,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("연결 키는 32자 이상이어야 합니다.");
@@ -501,6 +505,42 @@ export function createService({
   let chat, question;
   let approvals = [];
   let busy = false;
+  // Login handoff lifecycle: waiting -> one reminder -> resumed/cancelled/
+  // expired. Timers only fire while the approval is still pending; the
+  // tracker never sees credentials, only the site origin.
+  const handoffs = createHandoffTracker(handoffOptions);
+  let handoffTimers = [];
+  const clearHandoffTimers = () => {
+    for (const timer of handoffTimers) clearTimeout(timer);
+    handoffTimers = [];
+  };
+  const armHandoff = (handoff) => {
+    clearHandoffTimers();
+    const view = handoff.view();
+    const reminder = setTimeout(() => {
+      const message = handoff.dueReminder();
+      if (!message || !approvals.some((a) => a.id === view.id)) return;
+      store.entry("status", message);
+      revision++;
+      void sendNotice("로그인 입력 대기 중", message);
+    }, Math.max(0, view.reminderAt - Date.now()));
+    const expiry = setTimeout(() => {
+      const message = handoff.dueExpiry();
+      if (!message || busy || !approvals.some((a) => a.id === view.id)) return;
+      clearHandoffTimers();
+      approvals = [];
+      chat = question = undefined;
+      browserStopped = true;
+      store.phase(null);
+      store.entry("status", message);
+      revision++;
+      void browser.close();
+      void sendNotice("로그인 대기 만료", message);
+    }, Math.max(0, view.expiresAt - Date.now()));
+    reminder.unref?.();
+    expiry.unref?.();
+    handoffTimers = [reminder, expiry];
+  };
   let replying = false;
   const instance = randomUUID();
   const state = (guests) => ({
@@ -525,6 +565,7 @@ export function createService({
     guests,
     messages: store.messages(),
     approvals,
+    loginHandoff: handoffs.view(),
     notes: notes.list(),
     busy,
     replying,
@@ -850,6 +891,12 @@ export function createService({
               browserStopped = true;
               approvals = [];
               chat = question = undefined;
+              clearHandoffTimers();
+              if (handoffs.current()) {
+                const message = handoffs.current().cancel();
+                handoffs.suppress(handoffs.current().origin);
+                if (message) store.entry("status", message);
+              }
               store.phase(null);
               store.entry(
                 "status",
@@ -977,7 +1024,14 @@ export function createService({
             pending.tool,
             choice === "approve" ? "approved" : "rejected",
           );
-          if (!browserToolNames.has(pending.tool))
+          if (pending.tool === "browser_handoff" && handoffs.current()) {
+            clearHandoffTimers();
+            const handoff = handoffs.current();
+            const message =
+              choice === "approve" ? handoff.resume() : handoff.cancel();
+            if (choice === "reject") handoffs.suppress(handoff.origin);
+            if (message) store.entry("status", message);
+          } else if (!browserToolNames.has(pending.tool))
             store.entry(
               "status",
               choice === "approve" ? "승인했어요." : "거절했어요.",
@@ -1001,9 +1055,14 @@ export function createService({
             ? result.requests.map((item) => {
                 if (item.tool === "browser_handoff" && browser.state().active) {
                   browser.handoff();
+                  const handoff = handoffs.start(item.id, browser.state().origin);
+                  armHandoff(handoff);
                   return {
                     ...item,
-                    display: loginGuidance(browser.state().origin),
+                    display: handoffStartMessage(
+                      handoff.origin,
+                      handoff.view().expiresAt - handoff.view().startedAt,
+                    ),
                   };
                 }
                 const definition = definitions.find(
@@ -1122,6 +1181,7 @@ export function createService({
   );
   server.resourcesClosed = new Promise((resolve) =>
     server.once("close", () => {
+      clearHandoffTimers();
       void Promise.allSettled([
         stopFeed(),
         stopProactive(),
