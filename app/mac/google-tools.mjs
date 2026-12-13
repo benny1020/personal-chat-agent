@@ -432,3 +432,117 @@ export function googleTools(getToken, transport = fetch) {
     },
   ];
 }
+
+// --- Proactive signal polling -------------------------------------------
+// Read-only snapshots for the proactive pipeline (app/mac/proactive.mjs).
+// Heuristics are deliberately conservative: automated senders never count
+// as "needs reply", and only preparation-worthy events surface a day
+// ahead. Anything uncertain stays quiet.
+
+const automatedSender =
+  /no-?reply|do-?not-?reply|newsletter|notification|automated|mailer-daemon|postmaster/i;
+const replyCue =
+  /[?？]|부탁|확인|회신|답장|검토|승인|please|reply|review|confirm|approve/i;
+const prepCue =
+  /발표|면접|회의|시험|병원|출장|presentation|interview|meeting|exam|deadline/i;
+
+export function mailNeedsReply({ from = "", subject = "", snippet = "" } = {}) {
+  if (automatedSender.test(from)) return false;
+  return replyCue.test(`${subject} ${snippet}`);
+}
+
+export function eventNeedsPrep({ title = "", location = "", description = "" } = {}) {
+  return Boolean(location) || prepCue.test(`${title} ${description}`);
+}
+
+/**
+ * Returns an async fetchSignals(now) => { mail, events } in the shape
+ * collectProactiveCandidates() consumes. Mail and calendar fail
+ * independently: one broken source returns [] instead of sinking both.
+ */
+export function googleProactiveSignals(getToken, transport = fetch) {
+  async function json(path, params = {}) {
+    const url = new URL(api + path);
+    for (const [k, v] of Object.entries(params))
+      for (const value of Array.isArray(v) ? v : [v])
+        if (value != null) url.searchParams.append(k, value);
+    const response = await transport(url, {
+      method: "GET",
+      redirect: "error",
+      headers: {
+        authorization: "Bearer " + (await getToken()),
+        "content-type": "application/json",
+      },
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!response.ok)
+      throw Error("Google 요청을 확인하지 못했어요 (" + response.status + ").");
+    return response.json();
+  }
+  async function mailSignals() {
+    const list = await json(mailRoot + "/messages", {
+      q: "in:inbox is:unread newer_than:7d",
+      maxResults: 10,
+    });
+    const messages = await Promise.all(
+      (list.messages ?? []).slice(0, 10).map(async ({ id }) => {
+        const msg = await json(mailRoot + "/messages/" + id, {
+          format: "metadata",
+          metadataHeaders: ["From", "Subject"],
+        });
+        const headers = msg.payload?.headers ?? [];
+        const header = (name) =>
+          headers.find((h) => h.name.toLowerCase() === name)?.value ?? "";
+        const from = header("from").replace(/\s*<[^>]*>\s*$/, "").trim();
+        const subject = header("subject");
+        return {
+          id: msg.id,
+          from,
+          subject,
+          receivedAt: Number(msg.internalDate),
+          unread: (msg.labelIds ?? []).includes("UNREAD"),
+          needsReply: mailNeedsReply({ from, subject, snippet: msg.snippet }),
+        };
+      }),
+    );
+    return messages.filter(
+      (m) => m.id && m.from && m.subject && Number.isFinite(m.receivedAt),
+    );
+  }
+  async function calendarSignals(now) {
+    const list = await json("/calendar/v3/calendars/primary/events", {
+      timeMin: new Date(now).toISOString(),
+      timeMax: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+      singleEvents: true,
+      orderBy: "startTime",
+      maxResults: 20,
+      fields: "items(id,summary,start,location,description)",
+    });
+    return (list.items ?? [])
+      .map((event) => ({
+        id: event.id,
+        title: event.summary,
+        // All-day events (start.date) have no moment to prepare for.
+        startsAt: event.start?.dateTime
+          ? Date.parse(event.start.dateTime)
+          : NaN,
+        location: event.location,
+        prepNeeded: eventNeedsPrep({
+          title: event.summary,
+          location: event.location,
+          description: event.description,
+        }),
+      }))
+      .filter((e) => e.id && e.title && Number.isFinite(e.startsAt));
+  }
+  return async (now = Date.now()) => {
+    const [mail, events] = await Promise.allSettled([
+      mailSignals(),
+      calendarSignals(now),
+    ]);
+    return {
+      mail: mail.status === "fulfilled" ? mail.value : [],
+      events: events.status === "fulfilled" ? events.value : [],
+    };
+  };
+}

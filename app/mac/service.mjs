@@ -1,6 +1,7 @@
 import { shape } from "./room.mjs";
 import { placeTools } from "./places.mjs";
 import { startFeed } from "./feed.mjs";
+import { startProactiveLive } from "./proactive-live.mjs";
 import { loginGuidance } from "./proactive.mjs";
 import { peerDirectory } from "./peers.mjs";
 import { fileLimit, documentTools, validateFile } from "./documents.mjs";
@@ -161,6 +162,7 @@ export function createService({
   peers = [],
   modelSource,
   agent,
+  proactiveSignals,
 }) {
   if (typeof token !== "string" || token.length < 32)
     throw new Error("연결 키는 32자 이상이어야 합니다.");
@@ -1070,6 +1072,14 @@ export function createService({
     }
   };
   const stopFeed = startFeed(store, model, () => revision++, sendNotice);
+  // Mail/calendar signals when Google is connected; the local job queue
+  // (unfinished requests) is polled either way.
+  const stopProactive = startProactiveLive({
+    organizer: store.organizer,
+    fetchSignals: proactiveSignals,
+    changed: () => revision++,
+    notify: sendNotice,
+  });
   const stopWatches = startWatches(
     store,
     { ...browserOptions, sessions: store.siteSessions },
@@ -1093,6 +1103,7 @@ export function createService({
     server.once("close", () => {
       void Promise.allSettled([
         stopFeed(),
+        stopProactive(),
         stopWatches(),
         browser.close(),
       ]).then(() => {

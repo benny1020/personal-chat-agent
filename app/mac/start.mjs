@@ -3,7 +3,7 @@ import { mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { createChatHost } from "@personal-assistant/chat-agent/host";
 import { googleAccess } from "./google-account.mjs";
-import { googleTools } from "./google-tools.mjs";
+import { googleTools, googleProactiveSignals } from "./google-tools.mjs";
 import { appleNotifier } from "./notifications.mjs";
 import { squareTools } from "./square-tools.mjs";
 import { hasChatGPTAccount } from "./chatgpt-account.mjs";
@@ -20,6 +20,7 @@ const { model, modelSource } = selectHostModel(
   personalPlanModel,
 );
 const sites = JSON.parse(process.env.JJOKJI_BROWSER_SITES || "[]");
+const google = process.env.JJOKJI_GOOGLE_CLIENT_ID ? googleAccess() : null;
 const server = createChatHost({
   model,
   token,
@@ -34,7 +35,7 @@ const server = createChatHost({
     production: process.env.JJOKJI_APNS_ENV === "production",
   }),
   tools: [
-    ...(process.env.JJOKJI_GOOGLE_CLIENT_ID ? googleTools(googleAccess()) : []),
+    ...(google ? googleTools(google) : []),
     ...(process.env.JJOKJI_SQUARE_TOKEN
       ? squareTools({
           token: process.env.JJOKJI_SQUARE_TOKEN,
@@ -52,6 +53,7 @@ const server = createChatHost({
       : []),
   ],
   browser: { sites },
+  proactiveSignals: google ? googleProactiveSignals(google) : undefined,
 });
 chmodSync(path, 0o600);
 if (!model)

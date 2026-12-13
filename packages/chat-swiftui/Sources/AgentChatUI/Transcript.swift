@@ -92,7 +92,7 @@ public struct AgentChatTranscript<Actions: View>: View {
             Text(message.text).font(.footnote).foregroundStyle(theme.muted).frame(maxWidth: .infinity)
         } else if message.role == "assistant" {
             let parsed = Self.parseOptions(message.text)
-            bubble(parsed.text, mine: false)
+            bubble(parsed.text, mine: false, markdown: true)
             if let onOption, message.id == messages.last(where: { $0.role == "assistant" })?.id,
                !parsed.options.isEmpty {
                 HStack(spacing: 8) {
@@ -111,11 +111,25 @@ public struct AgentChatTranscript<Actions: View>: View {
         }
     }
 
-    private func bubble(_ text: String, mine: Bool, receipt: AgentChatDelivery? = nil) -> some View {
+    // Settled assistant replies render inline Markdown (bold, code, links),
+    // as on web/Mac; user text and the streaming partial stay literal.
+    // Block tables and code fences are not rendered on iOS yet.
+    private func bodyText(_ text: String, markdown: Bool) -> Text {
+        if markdown,
+           let attributed = try? AttributedString(
+               markdown: text,
+               options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+            return Text(attributed)
+        }
+        return Text(text)
+    }
+
+    private func bubble(_ text: String, mine: Bool, receipt: AgentChatDelivery? = nil,
+                        markdown: Bool = false) -> some View {
         VStack(alignment: .trailing, spacing: 3) {
             HStack {
                 if mine { Spacer(minLength: 35) }
-                Text(text).modifier(ChatBodyStyle()).textSelection(.enabled)
+                bodyText(text, markdown: markdown).modifier(ChatBodyStyle()).textSelection(.enabled)
                     .padding(.horizontal, 13).padding(.vertical, 10)
                     .background(mine ? theme.outgoing : .clear, in: RoundedRectangle(cornerRadius: 21))
                 if !mine { Spacer(minLength: 35) }

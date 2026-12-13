@@ -375,6 +375,44 @@ export function openOrganizer(db) {
           "INSERT INTO proactive_feedback VALUES(?,?,1) ON CONFLICT(space,dedupe_key) DO UPDATE SET ignored=ignored+1",
         ).run(space, dedupeKey);
     },
+    unfinishedRequests(space, now = Date.now()) {
+      // Jobs still waiting a day past their scheduled time, or left
+      // uncertain by a restart, are requests the user made that never
+      // finished. Future scheduled work is not unfinished.
+      return sql(
+        "SELECT id,title,at,status FROM jobs WHERE space=? AND status IN ('waiting','uncertain') AND at<=? ORDER BY at LIMIT 20",
+      )
+        .all(space, now - 86400000)
+        .map((job) => ({
+          id: job.id,
+          title: job.title,
+          requestedAt: job.at,
+          status: job.status === "uncertain" ? "blocked" : "waiting",
+        }));
+    },
+    saveProactiveIdea(space, candidate) {
+      // One open idea per dedupe key: re-polling the same signal must
+      // not stack duplicates in the library.
+      if (
+        sql(
+          "SELECT 1 FROM library WHERE space=? AND kind='idea' AND status='open' AND dedupe_key=?",
+        ).get(space, candidate.dedupeKey)
+      )
+        return false;
+      const body = (candidate.message ?? candidate.evidence ?? "")
+        .replace(/\n?\[\[options:[^\]]*\]\]\s*$/, "")
+        .trim()
+        .slice(0, 4000);
+      const item = addItem(
+        { kind: "idea", title: candidate.title, body },
+        space,
+      );
+      sql("UPDATE library SET dedupe_key=? WHERE id=?").run(
+        candidate.dedupeKey,
+        item.id,
+      );
+      return true;
+    },
     device: () =>
       sql("SELECT value FROM preferences WHERE key='phoneDevice'").get()?.value,
     scheduleAction({ title, at, tool, args, expires }) {

@@ -1,4 +1,7 @@
 import { reveal } from "./presentation.js";
+import { renderMarkdown } from "./markdown.js";
+
+export { parseInline, parseMarkdown, renderMarkdown } from "./markdown.js";
 
 export const koreanLabels = Object.freeze({
   sending: "전송 중",
@@ -49,6 +52,8 @@ export function parseOptions(text) {
     : { text, options: [] };
 }
 
+const renderedSource = new WeakMap();
+
 export function renderTranscript(
   feed,
   state,
@@ -78,7 +83,7 @@ export function renderTranscript(
   let prepending = Boolean(anchor);
   feed.dataset.space = space;
   let index = 0;
-  function row(key, make, text) {
+  function row(key, make, text, markdown = false) {
     let el = existing.get(key);
     const mounted = Boolean(el);
     if (el) existing.delete(key);
@@ -86,8 +91,15 @@ export function renderTranscript(
       el = make();
       el.dataset.key = key;
     }
-    if (text !== undefined && el.textContent !== text) {
+    if (markdown && text !== undefined && renderedSource.get(el) !== text) {
+      // A settled streaming bubble arrives as plain text with no recorded
+      // source, so it is rebuilt once as formatted Markdown here.
+      el.replaceChildren();
+      renderMarkdown(doc, text, el);
+      renderedSource.set(el, text);
+    } else if (!markdown && text !== undefined && el.textContent !== text) {
       el.textContent = text;
+      renderedSource.delete(el);
       if (mounted && el.classList.contains("delivery")) reveal(el, { fadeOnly: true });
     }
     if (feed.children[index] !== el)
@@ -97,7 +109,10 @@ export function renderTranscript(
     index++;
   }
   function message(key, role, text) {
-    row(key, () => node(doc, "div", "turn " + role), text);
+    // Only settled assistant replies are Markdown; the user's own text and
+    // the still-streaming partial stay literal, as in Muse.
+    row(key, () => node(doc, "div", "turn " + role), text,
+      role === "assistant" && key.startsWith("msg-"));
   }
   function receipt(key, status) {
     row(
