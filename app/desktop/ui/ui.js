@@ -583,9 +583,28 @@ function libraryRows(data) {
       } catch {
         box.append(element("p", "저장한 위치를 읽을 수 없어요."));
       }
+    } else if (item.kind === "artifact") {
+      try {
+        const artifact = JSON.parse(item.body);
+        const labels = {
+          document: "문서",
+          deck: "덱",
+          sheet: "시트",
+          web: "웹 페이지",
+        };
+        box.append(
+          element(
+            "p",
+            `${labels[artifact.kind] || "아티팩트"} 아티팩트 · 버전 ${artifact.version}`,
+          ),
+          element("p", artifact.content),
+        );
+      } catch {
+        box.append(element("p", "아티팩트를 읽을 수 없어요."));
+      }
     } else box.append(element("p", item.body));
     const actions = element("div", "", "actions");
-    if (!["receipt", "pdf", "place", "image"].includes(item.kind)) {
+    if (!["receipt", "pdf", "place", "image", "artifact"].includes(item.kind)) {
       const update = (body, status) =>
         perform("manage", {
           action: "itemUpdate",
@@ -616,9 +635,15 @@ function libraryRows(data) {
     }
     actions.append(
       button("파일 저장", "secondary", async () => {
+        let text = item.body;
+        if (item.kind === "artifact") {
+          try {
+            text = JSON.parse(item.body).content;
+          } catch {}
+        }
         const result = ["pdf", "image"].includes(item.kind)
           ? await window.notebook.downloadPDF(item.id, item.body)
-          : await window.notebook.exportText(item.title, item.body);
+          : await window.notebook.exportText(item.title, text);
         if (result?.error) notice(result.error);
       }),
     );

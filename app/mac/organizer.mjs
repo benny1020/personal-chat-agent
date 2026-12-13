@@ -60,6 +60,7 @@ export function openOrganizer(db) {
     CREATE TABLE IF NOT EXISTS peer_times(contact TEXT,time INTEGER,PRIMARY KEY(contact,time));
     CREATE TABLE IF NOT EXISTS proactive_deliveries(space TEXT NOT NULL,dedupe_key TEXT NOT NULL,sent_at INTEGER NOT NULL,PRIMARY KEY(space,dedupe_key));
     CREATE TABLE IF NOT EXISTS proactive_feedback(space TEXT NOT NULL,dedupe_key TEXT NOT NULL,ignored INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(space,dedupe_key));
+    CREATE TABLE IF NOT EXISTS artifact_shares(token_hash TEXT PRIMARY KEY,item_id TEXT NOT NULL,space TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS due_jobs ON jobs(status,at);
     SAVEPOINT rename_profile;
     UPDATE preferences SET value=json_set(value,'$.name','루프리')
@@ -454,6 +455,44 @@ export function openOrganizer(db) {
       if (!file) throw Error("현재 공간에서 파일을 찾을 수 없어요.");
       return file;
     },
+    item(id, space = active()) {
+      const item = sql(
+        "SELECT id,kind,title,body,status,updated FROM library WHERE space=? AND id=?",
+      ).get(space, id);
+      if (!item) throw Error("현재 공간에서 항목을 찾을 수 없어요.");
+      return item;
+    },
+    updateItemBody(id, body, expectedUpdated, space = active()) {
+      const updated = new Date().toISOString();
+      if (
+        !sql(
+          "UPDATE library SET body=?,updated=? WHERE id=? AND space=? AND updated=?",
+        ).run(body, updated, id, space, expectedUpdated).changes
+      )
+        throw Error("다른 기기의 변경 내용을 먼저 확인해 주세요.");
+      return updated;
+    },
+    createArtifactShare(id, tokenHash, expires, space = active()) {
+      sql("DELETE FROM artifact_shares WHERE expires<=?").run(Date.now());
+      sql("INSERT INTO artifact_shares VALUES(?,?,?,?)").run(
+        tokenHash,
+        id,
+        space,
+        expires,
+      );
+    },
+    resolveArtifactShare(tokenHash, now = Date.now()) {
+      sql("DELETE FROM artifact_shares WHERE expires<=?").run(now);
+      return sql(
+        "SELECT l.id,l.kind,l.title,l.body,l.status,l.updated FROM artifact_shares s JOIN library l ON l.id=s.item_id AND l.space=s.space WHERE s.token_hash=? AND s.expires>?",
+      ).get(tokenHash, now);
+    },
+    revokeArtifactShares(id, space = active()) {
+      return sql("DELETE FROM artifact_shares WHERE item_id=? AND space=?").run(
+        id,
+        space,
+      ).changes;
+    },
     find: ({ query }) =>
       sql(
         "SELECT id,kind,title,substr(body,1,2600) AS body,status FROM library WHERE space=? AND instr(lower(title||' '||body),lower(?))>0 ORDER BY updated DESC LIMIT 12",
@@ -495,7 +534,7 @@ export function openOrganizer(db) {
       } else if (body.action === "itemUpdate") {
         if (
           !sql(
-            "UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf','place','image')",
+            "UPDATE library SET body=?,status=?,updated=? WHERE id=? AND space=? AND updated=? AND kind NOT IN ('receipt','pdf','place','image','artifact')",
           ).run(
             body.body,
             body.status,

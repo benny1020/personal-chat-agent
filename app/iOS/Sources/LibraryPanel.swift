@@ -5,6 +5,7 @@ import UserNotifications
 
 struct SpaceInfo: Codable, Identifiable { let id, title: String }
 struct LibraryItem: Codable, Identifiable { let id, kind, title, body, status, updated: String }
+struct ArtifactBody: Codable { let kind: String; let version: Int; let content: String }
 struct ScheduledItem: Codable, Identifiable {
   let id, title, status: String
   let at: Double
@@ -72,7 +73,8 @@ struct LibraryPanel: View {
           Label(
             item.title,
             systemImage: item.kind == "receipt"
-              ? "checkmark.seal" : item.kind == "goal" ? "flag" : "doc.text"
+              ? "checkmark.seal" : item.kind == "goal" ? "flag"
+              : item.kind == "artifact" ? "rectangle.on.rectangle" : "doc.text"
           )
           .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         }
@@ -114,7 +116,8 @@ private struct LibraryEditor: View {
   init(book: Notebook, item: LibraryItem) {
     self.book = book
     self.item = item
-    _draft = State(initialValue: item.body)
+    let artifact = try? JSONDecoder().decode(ArtifactBody.self, from: Data(item.body.utf8))
+    _draft = State(initialValue: item.kind == "artifact" ? (artifact?.content ?? item.body) : item.body)
     _done = State(initialValue: item.status == "done")
   }
   private var binary: Bool { ["image", "pdf"].contains(item.kind) }
@@ -136,7 +139,7 @@ private struct LibraryEditor: View {
           let place = try? JSONDecoder().decode(SavedPlace.self, from: Data(item.body.utf8))
         {
           PlacePreview(title: item.title, place: place)
-        } else if item.kind == "receipt" {
+        } else if item.kind == "receipt" || item.kind == "artifact" {
           ScrollView { Text(draft).textSelection(.enabled) }
         } else {
           TextEditor(text: $draft)
@@ -146,7 +149,7 @@ private struct LibraryEditor: View {
           Button("파일 저장") { if binary { pdfExport = true } else { export = true } }
             .disabled(binary && pdf == nil)
           Spacer()
-          if !["receipt", "pdf", "place", "image"].contains(item.kind) {
+          if !["receipt", "pdf", "place", "image", "artifact"].contains(item.kind) {
             Button("변경 저장") {
               Task {
                 if await book.manage([

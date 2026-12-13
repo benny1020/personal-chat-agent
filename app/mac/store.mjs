@@ -3,6 +3,7 @@ import { webCheckoutCatalog } from "./web-checkout.mjs";
 import { placeCatalog } from "./places.mjs";
 import { peerSpec, peerMessageSpec } from "./peers.mjs";
 import { pdfCatalog } from "./documents.mjs";
+import { artifactCatalog } from "./artifacts.mjs";
 import { openOrganizer, organizeTool } from "./organizer.mjs";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -15,6 +16,7 @@ export const catalog = [
     initial: "auto",
   },
   ...pdfCatalog,
+  ...artifactCatalog,
   ...placeCatalog,
   ...webCheckoutCatalog,
   peerSpec,
