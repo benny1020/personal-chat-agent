@@ -53,7 +53,7 @@
 | 14 | 아바타 꾸미기 | 부분 | 이름·색·형태(씨앗·토끼·여우)와 비서의 방이 있다(`app/iOS/Sources/PersonalPanel.swift`, `app/mac/room.mjs`). 사진 기반 생성, 선글라스 같은 편집, 공유 카드는 없다. |
 | 15 | 아침 브리핑·스케줄 | 부분 | 정시 알림, 페이지 감시, 예약 실행, 피드 시각, 장소 날씨가 있고, 날씨·오늘 작업·진행 중 목표를 한 메시지로 묶는 브리핑 작성기가 있다(`app/mac/briefing.mjs`, 골든 테스트 `test/briefing.test.mjs`). 정해진 시각에 자동 전달하는 배선과 반복 규칙 편집 화면은 없다. |
 | 16 | 습관 끊기 넛지 | 부분 | 습관→트리거→대체 행동→트리거 시각을 차례로 묻고, 트리거 30분 전에 선택지 버튼이 붙은 넛지를 프로액티브 게이트로 보내는 전용 흐름이 있다(`app/mac/habit-nudge.mjs`, 골든 테스트 `test/habit-nudge.test.mjs`). 사용자가 정한 시각이라 조용한 시간에도 보내고 하루 한 번으로 제한된다. 아직 예약 작업·채팅 UI에 자동 배선되지는 않았다. |
-| 17 | 백그라운드 작업 핸드오프 | 부분 | 작업 큐, 감시, 상태 문구와 알림, 재시작 복구가 있다(`app/mac/watches.mjs`, `app/mac/background.mjs`, `app/mac/organizer.mjs`). 병렬 서브에이전트 조사와 그 결과 핸드오프는 없다. |
+| 17 | 백그라운드 작업 핸드오프 | 부분 | 작업 큐, 감시, 상태 문구와 알림, 재시작 복구가 있다(`app/mac/watches.mjs`, `app/mac/background.mjs`, `app/mac/organizer.mjs`). 서버→Mac 트리거 계약(아웃바운드 상시 연결 등록, 비동기 실행 요청 202 접수, `run_id` 멱등, 오프라인 큐의 대기 중/놓쳤음 구분, 승인 일시정지·재개·만료, 지수 백오프 재연결, 하트비트와 폴링 구분, 스트리밍 이벤트 9종 고정, 승인 카드 위험 등급·만료 시각 강제)이 전송 방식과 분리된 계약 모듈로 구현됐다(`app/mac/host-link.mjs`, 골든 테스트 `test/host-link.test.mjs`). 다만 분리된 서버가 아직 없어 실제 웹소켓 배선과 병렬 서브에이전트 조사·결과 핸드오프는 없다. Mac이 꺼지면 스케줄까지 멈추는 현재 구조는 그대로다. |
 | 18 | 커넥터 | 부분 | Gmail·Drive·Calendar(`app/mac/google-tools.mjs`), Square 주문·예약·결제(`app/mac/square-tools.mjs`), 비서 간 연락(`app/mac/peers.mjs`)이 있다. GitHub·Instagram·Spotify 같은 넓은 카탈로그와 원클릭 연결 화면은 없고, Google은 직접 OAuth 앱 등록이 필요하다. |
 | 19 | 결제·승인 | 부분 | 건별 승인, 등록 매장 예산 위임, 웹 체크아웃 견적 재확인이 있다(`app/mac/organizer.mjs`, `app/mac/web-checkout.mjs`). 일반 지갑 결제와 임의 상점 체크아웃은 없다. |
 | 20 | 음성 | 부분 | 아이폰 한국어 음성 인식과 답변 낭독, 연속 대화가 있다(`app/iOS/Sources/PersonalPanel.swift`). 맥·웹에는 없고, 말하는 도중 끼어드는 실시간 음성이 아니며 실기기 검증 전이다(`docs/personal-assistant.md`). |
