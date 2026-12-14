@@ -48,6 +48,8 @@ export function createChatHost(options: {
     headless?: boolean;
   };
   agent?: Pick<ChatOptions, "name" | "instructions">;
+  memoryDir?: string;
+  skillsDir?: string;
   plugins?: readonly AgentPlugin[];
   tools?: readonly ToolDefinition<z.ZodObject>[];
 }): Server & { resourcesClosed: Promise<void> };

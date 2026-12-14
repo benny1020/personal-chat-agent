@@ -62,6 +62,7 @@
     "app/mac/login-handoff.mjs",
     "app/mac/host-link.mjs",
     "app/mac/memory-files.mjs",
+    "app/mac/skills.mjs",
     "app/mac/peers.mjs",
     "app/mac/feed.mjs",
     "app/mac/proactive.mjs",

@@ -26,6 +26,7 @@ const server = createChatHost({
   token,
   database: path,
   memoryDir: join(directory, "memory-home"),
+  skillsDir: join(directory, "skills-home"),
   modelSource,
   peers: JSON.parse(process.env.JJOKJI_PEERS || "[]"),
   notify: appleNotifier({

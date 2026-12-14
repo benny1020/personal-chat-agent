@@ -6,6 +6,7 @@ import { pdfCatalog } from "./documents.mjs";
 import { artifactCatalog } from "./artifacts.mjs";
 import { webSearchCatalog } from "./web-search.mjs";
 import { memoryCatalog } from "./memory-files.mjs";
+import { skillCatalog } from "./skills.mjs";
 import { openOrganizer, organizeTool } from "./organizer.mjs";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +23,7 @@ export const catalog = [
   ...placeCatalog,
   ...webSearchCatalog,
   ...memoryCatalog,
+  ...skillCatalog,
   ...webCheckoutCatalog,
   peerSpec,
   peerMessageSpec,
