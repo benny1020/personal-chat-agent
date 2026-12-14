@@ -43,6 +43,7 @@ export function createChatHost({
   peers,
   modelSource,
   proactiveSignals,
+  memoryDir,
 }) {
   const extensions = tools.map(defineHostTool);
   const names = new Set(catalog.map((item) => item.id));
@@ -87,6 +88,7 @@ export function createChatHost({
       modelSource,
       agent,
       proactiveSignals,
+      memoryDir,
     });
     void server.resourcesClosed.then(() => store.close());
     return server;
